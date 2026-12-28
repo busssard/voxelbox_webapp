@@ -62,4 +62,4 @@ node tests/online.mjs  # players, queue and leaderboard, with relays on this com
 
 ## Sources
 
-Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Font: Familjen Grotesk, SIL Open Font License (`static/font-LICENSE.txt`). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).
+Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)).
