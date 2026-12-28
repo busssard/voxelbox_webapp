@@ -1,6 +1,5 @@
 // Draws the box with plain WebGL2: hanging LED strands, rods on top, a truss on each side.
 // Same axes as the simulator in the VoxelBox repo: x to the right, y down, z away from you.
-import { createLandscape } from './landscape.js';
 
 const N = 20, LEDS = N * N * N, FOV = Math.PI / 4.6;
 
@@ -71,38 +70,40 @@ export function createView(canvas, labels) {
   const colours = buffer(new Uint8Array(LEDS * 3), gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.UNSIGNED_BYTE, true, 0, 0);
 
-  const lines = [];
-  const add = (a, b, c) => lines.push(...a, ...c, ...b, ...c);
-  const strand = [0.55, 0.40, 0.95, 0.10], rod = [0.18, 0.89, 0.92, 0.45], truss = [1.0, 0.18, 0.62, 0.5];
-  for (let z = 0; z < N; z++) {
-    add(at(-0.7, -1, z), at(19.7, -1, z), rod);
-    for (let x = 0; x < N; x++) add(at(x, -1, z), at(x, 19.6, z), strand);
-  }
-  const towers = []; // where the lines of the left and of the right tower begin
-  for (const x of [-12.6, 12.6]) {
-    towers.push(lines.length / 7);
-    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, b * 1.0]);
-    for (let i = 0; i < 4; i++) {
-      const [p, q] = [c[i], c[(i + 1) % 4]];
-      add([p[0], 11.2, p[1]], [p[0], -11.2, p[1]], truss);
-      for (let k = 0; k < 11; k++) {
-        const y = 11.2 - k * 2.036;
-        add([p[0], y, p[1]], [q[0], y, q[1]], truss);
-        add([p[0], y, p[1]], [q[0], y - 2.036, q[1]], truss);
-      }
-    }
-  }
-  const lineVao = gl.createVertexArray();
+  const lineVao = gl.createVertexArray(), lineBuffer = gl.createBuffer();
   gl.bindVertexArray(lineVao);
-  buffer(new Float32Array(lines), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+  let lines = [], towers = []; // towers: where the lines of the left and of the right one begin
+  function drawLines({ strand, rod, truss }) {
+    lines = []; towers = [];
+    const add = (a, b, c) => lines.push(...a, ...c, ...b, ...c);
+    for (let z = 0; z < N; z++) {
+      add(at(-0.7, -1, z), at(19.7, -1, z), rod);
+      for (let x = 0; x < N; x++) add(at(x, -1, z), at(x, 19.6, z), strand);
+    }
+    for (const x of [-12.6, 12.6]) {
+      towers.push(lines.length / 7);
+      const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, b * 1.0]);
+      for (let i = 0; i < 4; i++) {
+        const [p, q] = [c[i], c[(i + 1) % 4]];
+        add([p[0], 11.2, p[1]], [p[0], -11.2, p[1]], truss);
+        for (let k = 0; k < 11; k++) {
+          const y = 11.2 - k * 2.036;
+          add([p[0], y, p[1]], [q[0], y, q[1]], truss);
+          add([p[0], y, p[1]], [q[0], y - 2.036, q[1]], truss);
+        }
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lines), gl.STATIC_DRAW);
+  }
 
   const front = { yaw: 0.32, pitch: 0.16, dist: 45 };
   let home = front;
   const cam = { ...home };
-  const landscape = createLandscape(gl, program, line, buffer), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let dirty = true, room = [0, 0, 0], moved = 0, last = 0;
+  const worlds = new Map(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let world = null, dirty = true, room = [0, 0, 0], moved = 0, last = 0;
   let split = null; // two players in front of one screen, each with an own half of the picture: { places, drag }
   const stacked = () => canvas.clientHeight >= canvas.clientWidth; // they sit opposite each other, with the device in between
 
@@ -139,7 +140,7 @@ export function createView(canvas, labels) {
     gl.viewport(left, bottom, w, h); gl.scissor(left, bottom, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2) * (over ? -1 : 1);
-    landscape(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
+    world?.(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     gl.bindVertexArray(ledVao);
     gl.useProgram(core.p); gl.uniformMatrix4fv(core.m, false, m); gl.uniform1f(core.px, px); gl.uniform1f(core.size, 0.36);
@@ -169,30 +170,36 @@ export function createView(canvas, labels) {
     }
   }
 
-  const turn = (dx, dy) => { cam.yaw -= dx; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy)); dirty = true; };
+  let grip = null, holder = null; // grip: takes the presses on the box itself, see sandbox-bar.js. holder: the pointer that does it right now
+  const turn = (dx, dy) => { cam.yaw -= dx; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy)); dirty = true; grip?.turned(); };
   const zoom = f => { cam.dist = Math.max(14, Math.min(90, cam.dist * f)); dirty = true; };
   const touches = new Map();
+  const letGo = (cancelled, e) => { if (holder !== null) { holder = null; grip?.up(cancelled, e); } };
   canvas.addEventListener('pointerdown', e => {
     canvas.setPointerCapture(e.pointerId);
     const { left, top, width, height } = canvas.getBoundingClientRect(), who = stacked() ? Number(e.clientY < top + height / 2) : Number(e.clientX > left + width / 2);
     touches.set(e.pointerId, [e.clientX, e.clientY, who]);
-    split?.drag(who);
+    if (split) split.drag(who);
+    else if (touches.size > 1) letGo(true, e); // two fingers turn and zoom
+    else if (!e.button && grip?.down(e)) holder = e.pointerId;
   });
   canvas.addEventListener('pointermove', e => {
     const old = touches.get(e.pointerId);
-    if (!old) return;
+    if (!old) return grip?.hover(e);
     const now = [e.clientX, e.clientY, old[2]];
     if (split) {
       const { clientWidth: w, clientHeight: h } = canvas, far = 0.4 * (stacked() ? Math.min(h / 2, w / 1.25) : Math.min(h, w / 2.5)), way = stacked() && old[2] ? -far : far;
       split.drag(old[2], (now[0] - old[0]) / way, (now[1] - old[1]) / way);
-    } else if (touches.size === 1) turn((now[0] - old[0]) * 0.008, (now[1] - old[1]) * 0.008);
+    } else if (holder === e.pointerId) grip.move(e);
+    else if (touches.size === 1) turn((now[0] - old[0]) * 0.008, (now[1] - old[1]) * 0.008);
     else {
       const other = [...touches].find(([id]) => id !== e.pointerId)[1];
       zoom(Math.hypot(old[0] - other[0], old[1] - other[1]) / Math.max(1, Math.hypot(now[0] - other[0], now[1] - other[1])));
+      if (grip) turn((now[0] - old[0]) * 0.004, (now[1] - old[1]) * 0.004);
     }
     touches.set(e.pointerId, now);
   });
-  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => touches.delete(e.pointerId));
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => { touches.delete(e.pointerId); if (holder === e.pointerId) letGo(false, e); });
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
   canvas.addEventListener('keydown', e => {
     const k = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
@@ -213,10 +220,26 @@ export function createView(canvas, labels) {
       const c = Math.cos(cam.yaw), s = -Math.sin(cam.yaw);
       return Math.abs(c) >= Math.abs(s) ? [Math.sign(c), 0, 0] : [0, 0, Math.sign(s)];
     },
-    frontView() { Object.assign(cam, { clear: false }, home); dirty = true; },
+    // the surroundings of the box, a module like landscape.js
+    world({ createWorld, LINES }) {
+      if (!worlds.has(createWorld)) worlds.set(createWorld, createWorld(gl, program, line, buffer));
+      world = worlds.get(createWorld);
+      drawLines(LINES);
+      dirty = true;
+    },
+    frontView() { Object.assign(cam, { clear: false }, home); dirty = true; grip?.turned(); },
     // two places to look from, or nothing for one picture again. drag(0 or 1) when a finger or the mouse comes down on a half, and
     // drag(0 or 1, x, y) when it moves, as this player sees it, 1 is the whole way of a paddle
     split(places, drag) { split = places && { places, drag }; touches.clear(); dirty = true; },
+    grip(next) { letGo(true); grip = next; },
+    // the line from the eye through a point of the screen, or through the middle, in the numbers of the box: x, y down, z to the back
+    ray(clientX, clientY) {
+      const r = canvas.getBoundingClientRect(), aspect = r.width / r.height, t = Math.tan(FOV / 2), d = cam.dist * Math.max(1, 1.25 / aspect);
+      const X = clientX === undefined ? 0 : ((clientX - r.left) / r.width * 2 - 1) * t * aspect, Y = clientY === undefined ? 0 : (1 - (clientY - r.top) / r.height * 2) * t;
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const to = [cy * X - sy * sp * Y - sy * cp, cp * Y - sp, -sy * X - cy * sp * Y - cy * cp], far = Math.hypot(...to);
+      return { from: [9.5 + sy * cp * d, 9.5 - sp * d, 9.5 - cy * cp * d], way: [to[0] / far, -to[1] / far, -to[2] / far] };
+    },
     lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist, clear: without the tower in front
   };
 }

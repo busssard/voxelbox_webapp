@@ -1,4 +1,5 @@
 import { EXAMPLES } from './examples.js';
+import { ROCKS } from './rocks.js';
 
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
@@ -7,7 +8,8 @@ import { EXAMPLES } from './examples.js';
 // release(name) is optional too and is called when such a key is let go. aim({ x, y }) gets positions from 0 to 1, one of them may be missing.
 // With two players on one device all three get the player, 1 or 2, after that.
 // digits(text) gives the LEDs of a filled number as a list of [x, y], centred on the front.
-// letters(text) draws any text 20 LEDs high: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
+// sandbox(materials, reactions, start) gives the world of the Sandbox, see sandbox.js.
+// letters(text, high) draws any text, 20 LEDs high or less: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
@@ -441,44 +443,136 @@ function paddle(at) { // a bright frame, so the ball stays visible through the o
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
-  { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'across', rainbow: true } }, options: [
+  { id: 'sandbox', name: 'Sandbox', code: `// A world of 20 x 20 x 20 cells. Pour something in and watch what it does to the rest.
+// Add your own material: one line here, and what it does to others in the list below.
+// is: powder, liquid, gas or solid. weight: heavier things sink in liquids. slow: 0 to 1, how lazily it moves.
+// lasts: how many seconds on average until it becomes something else. glow: always bright. clear: you can look through it.
+// pushes: throws up what is loose around it, that many cells far, when it ends. pour: how much comes out, 1 is normal.
+// drinks: grows with it, up to tall cells, with a flower on top, and dries up from the top after so many seconds.
+// tint: [red, green, blue] from 0 to 1, or a list of several. tip: stays hidden until somebody makes it.
+const materials = {
+  sand:      { name: 'Sand', is: 'powder', weight: 16, tint: [1, 0.7, 0.15] },
+  stone:     { name: 'Stone', is: 'solid', weight: 25, tint: [0.5, 0.48, 0.6] },
+  wood:      { name: 'Wood', is: 'solid', weight: 7, tint: [0.55, 0.22, 0.04] },
+  seed:      { name: 'Seeds', is: 'powder', weight: 12, pour: 0.15, tint: [0.25, 0.8, 0.55] },
+  water:     { name: 'Water', is: 'liquid', weight: 10, tint: [0.03, 0.25, 1] },
+  oil:       { name: 'Oil', is: 'liquid', weight: 8, slow: 0.3, tint: [0.42, 0.06, 0.6] },
+  acid:      { name: 'Acid', is: 'liquid', weight: 11, tint: [0.6, 1, 0] },
+  lava:      { name: 'Lava', is: 'liquid', weight: 26, slow: 0.8, glow: true, tint: [[1, 0.1, 0], [1, 0.16, 0], [1, 0.26, 0.02]] },
+  fire:      { name: 'Fire', is: 'gas', slow: 0.75, lasts: 0.7, becomes: 'nothing', glow: true, tint: [[1, 0.42, 0.02], [1, 0.3, 0], [1, 0.6, 0.08]] },
+  snow:      { name: 'Snow', is: 'powder', weight: 3, slow: 0.5, tint: [0.8, 0.92, 1] },
+  salt:      { name: 'Salt', is: 'powder', weight: 14, tint: [1, 0.72, 0.78] },
+  gunpowder: { name: 'Gunpowder', is: 'powder', weight: 13, tint: [0.95, 0.05, 0.55] },
+  // the rest comes out when others meet
+  steam:     { name: 'Steam', is: 'gas', slow: 0.4, lasts: 25, becomes: 'water', tint: [0.3, 0.34, 0.42], tip: 'Pour water on something hot.' },
+  smoke:     { name: 'Smoke', is: 'gas', slow: 0.4, lasts: 2.5, becomes: 'nothing', tint: [0.24, 0.18, 0.26], tip: 'Burn some oil.' },
+  ember:     { name: 'Embers', is: 'solid', lasts: 5, becomes: 'nothing', glow: true, tint: [[1, 0.2, 0], [0.85, 0.12, 0]], tip: 'Hold fire to wood.' },
+  glass:     { name: 'Glass', is: 'solid', weight: 25, clear: true, tint: [0.12, 0.3, 0.34], tip: 'Pour lava on sand.' },
+  ice:       { name: 'Ice', is: 'solid', weight: 9, clear: true, tint: [0.25, 0.7, 0.85], tip: 'Pour water on a lot of snow.' },
+  brine:     { name: 'Salt water', is: 'liquid', weight: 12, tint: [0, 0.6, 0.6], tip: 'Pour salt into water.' },
+  plant:     { name: 'Plants', is: 'solid', drinks: 'water', tall: 9, dries: 15, flower: 'flower', tint: [[0.02, 0.62, 0.1], [0.1, 0.75, 0.05]], tip: 'Water some seeds.' },
+  flower:    { name: 'Flowers', is: 'solid', lasts: 60, becomes: 'seed', glow: true, tint: [[1, 0.25, 0.6], [1, 0.85, 0.1], [0.7, 0.3, 1]], tip: 'Give a plant more water.' },
+  bang:      { name: 'Bang', is: 'gas', slow: 0.8, lasts: 0.4, becomes: 'smoke', pushes: 3, glow: true, tint: [1, 0.5, 0.2], tip: 'Bring gunpowder close to something hot.' },
+};
+const hot = ['fire', 'ember', 'lava', 'bang'];
+const reactions = [
+  // where these two touch, they become this, how fast (up to 100), and what else comes out
+  ['lava', 'water', 'stone', 'steam', 50],
+  ['lava', 'brine', 'stone', 'salt', 50, 'steam'],
+  ['fire', 'water', 'nothing', 'steam', 60],
+  ['ember', ['water', 'brine'], 'wood', 'same', 40],
+  ['steam', 'edge', 'water', 'same', 2], // edge: the walls and the lid of the box
+  ['steam', ['snow', 'ice'], 'water', 'water', 10],
+  [['fire', 'bang'], 'brine', 'nothing', 'salt', 40, 'steam'],
+  ['salt', 'water', 'nothing', 'brine', 8],
+  ['salt', ['snow', 'ice'], 'nothing', 'brine', 15],
+  [hot, ['snow', 'ice'], 'same', 'water', 25],
+  ['snow', 'water', 'ice', 'ice', 2],
+  [hot, 'wood', 'same', 'ember', 8],
+  ['ember', 'nothing', 'same', 'fire', 12],
+  [hot, 'oil', 'same', 'fire', 70, 'smoke'],
+  [hot, ['plant', 'flower', 'seed'], 'same', 'fire', 25],
+  [hot, 'gunpowder', 'same', 'bang', 100],
+  ['lava', 'nothing', 'stone', 'same', 0.4], // it cools down where it touches the air
+  ['lava', 'sand', 'same', 'glass', 6],
+  ['seed', 'water', 'plant', 'nothing', 6],
+  ['acid', ['sand', 'stone', 'wood', 'plant', 'flower', 'seed', 'salt', 'gunpowder', 'snow', 'ice'], 'nothing', 'smoke', 8],
+  ['acid', ['water', 'brine'], 'water', 'same', 1],
+  ['acid', 'lava', 'smoke', 'stone', 30],
+];
+// volcano, garden or hourglass. A world that is there already stays, also when you change these lists.
+const world = sandbox(materials, reactions, 'volcano');
+function frame(t, dt) { world.frame(t, dt); }
+function voxel(x, y, z) { return world.voxel(x, y, z); }
+function hear(message) { world.hear(message); }
+function key(name) { world.key(name); }
+function release(name) { world.release(name); }` },
+  { id: 'rocks', name: 'Rock belt', view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
+  { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'across', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
-    { id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'Across the front'], ['letters', 'Letter by letter']], default: 'around' },
+    { id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'On the front'], ['letters', 'Letter by letter']], default: 'around' },
+    { id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, names: { 6: 'automatic' }, unit: 'LEDs', default: 6 },
     { id: 'rainbow', label: 'Rainbow colours', default: true },
-  ], code: `// Your text in the box: around it, across the front, or one letter after the other.
-const PACE = 10, FLY = 0.9, STAY = 0.7; // LEDs per second, and seconds a letter flies and stays in front
-const SOLID = [1, 0.8, 0.65, 0.5]; // how bright each layer of a letter is, from its front to its back
-const THIN = [1, 0.4]; // around the box the other side shines through, so less depth is easier to read
-let line, way, moved = 0, loop, step, sign, near;
+  ], code: `// Your text in the box: around it, on the front, or one letter after the other.
+const PACE = 10, REST = 0.8, TURN = 0.6; // LEDs per second of a long text, seconds a word stands still and moves on
+const FLY = 0.9, STAY = 0.7; // seconds a letter flies and stays in front
+const SOLID = [1, 0.8, 0.65, 0.5], THIN = [1, 0.4]; // how bright each layer is, from front to back. Small letters blur if they are deep
+const HIGH = { around: [20, 8], across: [20, 18, 16, 14, 12, 9], letters: [20] }; // the sizes to choose from
+let way, high, line, rows, sign, near, loop, step, moved = 0;
 
 function frame(t, dt) {
-  const now = letters(options.text ?? 'Hello'); // drawn once, then only looked up
-  if (now !== line) say(now.wide ? '' : 'Write a text and it appears here.');
-  if (options.way !== way) moved = 0;
-  line = now; way = options.way;
+  const text = options.text ?? 'Hello', now = options.way ?? 'around', size = options.size ?? 6;
+  if (now !== way) { way = now; moved = 0; }
+  high = size > 6 ? size : HIGH[way].find(n => fit(text, n)) ?? HIGH[way].at(-1);
+  rows = fit(text, high);
+  const drawn = letters(text, high); // drawn once, then only looked up
+  if (drawn !== line) { line = drawn; say(line.wide ? '' : 'Write a text and it appears here.'); }
   if (way === 'letters') {
     moved = (moved + dt / (FLY + STAY)) % (line.signs.length + 1); // one more, for a pause at the end
     sign = line.signs[Math.floor(moved)];
     near = Math.round(16 * Math.max(0, 1 - moved % 1 * (FLY + STAY) / FLY) ** 1.5); // slows down in front
+  } else if (rows && high < 10) { // each word stands still for a moment, then all move on by one side
+    moved = (moved + dt / (REST + TURN)) % rows.length;
+    const go = Math.max(0, moved % 1 * (REST + TURN) - REST) / TURN;
+    step = Math.round(20 * (Math.floor(moved) + go * go * (3 - 2 * go)));
   } else {
-    loop = way === 'across' ? line.wide + 20 : Math.max(76, line.wide + 14); // 76 LEDs are once around the box
+    loop = way === 'across' || high < 10 ? line.wide + 12 : Math.max(76, line.wide + 14); // 76 LEDs are once around the box
     moved = (moved + dt * PACE) % loop;
     step = Math.round(moved);
   }
 }
+function fit(text, high) { // the words in rows, each as wide as one side of the box, if that is possible
+  const rows = [], draw = row => [4, 3].map(broad => letters(row, high, broad)).find(r => r.wide < (way === 'around' ? 20 : 21));
+  for (const word of text.trim().split(/\\s+/)) {
+    if (rows.length && draw(rows.at(-1) + ' ' + word)) rows.push(rows.pop() + ' ' + word); else rows.push(word);
+  }
+  if (rows.every(draw) && (way !== 'across' || rows.length * (high + 2) <= 22)) return rows.map(draw);
+}
+
 function voxel(x, y, z, t) {
+  const middle = Math.floor((20 - high) / 2), shade = high > 12 ? SOLID : THIN;
   if (way === 'letters') {
     const column = sign ? x - Math.floor((20 - sign.wide) / 2) : -1;
-    return column >= 0 && column < sign.wide && light(sign.from + column, y, SOLID[z - near], t);
+    return column >= 0 && column < sign.wide && light(line, sign.from + column, y - middle, shade[z - near], t);
   }
-  if (way === 'across') return light((x + step) % loop, y, SOLID[z], t);
-  // One long line over the front, the right, the back and the left, so it is the right way round from every side.
+  if (way === 'across') {
+    if (!rows) return light(line, (x + step) % loop, y - middle, shade[z], t);
+    const down = y - Math.floor((22 - rows.length * (high + 2)) / 2); // it fits, so it stands still
+    return centred(rows[Math.floor(down / (high + 2))], x, down % (high + 2), shade[z], t);
+  }
+  if (high < 10) { // above for the front and the right side, below for the back and the left. So no text is behind another
+    if (y >= 20 - high) { x = 19 - x; z = 19 - z; y -= 20 - high; }
+    const deep = Math.min(z, 19 - x), column = (deep === z ? x : 19 + z) + step;
+    return rows ? centred(rows[Math.floor(column / 20) % rows.length], column % 20, y, THIN[deep], t) : light(line, column % loop, y, THIN[deep], t);
+  }
+  // one long line over the front, the right, the back and the left, so it is the right way round from every side
   const deep = Math.min(x, z, 19 - x, 19 - z);
   const column = deep === z ? x : deep === 19 - x ? 19 + z : deep === 19 - z ? 57 - x : -z;
-  return light((column + step + loop) % loop, y, THIN[deep], t);
+  return light(line, (column + step + loop) % loop, y - middle, THIN[deep], t);
 }
-function light(column, y, level, t) {
-  if (level) return line.at(column, y, options.rainbow ? hsv(column / 76 + t / 20, 0.9, 1) : colour)?.map(c => c * level);
+function centred(row, x, y, level, t) { return row && light(row, x - Math.floor((20 - row.wide) / 2), y, level, t); }
+function light(line, column, y, level, t) { // in a rainbow every letter has its own colour
+  if (level) return line.at(column, y, options.rainbow ? n => hsv(n * 0.15 + t / 20, 0.9, 1) : colour)?.map(c => c * level);
 }` },
   { id: 'check', name: 'Direction check', code: `// Red edge: x, green edge: y, blue edge: z, all starting at 0, 0, 0.
 // The white layer walks from front (z = 0) to back (z = 19), one step per second.

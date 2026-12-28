@@ -5,6 +5,7 @@ import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
 import { createCamera } from './camera.js';
+import { createSandbox } from './sandbox-bar.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
@@ -25,6 +26,7 @@ const codeOf = p => store.get('code:' + p.id, originOf(p));
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
 const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view, input: (...what) => input(...what), store }); // Pong against someone else
+const sandbox = createSandbox($, { store, view: () => view, send: data => engine.postMessage({ type: 'hear', data }), say: text => { said = text; if (!paused) $('say').textContent = text; } }); // palette and pouring
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // preview
@@ -37,6 +39,7 @@ const labels = [['0', [-1, -1, 0]], ['x 19', [21, 0, 0]], ['y 19', [-1.2, 19, 0]
 });
 try { view = createView($('view'), [...labels, { el: $('handle'), p: [9.5, 20, -1], margin: 30 }]); } catch (e) { $('labels').textContent = e.message; }
 $('front').onclick = () => view?.frontView();
+skins.start($('skin'), view); // skins.js, loaded in the head
 
 // engine
 let engine, awake = false, lastFrame = 0, stuckTimer, answer = null; // answer: who waits for the connection to the box
@@ -59,8 +62,9 @@ function pushSettings() {
 function onEngine({ data: m }) {
   awake = true;
   if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
-  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); watchPace(m.ms); if (current().id === 'camera') camera.note('box', m.ms); }
+  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); watchPace(m.ms); midi?.frame(); if (current().id === 'camera') camera.note('box', m.ms); }
   else if (m.type === 'tell') pong.tell(m.data);
+  else if (m.type === 'sandbox') sandbox.hear(m);
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
@@ -82,7 +86,7 @@ stuckTimer = setInterval(() => { // an endless loop in someone's code must not f
 }, 500);
 
 // patterns
-let running = true;
+let running = true, seenFrom; // seenFrom: where the camera of the current preset stands, if it has a place of its own
 function drawThumb({ id, flat }) {
   document.querySelector(`[data-id="${id}"] canvas`).getContext('2d').putImageData(new ImageData(flat, 20, 20), 0, 0);
 }
@@ -97,8 +101,10 @@ for (const p of PATTERNS) {
   $('patterns').append(b);
 }
 function choose(restart) {
-  const p = current();
+  const p = current(), pours = p.id === 'sandbox';
+  if (!pours) sandbox.sync(false);
   pong.sync(p.id === 'pong');
+  if (seenFrom !== (seenFrom = p.view) && p.id !== 'pong') view?.lookFrom(p.view); // Pong does this itself
   const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   clearTimeout(typing);
@@ -115,13 +121,14 @@ function choose(restart) {
   document.body.classList.toggle('camera', p.id === 'camera');
   $('speedRow').hidden = $('editor').hidden = !p.code || pong.original;
   $('pause').hidden = pong.playing;
-  for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
+  for (const b of $('pad').children) if (!b.id) b.setAttribute('aria-label', `${pours || /\bfunction release\(/.test(code) ? 'Move' : 'Turn'} ${b.dataset.key}`);
   $('reset').hidden = code === originOf(p);
   game = /\bfunction key\(/.test(code);
-  $('pad').hidden = !game || pong.local; // each player has half of the picture instead
-  document.body.classList.toggle('game', game);
+  document.body.classList.toggle('sandbox', pours);
+  showPad();
   document.body.classList.toggle('pong', p.id === 'pong');
   document.body.classList.toggle('both', pong.local);
+  document.body.classList.toggle('flight', p.id === 'rocks');
   said = '';
   setPause(false);
   showOptions(p, code);
@@ -136,9 +143,16 @@ function choose(restart) {
   else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
   else engine.postMessage({ type: 'code', code, restart });
   if (live) pong.sends(true); // the new program does not know yet
+  if (pours) sandbox.sync(true);
 }
 
 // games
+function showPad() {
+  const pours = current().id === 'sandbox', pad = game && (!pours || sandbox.keys); // the Sandbox shows the keys only if asked
+  $('pad').hidden = !pad || pong.local; // two on one device have half of the picture each instead
+  $('pour').hidden = !pours;
+  document.body.classList.toggle('game', pad);
+}
 let game = false, paused = false, said = '', scriptError = '';
 
 // The one way in for all controls: keys, touch, and other devices, for example a MIDI controller.
@@ -163,19 +177,21 @@ function letGo(key) {
   if (held.delete(key) && ![...held.values()].some(h => h[0] === player && h[1] === name)) input(player, name, false); // unless another key for the same is still down
 }
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
+const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : KEYS[e.key?.toLowerCase()]);
 function setPause(on) {
   paused = on;
   document.body.classList.toggle('paused', on);
   $('pause').textContent = on ? 'Go on' : 'Pause';
+  sandbox.paused(on);
   $('say').textContent = on ? 'Paused. Press P or "Go on" to keep playing.' : said;
 }
 window.addEventListener('keydown', e => {
-  const key = e.key?.toLowerCase(), name = KEYS[key];
-  if (!name || !game || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
+  const key = e.key?.toLowerCase(), name = nameOf(e);
+  if (!name || !game || (name === 'pour' && !sandbox.ownsSpace(e.target)) || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
   e.preventDefault(); e.stopPropagation();
   if (name !== 'pause' || !e.repeat) press(e.code, pong.local && key.startsWith('arrow') ? 2 : 1, name);
 }, true);
-window.addEventListener('keyup', e => letGo(e.code), true);
+window.addEventListener('keyup', e => { if (held.get(e.code)?.[1] === 'pour') e.preventDefault(); letGo(e.code); }, true);
 window.addEventListener('blur', () => [...held.keys()].forEach(letGo)); // the end of a key press goes to the other window
 for (const b of $('pad').children) {
   const name = b.dataset.key;
@@ -185,6 +201,8 @@ for (const b of $('pad').children) {
   b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { press(b, 1, name); setTimeout(() => letGo(b), 150); } }; // Enter, Space and screen readers
   b.oncontextmenu = e => e.preventDefault(); // a long touch
 }
+$('hold').onclick = () => input(1, 'pause');
+$('showKeys').onclick = () => { sandbox.toggleKeys(); showPad(); };
 $('pause').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
 
 // 3D models and scans
@@ -346,15 +364,20 @@ function showOptions(p, code) { // the pattern's own settings, as far as its cod
     const value = o.type ? 'value' : 'checked'; // without a type it is a checkbox
     if (o.type === 'choice') field.append(...o.choices.map(([id, name]) => new Option(name, id)));
     else if (o.type === 'text') Object.assign(field, { type: 'text', maxLength: o.max, placeholder: o.hint });
+    else if (o.type === 'slider') Object.assign(field, { type: 'range', min: o.min, max: o.max, step: o.step ?? 1 });
     else field.type = 'checkbox';
     field[value] = optionsOf(p)[o.id];
+    const out = o.type === 'slider' ? document.createElement('output') : '';
+    const tell = () => { if (out) out.value = o.names?.[field.value] ?? `${field.value} ${o.unit ?? ''}`; };
+    tell();
     field.oninput = () => {
-      settings.options[p.id] = { ...settings.options[p.id], [o.id]: field[value] };
+      tell();
+      settings.options[p.id] = { ...settings.options[p.id], [o.id]: out ? +field.value : field[value] };
       store.set('settings', settings);
       showSettings();
       pushSettings();
     };
-    label.append(o.label, field);
+    label.append(o.label, out, field);
     return label;
   }));
 }
@@ -369,15 +392,29 @@ function showSettings() {
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
   $('colourRow').hidden = p.lang ? true : p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }
+function take(...keys) { // from the fields into the settings
+  for (const key of keys) settings[key] = $(key).type === 'range' ? +$(key).value : $(key).value;
+  store.set('settings', settings);
+  showSettings();
+  pushSettings();
+}
 for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint']) {
   $(key).value = settings[key];
-  $(key).oninput = e => {
-    settings[key] = e.target.type === 'range' ? +e.target.value : e.target.value;
-    store.set('settings', settings);
-    showSettings();
-    pushSettings();
-  };
+  $(key).oninput = () => take(key);
 }
+
+// MIDI controllers: loaded for people who open the panel or have connected one before
+let midi = null, midiComing;
+function loadMidi() {
+  const pick = at => { if (!pong.original) $('patterns').children[at]?.click(); }; // nobody ends a game of two by accident
+  midiComing ??= import('./midi.js').then(m => {
+    midi = m.createMidi($, store, { presets: PATTERNS, take, show: id => pick(PATTERNS.findIndex(p => p.id === id)), step: by => pick((PATTERNS.indexOf(current()) + by + PATTERNS.length) % PATTERNS.length),
+      input: (player, what, down) => input(pong.local ? player : 1, what, down), // alone, both halves of a controller are yours
+      turn: (axis, degrees) => ({ turn: sideways, tilt: forwards, roll: d => turnModel([0, 0, 1], -d) })[axis](degrees) });
+  });
+}
+$('midi').addEventListener('toggle', loadMidi, { once: true });
+if (store.get('midi')) loadMidi();
 
 // sending
 let live = false, starting = false, startedAt = 0, onBox = 0, counted = 0, run = 0, box = 'the box', direct = false; // direct: without server.py
@@ -521,6 +558,8 @@ async function checkServer() { // reload when the app's own files change
   try {
     const i = await (await fetch('/info')).json();
     scriptError = i.script_error || '';
+    $('scriptError').hidden = !scriptError;
+    $('scriptError').textContent = scriptError;
     hear(i.status);
     if (box !== i.box) { box = i.box; if (!live) idle(); }
     if (version && i.version !== version && !live && document.activeElement !== $('code')) location.reload();
