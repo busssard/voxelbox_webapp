@@ -11,6 +11,7 @@ concurrency:
   group: pages
 jobs:
   publish:
+    if: ${{ !github.event.repository.private }} # Pages needs a public repo
     runs-on: ubuntu-latest
     environment:
       name: github-pages
