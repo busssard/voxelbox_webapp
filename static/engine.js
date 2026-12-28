@@ -3,6 +3,7 @@
 import { makeModel } from './model.js';
 import { makeRelief } from './relief.js';
 import { openBox } from './box.js';
+import { makeBody } from './draw-body.js';
 
 const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
@@ -140,6 +141,15 @@ function modelProgram(model, coloured) { // a 3D file or the camera
   } };
 }
 
+function drawProgram() { // what somebody draws on the page
+  const body = makeBody();
+  return { hear: body.hear, render() {
+    const out = new Uint8Array(LEDS * 3), full = 255 * state.brightness ** GAMMA;
+    body.draw(1 / state.fps, (i, r, g, b) => { out[i * 3] = full * r + 0.5; out[i * 3 + 1] = full * g + 0.5; out[i * 3 + 2] = full * b + 0.5; });
+    return out;
+  } };
+}
+
 const DARK = { render: () => new Uint8Array(LEDS * 3) };
 
 // Python from the code window
@@ -259,6 +269,9 @@ onmessage = ({ data: m }) => {
   } else if (m.type === 'camera') {
     pythonOff();
     program = modelProgram(makeRelief(), true);
+  } else if (m.type === 'draw') {
+    pythonOff();
+    program = drawProgram();
   } else if (m.type === 'relief') {
     program?.model?.take?.(m.relief, m.glide);
   } else if (m.type === 'python') {

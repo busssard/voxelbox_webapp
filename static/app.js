@@ -5,6 +5,7 @@ import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
 import { createCamera } from './camera.js';
+import { createDraw } from './draw-bar.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
@@ -25,6 +26,7 @@ const codeOf = p => store.get('code:' + p.id, originOf(p));
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
 const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view }); // Pong against someone else
+const drawer = createDraw($, { store, view: () => view, send: data => engine.postMessage({ type: 'hear', data }), say: text => { $('say').textContent = said = text; } }); // the drawing area
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // preview
@@ -132,8 +134,10 @@ function choose(restart) {
   camera.show(p.id === 'camera');
   if (p.id === 'model') { if (vol) engine.postMessage({ type: 'model', vol }); else openSample('heart'); }
   else if (p.id === 'camera') engine.postMessage({ type: 'camera' });
+  else if (p.id === 'draw') engine.postMessage({ type: 'draw' });
   else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
   else engine.postMessage({ type: 'code', code, restart });
+  drawer.show(p.id === 'draw');
   if (live) pong.sends(true); // the new program does not know yet
 }
 
@@ -499,7 +503,11 @@ engine.postMessage({ type: 'thumbs', list: PATTERNS.filter(p => p.code && !p.lan
 window.name = 'voxelbox'; // links on the learning page come back to this tab
 const link = new URL(location), wanted = link.searchParams.get('example');
 if (wanted !== null) { link.searchParams.delete('example'); history.replaceState(null, '', link); }
+drawer.showTile();
+const openLink = () => { if (/^#draw=/.test(location.hash)) { settings.pattern = 'draw'; choose(true); drawer.fromLink(); } }; // a drawing somebody shared
+window.addEventListener('hashchange', openLink);
 if (EXAMPLES.some(e => e.id === wanted)) useExample(wanted); else choose(true);
+openLink();
 idle();
 let version;
 async function checkServer() { // reload when the app's own files change

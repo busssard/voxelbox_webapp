@@ -11,6 +11,7 @@ import { EXAMPLES } from './examples.js';
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
   { id: 'camera', name: 'Camera' },
+  { id: 'draw', name: 'Draw' },
   { id: 'sphere', name: 'Pulsing sphere', code: `// The radius swings between 2.5 and 9.5 LEDs.
 function voxel(x, y, z, t) {
   const d = dist(x, y, z, 9.5, 9.5, 9.5);
