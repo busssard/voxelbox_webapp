@@ -46,11 +46,22 @@ function gameReport() {
   return report;
 }
 
+// filled digits, centred on the front of the box: a list of [x, y]
+const DIGITS = { 0: '75557', 1: '26227', 2: '71747', 3: '71717', 4: '55711', 5: '74717', 6: '74757', 7: '71111', 8: '75757', 9: '75717', ':': '02020' };
+function digits(text) {
+  const signs = [...String(text)].filter(c => DIGITS[c]).slice(0, 4), n = signs.length, gap = n < 3 ? 2 : 1, cells = [];
+  const wide = Math.min(3, Math.floor((20 - (n - 1) * gap) / (3 * n))), high = 3, left = Math.floor((20 - n * 3 * wide - (n - 1) * gap) / 2);
+  signs.forEach((c, i) => {
+    for (let y = 0; y < 5 * high; y++) for (let x = 0; x < 3 * wide; x++) if (DIGITS[c][Math.floor(y / high)] >> (2 - Math.floor(x / wide)) & 1) cells.push([left + i * (3 * wide + gap) + x, 2 + y]);
+  });
+  return cells;
+}
+
 function compile(code, quiet) {
   const game = gameReport();
-  // score is handed in one level further out, so that code with its own variable of that name still runs
-  const make = new Function('score', `return function (hsv, dist, colour, say, options) { ${code}
-;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null }; }`)(game.score);
+  // score and digits are handed in one level further out, so that code with its own variables of these names still runs
+  const make = new Function('score', 'digits', `return function (hsv, dist, colour, say, options) { ${code}
+;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null }; }`)(game.score, digits);
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, options);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live

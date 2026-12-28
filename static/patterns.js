@@ -2,6 +2,7 @@
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
 // runs once before each frame. x: left to right, y: top to bottom, z: front to back.
 // key(name) is optional and gets the turning keys: left, right, up, down. say(text) shows a line.
+// digits(text) gives the LEDs of a filled number as a list of [x, y], centred on the front.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
   { id: 'sphere', name: 'Pulsing sphere', code: `// The radius swings between 2.5 and 9.5 LEDs.
@@ -94,7 +95,7 @@ function voxel(x, y, z) {
 }` },
   { id: 'snake', name: 'Snake', options: [{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }], code: `// Arrow keys turn the snake from its own point of view, like steering a plane.
 // Lights around the head: red is its left, green its right, blue its up, cyan its down.
-let body, f, up, food, wait, over, turns, grow, eaten, lit;
+let body, f, up, food, wait, over, turns, grow, eaten, lit, shown;
 const add = (a, b, n = 1) => a.map((v, i) => v + b[i] * n);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const inside = p => p.every(v => v >= 0 && v < 20);
@@ -105,7 +106,7 @@ const wrap = p => options.wrap ? p.map(v => (v + 20) % 20) : p; // like a donut:
 function start() {
   body = [4, 3, 2, 1].map(z => [9, 10, z]);
   f = [0, 0, 1]; up = [0, -1, 0]; // flies away from you, its up is your up
-  turns = []; wait = 0; over = false; grow = 0; eaten = 0; score(0);
+  turns = []; wait = 0; over = false; grow = 0; eaten = 0; shown = 0; score(0);
   place();
   say('0 eaten. Steer from the point of view of the snake: arrow keys, W A S D or the coloured keys.');
 }
@@ -128,12 +129,12 @@ function step() {
   const head = wrap(add(body[0], f));
   const rest = grow ? body : body.slice(0, -1); // the tail moves on, unless it is growing
   if (!inside(head) || rest.some(p => at(p) === at(head))) {
-    over = true; score(eaten, true);
+    over = true; shown = 0; score(eaten, true);
     return say('Game over, ' + eaten + ' eaten. Press an arrow key to play again.');
   }
   body = [head, ...rest];
   if (grow) grow--;
-  if (hits(head)) { eaten++; grow += 3; place(); say(eaten + ' eaten'); score(eaten); }
+  if (hits(head)) { eaten++; grow += 3; place(); say(eaten + ' eaten'); score(eaten); shown = 1.2; }
 }
 function frame(t, dt) {
   wait += dt;
@@ -150,6 +151,13 @@ function frame(t, dt) {
   const beat = 0.7 + 0.3 * Math.sin(t * 8);
   for (let i = 0; i < 8; i++) dot(add(food, [i & 1, i >> 1 & 1, i >> 2]), [beat, 0.1 * beat, 0.5 * beat]);
   const blink = over && Math.sin(t * 9) < 0;
+  shown += over ? dt : -dt;
+  if (over && shown > 1.5) { // the score as a solid number, until the next game
+    lit.clear();
+    for (const [x, y] of digits(eaten)) for (let z = 0; z < 3; z++) lit.set(at([x, y, 7 + z]), z ? [0.75 - z * 0.15, 0.1, 0] : [1, 0.8, 0.3]); // bright in front, darker behind
+    return;
+  }
+  if (!over && shown > 0) for (const [x, y] of digits(eaten)) dot([x, y, 19], [0.7 * shown, 0.1 * shown, 0.4 * shown]); // on the back wall after a bite
   body.forEach((p, i) => dot(p, over ? (blink ? [0.2, 0, 0] : [1, 0, 0]) : i ? hsv(Math.max(0.07, 0.13 - i * 0.003), 1, 0.95) : [1, 1, 1])); // yellow to orange
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }

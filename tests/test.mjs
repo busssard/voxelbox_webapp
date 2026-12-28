@@ -134,6 +134,15 @@ for (const p of PATTERNS.filter(p => p.code)) {
   check('a saved copy without the option still runs', !inbox.some(m => m.type === 'codeError') && (await frames(2)).at(-1).data.some(v => v));
 }
 
+// solid digits
+{
+  tell({ type: 'code', restart: true, code: 'let a; function frame() { a = new Set(digits(7).map(p => p.join())); } function voxel(x, y, z) { return z === 5 && a.has(x + "," + y) && [1, 1, 1]; }' });
+  const f = (await frames(2)).at(-1).data, on = (x, y) => f[(x + y * 20 + 5 * 400) * 3] > 0;
+  let n = 0;
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) n += on(x, y);
+  check('a solid 7', n === 7 * 9 && on(6, 3) && on(12, 3) && on(12, 15) && !on(6, 15), n + ' LEDs on the front');
+}
+
 // file readers, all with the same cube of side 2
 const P = [[0, 0, 0], [2, 0, 0], [2, 2, 0], [0, 2, 0], [0, 0, 2], [2, 0, 2], [2, 2, 2], [0, 2, 2]];
 const F = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
