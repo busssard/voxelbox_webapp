@@ -237,17 +237,21 @@ function codeStatus(text, bad = false) {
 }
 
 // settings
-function showOptions(p, code) { // the pattern's own checkboxes, as far as its code uses them
+function showOptions(p, code) { // the pattern's own settings, as far as its code uses them
   $('options').replaceChildren(...(p.options ?? []).filter(o => code.includes('options.' + o.id)).map(o => {
-    const label = document.createElement('label'), tick = document.createElement('input');
-    tick.type = 'checkbox';
-    tick.checked = optionsOf(p)[o.id];
-    tick.onchange = () => {
-      settings.options[p.id] = { ...settings.options[p.id], [o.id]: tick.checked };
+    const label = document.createElement('label'), field = document.createElement(o.type === 'choice' ? 'select' : 'input');
+    const value = o.type ? 'value' : 'checked'; // without a type it is a checkbox
+    if (o.type === 'choice') field.append(...o.choices.map(([id, name]) => new Option(name, id)));
+    else if (o.type === 'text') Object.assign(field, { type: 'text', maxLength: o.max, placeholder: o.hint });
+    else field.type = 'checkbox';
+    field[value] = optionsOf(p)[o.id];
+    field.oninput = () => {
+      settings.options[p.id] = { ...settings.options[p.id], [o.id]: field[value] };
       store.set('settings', settings);
+      showSettings();
       pushSettings();
     };
-    label.append(o.label, tick);
+    label.append(o.label, field);
     return label;
   }));
 }
@@ -259,7 +263,7 @@ function showSettings() {
   const p = current(), filePaint = settings.paint === 'file' && vol?.colour;
   $('paint').options[0].disabled = !vol?.colour;
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
-  $('colourRow').hidden = p.id === 'model' ? settings.paint !== 'one' : !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
+  $('colourRow').hidden = p.id === 'model' ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }
 for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint']) {
   $(key).value = settings[key];
@@ -369,7 +373,7 @@ $('send').onclick = () => (live ? stop() : start());
 
 showSettings();
 startEngine();
-engine.postMessage({ type: 'thumbs', list: PATTERNS.filter(p => p.code).map(({ id, code }) => ({ id, code })) });
+engine.postMessage({ type: 'thumbs', list: PATTERNS.filter(p => p.code).map(p => ({ id: p.id, code: p.code, ...p.thumb, options: { ...optionsOf(p), ...p.thumb?.options } })) });
 choose(true);
 idle();
 let version;

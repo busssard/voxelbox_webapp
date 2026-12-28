@@ -20,7 +20,7 @@ canvas#view:active { cursor: grabbing; }
 
 button, select, input[type=color] { font: inherit; color: inherit; border: 0; border-radius: 3px; cursor: pointer; }
 /* a wireframe box: dark inside, with a thin neon line that fades from cyan to pink */
-.quiet, select, #queue, #playerName, #boardForm, #patterns button[aria-checked=true], dialog, .codewindow {
+.quiet, select, #queue, #playerName, #options input[type=text], #boardForm, #patterns button[aria-checked=true], dialog, .codewindow {
   border: 1.5px solid transparent; background: linear-gradient(var(--fill, #270f52), var(--fill, #270f52)) padding-box, var(--neon) border-box; }
 .quiet { padding: 4px 11px; font-size: 15px; }
 .quiet:hover { --fill: #441c80; }
@@ -72,6 +72,8 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 input[type=color] { width: 64px; height: 32px; padding: 3px; background: var(--raised); }
 .settings select { margin: 0; }
 #options { display: contents; }
+#options input[type=text] { --fill: #16062f; grid-column: 1 / -1; width: 100%; margin-top: 6px; padding: 8px 11px; font: inherit; font-size: 18px; color: inherit; border-radius: 3px; }
+#options ::placeholder { color: var(--soft); opacity: 1; }
 input[type=checkbox] { appearance: none; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--line); border-radius: 3px; background: #16062f; cursor: pointer; }
 input[type=checkbox]:checked { border-color: var(--pink); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='%231f0330' stroke-width='3'/%3E%3C/svg%3E") center / 18px, var(--sunset); }
 .wide { width: 100%; padding: 10px; font-weight: 600; }
@@ -92,7 +94,7 @@ body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; displ
 [hidden] { display: none !important; }
 #board h2, dialog h2 { background: linear-gradient(90deg, #ffe45e, #ff9a3c 45%, #ff7eb0); background-clip: text; color: transparent; width: fit-content; }
 #board h2 { font-size: 18px; line-height: 1.2; margin-bottom: 10px; }
-#boardAsk, #boardBody, #boardSnake, #boardForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#boardBody, #boardSnake, #boardForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 #boardForm p:last-child, #boardState, #boardRule { color: var(--soft); font-size: 15px; }
 #boardPlayers, #boardBest { font-weight: 600; }
 #board table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -105,7 +107,10 @@ body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; displ
 #boardForm label { display: flex; align-items: center; gap: 10px; }
 #playerName { flex: 1; min-width: 0; font: inherit; color: inherit; border-radius: 3px; padding: 6px 10px; }
 #board button:disabled { opacity: .55; cursor: default; }
-#boardOff { justify-self: start; background: none; padding: 2px 0; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+#privacy { margin-top: auto; }
+#privacy summary { font-weight: 400; font-size: 15px; color: var(--soft); }
+#privacy p { margin: 6px 0; }
+#boardOn, #boardOff { justify-self: start; background: none; padding: 2px 0; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
 summary { cursor: pointer; font-weight: 600; }
 textarea { width: 100%; height: 300px; margin-top: 10px; padding: 12px; resize: vertical; border: 0; border-radius: 6px; background: var(--hall);
   color: var(--text); font: 13px/1.5 ui-monospace, 'DejaVu Sans Mono', monospace; white-space: pre; overflow: auto; tab-size: 2; }

@@ -19,6 +19,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
 * **Pong** in 3D for two players on two computers or phones, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
+* **Text**: type a text of up to 60 characters and it appears in the box at once. It runs around the four sides like a news ticker (readable from every side), across the front, or comes letter by letter from the back to the front. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 
@@ -26,9 +27,19 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 
 Every design goes into `static/patterns.js`: one entry with `id`, `name` and `code`. The code defines `voxel(x, y, z, t)` and returns `[red, green, blue]` from 0 to 1, or nothing for off. x runs left to right, y top to bottom, z front to back. `digits(text)` returns the LEDs of a filled number as a list of `[x, y]`, centred on the front, for up to four digits or ':'.
 
+`letters(text)` draws any text, 20 LEDs high and as large as it fits. It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). The text is drawn once and kept, so it can be called in every frame.
+
 Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Both are optional.
 
-A preset can have its own checkboxes: `options: [{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }]`. The code reads `options.wrap` whenever it needs it, so a tick works at once and nothing restarts. The page remembers it, and shows the checkbox only while the code uses the option.
+A preset can have its own settings in `options`. The code reads for example `options.wrap` whenever it needs it, so a change works at once and nothing restarts. The page remembers it, and shows a setting only while the code uses it.
+
+| `type` | What the page shows | Extra fields | Example |
+|---|---|---|---|
+| none | checkbox | | `{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }` |
+| `'text'` | text field | `max` characters, `hint` in the empty field | `{ id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' }` |
+| `'choice'` | list to choose from | `choices`, pairs of value and name | `{ id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'Across the front']], default: 'around' }` |
+
+A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
 
 ## Players, queue and leaderboard
 
@@ -104,7 +115,7 @@ OK                                            OK
 ## Tests
 
 ```shell
-node tests/test.mjs    # patterns, Snake, 3D files
+node tests/test.mjs    # patterns, Snake, text, 3D files
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relays on this computer only
@@ -112,4 +123,4 @@ node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relay
 
 ## Sources
 
-Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)).
+Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)).

@@ -72,16 +72,13 @@
     <button id="upright" class="quiet">Back to the start position</button>
   </div>
   <div class="settings">
+    <div id="options"></div>
     <label id="speedRow">Speed <output id="speedOut"></output><input id="speed" type="range" min="0" max="3" step="0.05"></label>
     <label id="brightnessRow">Brightness <output id="brightnessOut"></output><input id="brightness" type="range" min="0.1" max="1" step="0.01"></label>
     <label id="colourRow">Colour <input id="colour" type="color"></label>
-    <div id="options"></div>
   </div>
   <section id="board" aria-labelledby="boardTitle">
     <h2 id="boardTitle">Other people</h2>
-    <div id="boardAsk">
-      <button id="boardOn" class="quiet wide">Switch on queue, players and leaderboard</button>
-    </div>
     <div id="boardBody" hidden>
       <p id="boardState" role="status" hidden></p>
       <p id="boardPong" role="status" hidden></p>
@@ -95,14 +92,18 @@
         </form>
         <p id="boardRule" hidden></p>
       </div>
-      <p class="hint">Your name, your best scores, your IP address and whether you play or send reach public servers run by others. Scores may stay there.</p>
-      <button id="boardOff">Switch this off</button>
     </div>
   </section>
   <details id="editor">
     <summary>Edit the code</summary>
     <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Pattern code"></textarea>
     <div class="codebar"><p id="codeStatus" role="status"></p><button id="reset" class="quiet">Undo my changes</button></div>
+  </details>
+  <details id="privacy">
+    <summary>Privacy</summary>
+    <p class="hint">Your name, your best scores, your IP address and whether you play or send reach public servers run by others. Scores may stay there.</p>
+    <button id="boardOff">Switch off queue, players and leaderboard</button>
+    <button id="boardOn">Switch on queue, players and leaderboard</button>
   </details>
 </aside>
 <dialog id="helper">
