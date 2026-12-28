@@ -181,7 +181,7 @@ const LAST = { count: 3, ready: 0.8, point: 3, over: 1.5 }; // seconds, the last
 const AXIS = [2, 0, 2, 0], HIGH = [false, true, true, false], WAY = [1, 1, -1, -1], along = at => 2 - AXIS[at];
 const NAME = ['orange', 'pink', 'blue', 'green'], PLACE = ['front', 'right side', 'back', 'left side'], ALL = [0, 1, 2, 3];
 const TINT = [[1, 0.42, 0], [1, 0, 0.5], [0.1, 0.5, 1], [0, 0.75, 0.25]], WALL = [0.45, 1, 0.6], WHITE = [1, 1, 1];
-const BALL = [[1, 1, 1], [1, 1, 0.3], [0.4, 1, 0.95], [1, 0.6, 0.85]]; // the next one after every hit on the top or the bottom: all lighter than paddles and walls, also for colour blind people
+const BALL = [[1, 1, 1], [1, 1, 0.1], [0.2, 1, 1], [1, 0.5, 0.9]]; // the next one after every hit on the top or the bottom: all lighter than paddles and walls, also for colour blind people
 const pads = ALL.map(() => ({ x: 9.5, y: 9.5 })); // x is along the side, so it is z of the box for right and left
 let role = '', four = false, side = 0, by = ['here', '', 'computer', '']; // role: host, guest, both (two players here) or nothing. by: who plays each side, here, far, computer, or nobody
 let auto = true, cube = false, hold = false; // auto: nobody plays yet. cube: this goes to the real box
@@ -422,7 +422,7 @@ function draw(t) {
       if (four && a) { dot(i, a, deep, WALL, 0.3); dot(Math.round(x), a, i, WALL, 0.3); } // a cross on the floor under the ball
     }
     for (let k = deep - 1; k <= deep + 2; k++) for (let j = Math.floor(y) - 1; j <= y + 2; j++) for (let i = Math.floor(x) - 1; i <= x + 2; i++) {
-      const away = dist(i, j, k, x, y, z), core = clamp(1.5 - away, 0, 1); // white inside, so it is always the brightest thing
+      const away = dist(i, j, k, x, y, z), core = clamp(1.1 - away, 0, 1); // white inside, so it is always the brightest thing
       dot(i, j, k, BALL[tone].map(v => v + (1 - v) * core), Math.min(1, 2.3 - away));
     }
   }
