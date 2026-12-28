@@ -19,14 +19,14 @@ def voxel(x, y, z, t):
     if y == 0:
         return 255, 120, 0
 ` },
-  { id: 'colours', name: 'All the colours', code: `# more red to the right, more green further down,
-# more blue further back
+  { id: 'colours', name: 'All the colours', code: `# right: more red, down: more green
+# back: more blue
 def voxel(x, y, z, t):
     return x * 13, y * 13, z * 13
 `, answer: `def voxel(x, y, z, t):
     return 247 - x * 13, y * 13, z * 13
 ` },
-  { id: 'wall', name: 'A wall that moves', code: `# t is the time in seconds, so the wall moves
+  { id: 'wall', name: 'A wall that moves', code: `# t is the time in seconds
 def voxel(x, y, z, t):
     wall = int(t * 5) % 20
     if x == wall:
@@ -62,13 +62,15 @@ def voxel(x, y, z, t):
 ` },
   { id: 'sea', name: 'The sea', code: `# two waves on top of each other
 def voxel(x, y, z, t):
-    height = 9 + 3 * sin(x * 0.5 + t * 2) + 2 * cos(z * 0.5 + t)
+    height = 9 + 3 * sin(x * 0.5 + t * 2)
+    height = height + 2 * cos(z * 0.5 + t)
     if abs(y - height) < 1:
         return 120, 220, 255
     if y > height:
         return 0, 40, 130
 `, answer: `def voxel(x, y, z, t):
-    height = 9 + 5 * sin(x * 0.5 + t * 4) + 3 * cos(z * 0.5 + t * 2)
+    height = 9 + 5 * sin(x * 0.5 + t * 4)
+    height = height + 3 * cos(z * 0.5 + t * 2)
     if abs(y - height) < 1:
         return 200, 255, 230
     if y > height:

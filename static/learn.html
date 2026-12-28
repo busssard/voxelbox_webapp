@@ -6,8 +6,8 @@
 <title>Code the cube, VoxelBox</title>
 <meta name="description" content="Learn to program light for a cube of 8000 lamps, step by step, in Python. For everyone from 13.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="learn.css">
 <link rel="stylesheet" href="code.css">
+<link rel="stylesheet" href="learn.css">
 </head>
 <body>
 <header>
@@ -68,7 +68,7 @@
   <p>Open <a href="./?example=lamp" target="voxelbox">the app</a> next to this page. The tile "Live from a script" has a window for your code, and the cube above or beside it changes while you type. You cannot break anything there. Try things out.</p>
   <p>Your program is a function called <code>voxel</code>. A function is a piece of code with a name that gives an answer. About 30 times a second, the app goes through all 8000 lamps and asks your function the same question for each one: which colour do you want here, right now?</p>
   <p>Your function gives back a colour, or nothing. Then the lamp stays dark.</p>
-  <p class="careful">Python looks at the spaces at the start of a line. Lines that belong to the line above start 4 spaces further in. The Tab key makes these 4 spaces for you.</p>
+  <p class="careful">Python looks at the spaces at the start of a line. Lines that belong to the line above start 4 spaces further in. The app adds these spaces when you press Enter after a colon, and the Tab key adds them too.</p>
 </section>
 
 <section id="lamp" class="step">
@@ -198,7 +198,7 @@
 <section id="sea" class="step">
   <h2>The sea</h2>
   <p class="idea">New: adding two waves</p>
-  <p>Now <code>x</code> is inside the brackets of <code>sin()</code>, so every place has its own swing. That makes a wave from left to right. The second wave uses <code>z</code> and runs from front to back. <code>cos()</code> is the same swing as <code>sin()</code>, it only starts at a different moment. Add both, and it looks like water.</p>
+  <p>Now <code>x</code> is inside the brackets of <code>sin()</code>, so every place has its own swing. That makes a wave from left to right. The second wave uses <code>z</code> and runs from front to back. <code>cos()</code> is the same swing as <code>sin()</code>, it only starts at a different moment. The code adds the second wave to the first one, and it looks like water.</p>
   <p><code>height</code> is where the surface is. <code>abs()</code> removes a minus sign, so the first question finds all lamps that are less than 1 away from the surface, above or below. The second one finds the water under it. Remember, further down means a bigger <code>y</code>.</p>
   <div class="show">
     <img src="learn/sea.jpg" width="960" height="720" loading="lazy" alt="Dark blue water fills the lower half of the cube, with a light blue, wavy surface.">
@@ -267,7 +267,7 @@
     <dt>One picture takes about 150 ms</dt>
     <dd>Your program works, but it is slow. ms means milliseconds, and 1000 of them are one second. Use the trick with <code>frame</code> from the step <a href="#snow">Snow</a>.</dd>
   </dl>
-  <p>Do you want to know what a value is? Write <code>print(size)</code> into <code>frame</code>, and it shows up below the code.</p>
+  <p>Do you want to see a value? Write <code>print(t)</code> as a line of its own inside the function, and the time shows up below the code. This works with every name you use.</p>
   <p>Ctrl+Z takes back your last change. When you load an example, your own program is kept. You find it in the list "Examples", under "My own programs".</p>
 </section>
 

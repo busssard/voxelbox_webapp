@@ -47,7 +47,7 @@ section > h3 { margin-top: 36px; }
 section > ul:not([class]), section > ol { padding-left: 1.3em; }
 section > ul:not([class]) li, .todo li { margin-top: 8px; }
 code { font-family: var(--mono); font-size: .84em; }
-:not(pre) > code { padding: 2px 6px; border-radius: 3px; background: #2a1257; }
+:not(pre) > code { padding: 2px 6px; border-radius: 3px; background: #2a1257; white-space: nowrap; }
 .careful { padding-left: 16px; border-left: 3px solid var(--sun); }
 
 .axes { list-style: none; padding: 0; }
