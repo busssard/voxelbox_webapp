@@ -1,6 +1,6 @@
 // node tests/send.mjs. The page sends straight to the box (static/box.js), here to a fake box on this computer with the rules of the real one.
 import { createServer } from 'node:net';
-import { openBox, BOX } from '../static/box.js';
+import { openBox, understand, BOX } from '../static/box.js';
 import { startBox, picture, wait, until, gaps, FRAME, RULE } from './box.mjs';
 
 let failed = 0;
@@ -18,6 +18,11 @@ async function steady(page, count, from = 0) { // like the clock in engine.js
   }
 }
 
+{
+  const q = understand('you are 1.2.3.4, active\n1 9.9.9.9 active, 14 s left\n2 1.2.3.4 waiting, 14 s until its turn\nOK\n');
+  check('the queue as text: own place, no addresses', JSON.stringify(q) === '{"queue":2,"position":2,"state":"waiting","seconds":14}', JSON.stringify(q));
+  check('not in the queue, or something else', JSON.stringify(understand('you are 1.2.3.4, not sending\nOK')) === '{"queue":0}' && understand('hello') === null);
+}
 check('the address is encrypted, otherwise browsers refuse it', BOX.startsWith('wss://'));
 { // alone, because it measures time
   const box = await startBox(), { news, page, last } = await open(box.url);

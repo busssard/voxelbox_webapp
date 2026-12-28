@@ -123,6 +123,7 @@ OK                                            OK
 
 ## Good to know
 
+* A big halo around the picture means that the box shows you right now, a thin frame that you wait in the queue, a cyan frame that you send but the box does not say more. The page knows it from port 5006 through `server.py`, or from the WebSocket if the box sends the answer to `QUEUE` there as text.
 * One frame has 24000 bytes, as one binary WebSocket message on port 5007 (anything else ends the connection with code 1003) or as one UDP packet on port 5005, byte offset `(x + y*20 + z*400)*3`. 30 frames per second use about 44 MB per minute.
 * The box sorts senders by IP address. Two programs on one computer alternate and the picture flickers, so the app refuses to start then (checked on Linux, only for programs with a connected socket).
 * When several people send, the box gives each a turn of about 30 seconds and fades to the next one within a second (seen on its status port on 28 December 2026). Keep sending while you wait: in the public code of the box, whoever is silent for 100 ms loses the place.
