@@ -7,7 +7,7 @@
 //   host    offer    confirms the game and tells how to reach this computer
 //   guest   answer   the same the other way round, then the direct connection opens and both say hello there
 // Every message has the number of the game. The last one is repeated until the next step, and "no" ends it at any time.
-const LOOK = 8, AGAIN = 2, SHORT = 0.5; // seconds between two looks, before the last message is repeated, at least between two looks
+const LOOK = 8, AGAIN = 2, SHORT = 0.5; // seconds between two looks, before the last message is repeated, before answering a new look with an own one
 const FRESH = 20; // seconds someone counts as looking after the last look
 const LIMIT = { invite: 6, yes: 10, offer: 10 }; // seconds to wait for the next step, collecting the own addresses takes up to 3 of them
 const KNOWN = 200, TRIES = 3; // people kept in mind, and how often someone who does not answer is asked
@@ -28,11 +28,11 @@ export function readCall(m) { // null if anything about it is wrong
 // found({ host, game, sdp }) is called once both have confirmed, sdp is the answer for the host. gone() if the other one takes it back after that.
 export function createPairing({ me, look, call, describe, found, gone, newGame, now = 0, random = Math.random }) {
   const others = new Map(), silent = new Map(); // who is looking, when that was heard and whether they are free as far as known; who did not answer how often
-  let time = now, step = 'look', partner = '', game = '', last = null, since = 0, said = 0, looked = -Infinity, over = false;
+  let time = now, step = 'look', partner = '', game = '', last = null, since = 0, said = 0, next = 0, over = false; // next: when to say again that I am looking
 
-  function announce() { looked = time; look(true); }
-  function go(next, message) { // the next step with this partner
-    step = next; since = time;
+  function announce() { next = time + LOOK; look(true); }
+  function go(to, message) { // the next step with this partner
+    step = to; since = time;
     if (message) { last = { ...message, game }; said = time; call(partner, last); } else last = null;
   }
   function back() { // looking again
@@ -51,13 +51,13 @@ export function createPairing({ me, look, call, describe, found, gone, newGame, 
     partner = free[Math.floor(random() * free.length)]; game = newGame();
     go('invite', { type: 'invite' });
   }
-  async function prepare(next, type, offer) { // step "busy": nothing else happens until the own addresses are known, but the time limit counts
+  async function prepare(to, type, offer) { // step "busy": nothing else happens until the own addresses are known, but the time limit counts
     const mine = game;
     go('busy');
     const sdp = await describe(offer).catch(() => null);
     if (over || game !== mine || step !== 'busy') return;
     if (!isSdp(sdp)) return giveUp();
-    go(next, { type, sdp });
+    go(to, { type, sdp });
     if (type === 'answer') finish({ host: false });
   }
   function finish(result) { over = true; look(false); found({ ...result, game }); }
@@ -77,7 +77,7 @@ export function createPairing({ me, look, call, describe, found, gone, newGame, 
       if (others.size > KNOWN) others.delete(others.keys().next().value);
       if (step !== 'look') return;
       if (key > me) invite();
-      else if (!known && time - looked > SHORT) announce(); // it has not heard of me yet, and it is the one who invites
+      else if (!known) next = Math.min(next, time + SHORT); // it has not heard of me yet, and it is the one who invites
     },
     heard(from, message) {
       const m = readCall(message);
@@ -104,7 +104,7 @@ export function createPairing({ me, look, call, describe, found, gone, newGame, 
       time = seconds;
       if (over) return;
       if (step === 'look') {
-        if (time - looked >= LOOK) announce();
+        if (time >= next) announce();
         invite();
       } else if (time - since >= (LIMIT[step] ?? 10)) giveUp();
       else if (last && time - said >= AGAIN) { said = time; call(partner, last); }
