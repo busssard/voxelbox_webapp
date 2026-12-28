@@ -98,6 +98,7 @@ export async function readEvent(e, now = seconds()) {
 
 export function connect({ relays = RELAYS, secret, changed = () => {} }) {
   const best = { walls: new Map(), open: new Map() }, heard = new Map(), lookers = new Map(), seen = new Set(), waiting = new Map();
+  const searches = new Set(); // own keys for looking for an opponent, one per search: nobody waits for oneself
   const links = relays.map(url => ({ url, ws: null, ready: false, tried: false, since: 0, retry: 1000, timer: 0, left: 0, at: 0, work: Promise.resolve() }));
   let closed = false, stamp = 0, mine = '', meeting = null;
   lib().then(({ etc, schnorr }) => { mine = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(secret))); changed(); });
@@ -166,7 +167,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
       if (lookers.get(got.player)?.at >= got.at || (lookers.size >= PLAYERS && !lookers.has(got.player))) return false;
       const until = got.looking ? (live ? seconds() : got.at) + LOOKING : 0;
       lookers.set(got.player, { at: got.at, until });
-      if (got.player !== meeting?.me && (!got.looking || until > seconds())) meeting?.looks(got.player, got.looking);
+      if (!searches.has(got.player) && (!got.looking || until > seconds())) meeting?.looks(got.player, got.looking);
       return true;
     }
     if (got.board) {
@@ -202,12 +203,13 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
       const list = present().filter(p => p.sending), before = list.filter(p => p.sending < since || (p.sending === since && p.player < mine));
       return { sending: list.length + (since ? 1 : 0), place: since ? before.length + 1 : 0 };
     },
-    looking: () => [...lookers].filter(([player, p]) => p.until > seconds() && player !== meeting?.me).length,
+    looking: () => [...lookers].filter(([player, p]) => p.until > seconds() && !searches.has(player)).length,
     // Looking for an opponent, with a new key every time: it does not lead to the name on the leaderboard, and an old invitation reaches nobody.
     // looks(player, looking) is called when someone else starts, goes on or stops looking, heard(player, message) for a message to oneself.
     async meet({ looks, heard }) {
       const { etc, schnorr } = await lib(), own = newSecret(), me = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(own)));
       const mine = meeting = { me, secret: own, looks, heard };
+      searches.add(me);
       links.forEach(listen);
       return {
         me,

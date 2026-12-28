@@ -41,9 +41,9 @@ export function createPong($, { board, engine, restart, changed, sending, view }
             : hold ? 'Waiting for your opponent' : over ? (again[0] ? 'Waiting for your opponent to play again' : again[1] ? 'Your opponent wants to play again' : 'The game is over')
               : 'Connected with your opponent');
     put('duelNote', stage === 'idle' ? BEFORE
-      : stage === 'looking' ? `Keep this page open. ${others ? `${people(others, 'is', 'are')} looking too.` : 'Nobody else is looking right now.'} You can practise against the computer until then.`
+      : stage === 'looking' ? `Keep this page in front. ${others ? `${people(others, 'is', 'are')} looking too.` : 'Nobody else is looking right now.'} You can practise against the computer until then.`
         : stage === 'opening' ? 'This takes a few seconds at most.'
-          : !holder ? 'One of you can send this game to the box.' : holder === own() ? 'You are sending this game to the box.' : 'Your opponent is sending this game to the box. You can take over when that stops.');
+          : !holder ? 'One of you can send this game to the box.' : holder === own() ? 'Your opponent sees that you are sending.' : 'You can take over sending when your opponent stops.');
     if (told !== (told = blocked() + silent())) changed();
   }
 
@@ -109,7 +109,7 @@ export function createPong($, { board, engine, restart, changed, sending, view }
   function listen(m) {
     if (stage !== 'playing') return m.bye && stage === 'opening' ? finish('Your opponent has left.') : undefined;
     heard = clock();
-    if (m.bye) return finish('Your opponent has left the game.');
+    if (m.bye) return finish(document.hidden ? 'The game ended while this page was hidden.' : 'Your opponent has left the game.');
     if ('away' in m) otherAway = m.away ? clock() : 0;
     if (m.again && over) { again[1] = true; replay(); }
     if ('box' in m) box(m.box);

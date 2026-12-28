@@ -92,6 +92,7 @@ function choose(restart) {
   $('modelBox').hidden = $('handle').hidden = p.id !== 'model';
   $('speedRow').hidden = $('editor').hidden = !p.code || pong.playing;
   $('pause').hidden = pong.playing;
+  for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
   $('brightnessRow').hidden = p.id === 'script';
   $('reset').hidden = code === p.code;
   game = /\bfunction key\(/.test(code);
@@ -141,7 +142,7 @@ window.addEventListener('blur', () => letGo([...held])); // the end of a key pre
 for (const b of $('pad').children) {
   const name = b.dataset.key;
   let down = 0;
-  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; b.setPointerCapture(e.pointerId); press(name); } }; // at once, not when let go
+  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; press(name); b.setPointerCapture(e.pointerId); } }; // at once, not when let go
   b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => letGo([name]);
   b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { press(name); setTimeout(() => letGo([name]), 150); } }; // Enter, Space and screen readers
   b.oncontextmenu = e => e.preventDefault(); // a long touch

@@ -11,11 +11,13 @@ const LOOK = 8, AGAIN = 2, SHORT = 0.5; // seconds between two looks, before the
 const FRESH = 20; // seconds someone counts as looking after the last look
 const LIMIT = { invite: 6, yes: 10, offer: 10 }; // seconds to wait for the next step, collecting the own addresses takes up to 3 of them
 const KNOWN = 200, TRIES = 3; // people kept in mind, and how often someone who does not answer is asked
+export const ADDRESSES = 10; // in one description, so that nobody can make this page knock on many doors
 const MAX_SDP = 2800;
 
 const isGame = v => typeof v === 'string' && /^[0-9a-f]{16}$/.test(v);
 // A description of a connection: plain lines, exactly one data channel, no sound or picture.
-export const isSdp = v => typeof v === 'string' && v.length <= MAX_SDP && /^v=0\r\n([a-z]=[\x20-\x7e]*\r\n)+$/.test(v) && v.match(/^m=.*/gm)?.length === 1 && /^m=application /m.test(v);
+export const isSdp = v => typeof v === 'string' && v.length <= MAX_SDP && /^v=0\r\n([a-z]=[\x20-\x7e]*\r\n)+$/.test(v) && v.match(/^m=.*/gm)?.length === 1 && /^m=application /m.test(v)
+  && (v.match(/^a=candidate:/gm)?.length ?? 0) <= ADDRESSES;
 export function readCall(m) { // null if anything about it is wrong
   if (!m || !isGame(m.game)) return null;
   if (['invite', 'yes', 'no'].includes(m.type)) return { type: m.type, game: m.game };

@@ -1,10 +1,10 @@
 // The direct connection between two players (WebRTC data channels), and the check of everything that comes in over it.
 // Two channels: "say" loses nothing (hello, who sends to the box, goodbye), "fast" is for the game: a late message is worthless.
+import { ADDRESSES } from './pair.js';
 
 // They tell a computer its own public address, so that the other one can reach it. They see the address and nothing of the game.
 export const STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'];
 const COLLECT = 2500; // ms to collect the own addresses
-const ADDRESSES = 10; // sent to the other one at most
 const FAST = 60, SAY = 5; // messages read per second, a game needs 30 and hardly any
 export const WIN = 7, PHASES = ['count', 'ready', 'play', 'point', 'over'];
 
