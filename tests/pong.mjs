@@ -409,6 +409,9 @@ const second = () => Math.floor(Date.now() / 1000), key = s => etc.bytesToHex(sc
   const all = relays[0].got, calls = all.filter(e => e.tags[0][1] === 'voxelbox-pong-call');
   check('nothing but looking and sealed messages on the relay', calls.length >= 4 && calls.every(e => !atob(e.content).includes('webrtc')) && all.every(e => calls.includes(e) || /^{"looking":(true|false)}$/.test(e.content)), `${calls.length} sealed messages of up to ${Math.max(...calls.map(e => e.content.length))} characters`);
   check('every search has its own key', new Set(all.map(e => e.pubkey)).size === 3 && players.every(p => all.some(e => e.pubkey === p.meeting.me)));
+  await third.link.here(false, 0); for (let i = 0; i < 90; i++) await third.meeting.call(paired()[0].meeting.me, { type: 'no', game: '0'.repeat(16) });
+  await until(() => all.length > calls.length + 90); const ahead = Math.max(...all.map(e => e.created_at)) - second();
+  check('many messages in a row keep the right time', ahead <= 12, `90 more, the newest one is ${ahead} s ahead, more than 60 would be refused`);
   third.pairing.stop(); third.meeting.leave(); await wait(150); const before = third.heard, old = newSecret();
   relays[0].pass(await sign(old, drafts.call(third.meeting.me, await seal(old, third.meeting.me, { type: 'invite', game: gameId() }), second()))); await wait(150);
   check('an old invitation reaches nobody after the search', third.heard === before);

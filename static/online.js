@@ -112,7 +112,8 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
   const best = Object.fromEntries(Object.keys(BOARDS).map(b => [b, new Map()])), heard = new Map(), lookers = new Map(), seen = new Set(), waiting = new Map();
   const searches = new Set(); // own keys for looking for an opponent, one per search: nobody waits for oneself
   const links = relays.map(url => ({ url, ws: null, ready: false, tried: false, since: 0, retry: 1000, timer: 0, left: 0, at: 0, work: Promise.resolve() }));
-  let closed = false, stamp = 0, mine = '', meeting = null;
+  const own = { secret, stamp: 0 }; // who signs, and the time of the last message in seconds
+  let closed = false, mine = '', meeting = null;
   lib().then(({ etc, schnorr }) => { mine = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(secret))); changed(); });
 
   function open(link) {
@@ -199,8 +200,8 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
   const present = () => [...heard.values()].filter(p => p.until > seconds() && p.player !== mine);
   const ranked = board => [...best[board].values()].sort((a, b) => b.score - a.score || a.at - b.at);
 
-  async function send(make, as = secret) {
-    const e = await sign(as, make(stamp = Math.max(seconds(), stamp + 1))); // never two in the same second, the newest one counts
+  async function send(make, by = own, newest = true) { // newest: only the newest one of this kind counts, so never two in the same second
+    const e = await sign(by.secret, make(newest ? by.stamp = Math.max(seconds(), by.stamp + 1) : seconds()));
     const to = links.filter(l => l.ready);
     return { e, to, go: () => to.forEach(l => l.ws?.send(JSON.stringify(['EVENT', e]))) };
   }
@@ -223,14 +224,14 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     // looks(player, looking) is called when someone else starts, goes on or stops looking, heard(player, message) for a message to oneself.
     // With four: true for a game of four, look(found) tells how many are there already, look(-1) that the search is over.
     async meet({ looks, heard, four = false }) {
-      const { etc, schnorr } = await lib(), own = newSecret(), me = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(own)));
-      const mine = meeting = { me, secret: own, looks, heard, four };
+      const { etc, schnorr } = await lib(), fresh = newSecret(), me = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(fresh)));
+      const mine = meeting = { me, secret: fresh, stamp: 0, looks, heard, four };
       searches.add(me);
       links.forEach(listen);
       return {
         me,
-        look: async on => (await send(at => (four ? drafts.lookFour : drafts.look)(on, at), own)).go(),
-        call: async (to, message) => { const sealed = await seal(own, to, message); (await send(at => drafts.call(to, sealed, at), own)).go(); },
+        look: async on => (await send(at => (four ? drafts.lookFour : drafts.look)(on, at), mine)).go(),
+        call: async (to, message) => { const sealed = await seal(fresh, to, message); (await send(at => drafts.call(to, sealed, at), mine, false)).go(); }, // several in a second, so the time stays right
         leave() {
           if (meeting !== mine) return;
           meeting = null;
