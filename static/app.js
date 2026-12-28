@@ -123,7 +123,7 @@ function choose(restart) {
   document.body.classList.toggle('camera', p.id === 'camera');
   $('speedRow').hidden = $('editor').hidden = !p.code || pong.original;
   $('pause').hidden = pong.playing;
-  for (const b of $('pad').children) if (!b.id) b.setAttribute('aria-label', `${pours || /\bfunction release\(/.test(code) ? 'Move' : 'Turn'} ${b.dataset.key}`);
+  for (const b of $('pad').children) if (!b.id) b.setAttribute('aria-label', p.id === 'life' ? 'New world' : `${pours || /\bfunction release\(/.test(code) ? 'Move' : 'Turn'} ${b.dataset.key}`);
   $('reset').hidden = code === originOf(p);
   game = /\bfunction key\(/.test(code);
   document.body.classList.toggle('sandbox', pours);
@@ -208,6 +208,11 @@ for (const b of $('pad').children) {
 $('hold').onclick = () => input(1, 'pause');
 $('showKeys').onclick = () => { sandbox.toggleKeys(); showPad(); };
 $('pause').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
+window.addEventListener('keydown', e => { // Space, for code that mentions 'space'. On a button it presses the button, as everywhere
+  if (e.key !== ' ' || e.target !== document.body || !$('code').value.includes("'space'")) return;
+  e.preventDefault(); // no scrolling
+  input(1, 'space');
+});
 
 // 3D models and scans
 let vol = null, loader = null;

@@ -114,7 +114,7 @@ export function createCamera($, store, { settings, say, show }) {
         last = seen = now;
         say('');
         show(m.relief, (pace || 1 / 30) * 0.8);
-      } else if (now - seen > 600) { last = 0; say(mode.lost); show(null); }
+      } else if (now - seen > 600) { last = 0; say(mode.lost); show(null); map.clearRect(0, 0, map.canvas.width, map.canvas.height); }
       if (m.map) {
         const { side, data } = m.map;
         if (map.canvas.width !== side) map.canvas.width = map.canvas.height = side;
