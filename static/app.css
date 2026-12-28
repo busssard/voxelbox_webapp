@@ -87,6 +87,12 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 #handle { position: absolute; left: 0; top: 0; width: 46px; height: 46px; padding: 9px; border-radius: 50%; background: var(--sunset); box-shadow: 0 0 18px rgb(255 79 139 / .7); cursor: grab; touch-action: none; }
 #handle:active { cursor: grabbing; }
 #handle svg { display: block; fill: #241d00; }
+#mirror { position: absolute; left: 16px; bottom: 16px; width: clamp(96px, 15vw, 200px); border-radius: 8px; background: #000; }
+#mirror.flip { scale: -1 1; }
+#cameraInfo { font-weight: 600; }
+#cameraInfo:empty { display: none; }
+#cameraInfo.bad { color: var(--stop); }
+.camera .file { display: none; }
 #say { position: absolute; left: 20px; right: 20px; bottom: 14px; text-align: center; font-size: 19px; font-weight: 600; pointer-events: none; text-shadow: 0 1px 6px var(--hall); text-wrap: balance; }
 .pong #labels span { display: none; }
 body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 32px; font-weight: 700;

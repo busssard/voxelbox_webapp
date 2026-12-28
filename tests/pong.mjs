@@ -11,7 +11,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 const until = async (test, ms = 4000) => { const end = Date.now() + ms; while (!test() && Date.now() < end) await wait(10); return Boolean(test()); };
 const { PATTERNS } = await import(dir + '/patterns.js');
 const { createPairing, readCall, isSdp } = await import(dir + '/pair.js');
-const { readFast, readSay, limiter, STUN, WIN } = await import(dir + '/peer.js');
+const { readFast, readSay, goesOn, limiter, STUN, WIN } = await import(dir + '/peer.js');
 const { connect, sign, readEvent, newSecret, drafts, seal, unseal } = await import(dir + '/online.js');
 const { schnorr, etc } = await import(dir + '/secp256k1.js');
 let seed = 1;
@@ -80,6 +80,19 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
   const face = () => { g.frame(0, 0); const at = left(), z = [Math.min(...at.map(a => a[1])), Math.max(...at.map(a => a[1]))]; const bright = [...g.get().lit].reduce((a, b) => (Math.max(...b[1]) > Math.max(...a[1]) ? b : a)); return Math.floor(bright[0] / 400) === z[0] ? 'front' : 'back'; };
   g.hear({ role: 'host' }); const host = face(); g.hear({ role: 'guest' }); const guest = face(); g.hear({ cube: true }); const box = face();
   check('numbers face the own side, and the front when they go to the box', host === 'front' && guest === 'back' && box === 'front');
+}
+{ // against the computer on the box: a real game from the start, with numbers for everybody around it
+  const g = make(), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); }, readable = () => { // from the front or from the back: the brightest layer is the one to read
+    let top = [0, 0]; for (const [i, c] of g.get().lit) if (Math.max(...c) > top[1]) top = [i, Math.max(...c)]; return Math.floor(top[0] / 400) < 10 ? 'front' : 'back'; };
+  run(100); const demo = g.get().auto; g.hear({ cube: true }); run(1);
+  check('sending begins a game against the computer', demo && !g.get().auto && g.get().phase === 'count' && String(g.get().points) === '0,0' && readable() === 'front', spoken.at(-1));
+  while (g.get().phase !== 'play') run(1);
+  run(5); const p = String(g.ball.p), before = String(g.get().points); g.hear({ cube: false }); g.hear({ cube: true });
+  check('stopping and sending again does not disturb it', g.get().phase === 'play' && String(g.ball.p) === p && String(g.get().points) === before);
+  Object.assign(g.pads[1], { x: 2.5, y: 2.5 }); put(g, [17, 17, 17], [0, 0, 11]); while (g.get().phase === 'play') run(1);
+  run(5); const first = readable(); run(50);
+  check('the score shows to the front, then to the back', g.get().phase === 'point' && first === 'front' && readable() === 'back');
+  check('whoever was sending goes on in a game for two, never both', [[0, 0], [1, 0], [0, 1], [1, 1]].map(s => goesOn(...s)).join() === ',host,guest,host');
 }
 { // keys
   const g = make(), walk = (n = 10) => Array.from({ length: n }, () => { g.frame(0, DT); return { ...g.pads[g.get().side] }; });
@@ -217,7 +230,7 @@ function world(keys, { delay = [0.05, 0.4], loss = 0, twice = 0.2 } = {}) {
   const taken = wrong.filter(([m, host]) => fast(m, Boolean(host)) !== null).map(w => JSON.stringify(w));
   check('refuses wrong messages of a game', !taken.length, taken.join(' ') || `${wrong.length} of them: outside the box, wrong types, impossible score, too long, not JSON`);
   const says = ['{"box":"mine"}', '{"box":1}', '{"away":"yes"}', '{"again":1}', '{"hello":5}', '{}', 'null', '5', 'x', '{"bye":' + ' '.repeat(300) + 'true}'].filter(t => readSay(t) !== null);
-  check('refuses wrong words', !says.length && readSay('{"box":""}').box === '' && readSay('{"bye":true}').bye, says.join(' '));
+  check('refuses wrong words', !says.length && readSay('{"box":""}').box === '' && readSay('{"bye":true}').bye && readSay('{"hello":"a"}').sends === false && readSay('{"hello":"a","sends":1}').sends === false && readSay('{"hello":"a","sends":true}').sends, says.join(' '));
   let t = 0, read = 0; const may = limiter(60, () => t); for (let i = 0; i < 5000; i++) { t += 1; read += may(); }
   check('reads only so many messages', read > 300 && read < 430, `${read} of 5000 in 5 s`);
 }

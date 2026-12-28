@@ -2,6 +2,7 @@
 // A worker keeps its pace when the tab is in the background.
 import { makeModel } from './model.js';
 import { openBox } from './box.js';
+import { makeRelief } from './relief.js';
 
 const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
@@ -123,15 +124,15 @@ function compile(code, quiet, set = options) {
   return Object.assign(p, { game });
 }
 
-function modelProgram(vol) {
-  const model = makeModel(vol);
+function modelProgram(model, coloured) { // a 3D file or the camera
   let time = 0; // the speed slider belongs to the patterns, a model has its own
   return { model, render(_, __, set = state.model) {
     const dt = 1 / state.fps;
     time += dt;
     const out = new Uint8Array(LEDS * 3);
     model.draw(set, dt, (i, level, y, r, g, b) => {
-      const c = set.paint === 'file' && vol.colour ? [r * level, g * level, b * level]
+      if (model.shade && set.paint !== 'file') level *= model.shade(r, g, b);
+      const c = set.paint === 'file' && coloured ? [r * level, g * level, b * level]
         : set.paint === 'one' ? colour.map(v => v * level) : hsv(y / 22 + time / 12, 1, level);
       for (let k = 0; k < 3; k++) out[i * 3 + k] = table[Math.min(1024, c[k] * 1024) | 0];
     });
@@ -234,8 +235,13 @@ onmessage = ({ data: m }) => {
     program?.model?.reset();
   } else if (m.type === 'model') {
     listening++;
-    program = modelProgram(m.vol);
+    program = modelProgram(makeModel(m.vol), m.vol.colour);
     postMessage({ type: 'thumb', id: 'model', flat: flatten(program.render(0, 0, { ...state.model, size: 1 })) });
+  } else if (m.type === 'camera') {
+    listening++;
+    program = modelProgram(makeRelief(), true);
+  } else if (m.type === 'relief') {
+    program?.model?.take?.(m.relief, m.glide);
   } else if (m.type === 'script') {
     program = scriptProgram();
   } else if (m.type === 'code') {

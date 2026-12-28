@@ -31,11 +31,13 @@ export const readFast = (text, fromHost) => { const m = parse(text, 400); return
 export function readSay(text) { // exactly one thing at a time
   const m = parse(text, 200);
   if (!m || typeof m !== 'object') return null;
-  if (typeof m.hello === 'string') return { hello: m.hello };
+  if (typeof m.hello === 'string') return { hello: m.hello, sends: m.sends === true };
   if (typeof m.away === 'boolean') return { away: m.away };
   if (['want', 'done', 'host', 'guest', ''].includes(m.box)) return { box: m.box };
   return m.again === true ? { again: true } : m.bye === true ? { bye: true } : null;
 }
+// Who sends the game to the box at its start, if somebody was sending a game against the computer: that goes on, but never from both.
+export const goesOn = (host, guest) => (host ? 'host' : guest ? 'guest' : '');
 export function limiter(perSecond, clock = () => performance.now()) { // true as long as there are not too many
   let left = 2 * perSecond, at = clock();
   return () => {
@@ -51,17 +53,17 @@ function slim(sdp) { // only what is needed to find each other: UDP, public addr
   return [...lines.filter(l => !is(l)), ...ways].join('\r\n') + '\r\n';
 }
 
-// opened() once both have said hello with the number of the same game, fast(text) and said(message) for what arrives, closed() when the connection ends.
-export function createPeer({ opened, fast, said, closed }) {
+// sending() tells whether this page sends to the box. opened(mine, theirs) once both have said hello with the number of the same game, and whether they send. fast(text) and said(message) for what arrives, closed() when the connection ends.
+export function createPeer({ sending, opened, fast, said, closed }) {
   const pc = new RTCPeerConnection({ iceServers: STUN.length ? [{ urls: STUN }] : [] });
   const say = pc.createDataChannel('say', { negotiated: true, id: 0 }), quick = pc.createDataChannel('fast', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
   const mayFast = limiter(FAST), maySay = limiter(SAY);
-  let game = '', greeted = false, welcomed = false, done = false;
+  let game = '', greeted = false, welcomed = false, done = false, mine = false, theirs = false;
 
   function hello() {
-    if (!greeted && game && say.readyState === 'open' && quick.readyState === 'open') { greeted = true; peer.say({ hello: game }); ready(); }
+    if (!greeted && game && say.readyState === 'open' && quick.readyState === 'open') { greeted = true; mine = sending(); peer.say({ hello: game, sends: mine }); ready(); }
   }
-  function ready() { if (greeted && welcomed) { welcomed = false; opened(); } }
+  function ready() { if (greeted && welcomed) { welcomed = false; opened(mine, theirs); } }
   function end() { if (!done) { peer.close(); closed(); } }
   say.onopen = quick.onopen = hello;
   say.onclose = quick.onclose = end;
@@ -72,7 +74,7 @@ export function createPeer({ opened, fast, said, closed }) {
     if (!m) return;
     if (!('hello' in m)) return said(m);
     if (m.hello !== game) return end(); // not the game we agreed on
-    welcomed = true; ready();
+    welcomed = true; theirs = m.sends; ready();
   };
 
   const peer = {
