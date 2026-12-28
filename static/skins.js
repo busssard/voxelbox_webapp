@@ -3,6 +3,7 @@
 (() => {
   const SKINS = {
     eighties: { name: 'Eighties' }, // app.css itself
+    matrix: { name: 'Matrix', world: './skins/matrix.js' },
   };
   const root = document.documentElement;
   const kept = () => { try { return localStorage.getItem('skin'); } catch { return null; } };
