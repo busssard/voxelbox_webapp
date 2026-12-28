@@ -13,10 +13,10 @@ const REFUSED = {
 export function createCamera($, store, { settings, say, show }) {
   const video = $('mirror'), map = $('depthMap').getContext('2d');
   let mode = MODES[store.get('cameraMode', 'face')] ?? MODES.face;
-  let stream = null, worker = null, ready = false, busy = false, fresh = false, seen = 0, last = 0, pace = 1 / 30, back = false, wanted = { facingMode: 'user' }, run = 0;
+  let stream = null, worker = null, ready = false, busy = false, fresh = false, seen = 0, last = 0, pace = 0, back = false, wanted = { facingMode: 'user' }, run = 0;
   const times = window.cameraTimes = {}; // milliseconds per step, a running average. Type cameraTimes in the browser's console to see them
   const info = (text, bad = false) => { $('cameraInfo').textContent = text; $('cameraInfo').classList.toggle('bad', bad); };
-  const note = (name, ms) => { times[name] = times[name] === undefined ? ms : times[name] + (ms - times[name]) * 0.05; };
+  const counts = {}, note = (name, ms) => { counts[name] = (counts[name] ?? 0) + 1; times[name] = (times[name] ?? 0) + (ms - (times[name] ?? 0)) * Math.max(0.05, 1 / counts[name]); };
 
   async function start() {
     const mine = ++run;
@@ -46,9 +46,9 @@ export function createCamera($, store, { settings, say, show }) {
     $('cameraFlip').hidden = !stream || list.filter(d => d.kind === 'videoinput').length < 2;
   }
   function think() { // starts the worker of this mode
-    for (const name in times) delete times[name];
+    for (const name in times) { delete times[name]; delete counts[name]; }
     ready = busy = false;
-    last = 0;
+    last = pace = 0;
     map.canvas.width = map.canvas.height = 1; // empty until the first answer
     say('Loading');
     worker = new Worker(mode.worker, { type: 'module' });
@@ -110,10 +110,10 @@ export function createCamera($, store, { settings, say, show }) {
       const now = performance.now();
       busy = false;
       if (m.relief) {
-        if (last) pace += (Math.min(1, (now - last) / 1000) - pace) * 0.2;
+        if (last) pace += (Math.min(1, (now - last) / 1000) - pace) * (pace ? 0.2 : 1); // seconds between two pictures
         last = seen = now;
         say('');
-        show(m.relief, pace * 0.8);
+        show(m.relief, (pace || 1 / 30) * 0.8);
       } else if (now - seen > 600) { last = 0; say(mode.lost); show(null); }
       if (m.map) {
         const { side, data } = m.map;
@@ -121,7 +121,7 @@ export function createCamera($, store, { settings, say, show }) {
         map.putImageData(new ImageData(data, side), 0, 0);
       }
       for (const [name, ms] of Object.entries(m.ms)) note(name, ms);
-      note('every', pace * 1000);
+      if (pace) note('every', pace * 1000);
       look();
     }
   }
