@@ -5,7 +5,7 @@ import { createPong } from './pong.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
-// On GitHub Pages, sending goes through server.py on the visitor's own computer.
+// On GitHub Pages the page sends straight to the box (box.js). server.py on the visitor's own computer is the second way.
 const PUBLIC = location.protocol === 'https:', SERVER = PUBLIC ? 'http://127.0.0.1:8020' : '';
 const PACKET_MB = 24000 * 1.03 / 1e6; // a frame plus its network headers
 const store = {
@@ -33,7 +33,7 @@ try { view = createView($('view'), [...labels, { el: $('handle'), p: [9.5, 20, -
 $('front').onclick = () => view?.frontView();
 
 // engine
-let engine, lastFrame = 0, stuckTimer;
+let engine, lastFrame = 0, stuckTimer, answer = null; // answer: who waits for the connection to the box
 function startEngine() {
   engine?.terminate();
   engine = new Worker('engine.js', { type: 'module' });
@@ -41,6 +41,8 @@ function startEngine() {
   lastFrame = performance.now();
   board.report(null);
   pushSettings();
+  answer?.({ error: true });
+  if (live && direct) engine.postMessage({ type: 'box', on: true }); // the old one took its connection along
 }
 function pushSettings() {
   engine.postMessage({ type: 'set', values: { fps: FPS, speed: pong.playing ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
@@ -57,6 +59,8 @@ function onEngine({ data: m }) {
   else if (m.type === 'codeOk') codeStatus('');
   else if (m.type === 'codeError') codeStatus(m.text, true);
   else if (m.type === 'sent') { if (live) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
+  else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
+  else if (m.type === 'again') { if (live) status(`The connection to the box broke${m.text ? `, it says "${m.text}"` : ''}. Connecting again.`, true); }
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);
 }
 clearInterval(stuckTimer);
@@ -276,7 +280,7 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 }
 
 // sending
-let live = false, starting = false, startedAt = 0, run = 0, box = 'the box';
+let live = false, starting = false, startedAt = 0, run = 0, box = 'the box', direct = false; // direct: without server.py
 const ANDROID = /Android/.test(navigator.userAgent);
 $('android').hidden = !ANDROID;
 if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('command').textContent}`;
@@ -311,18 +315,27 @@ function maySend() { // the rules of Pong: only during a game, and only one of t
   if (!starting) idle();
 }
 function idle() {
-  status(pong.blocked || (PUBLIC ? 'Your own device can send this to the real box' : `Ready to send to ${box}`));
+  status(pong.blocked || `Ready to send to ${box}`);
   restNote();
 }
+const askBox = () => new Promise(done => { answer = m => { answer = null; done(m); }; engine.postMessage({ type: 'box', on: true }); });
 async function start() {
   $('send').disabled = starting = true;
   if (!await pong.claim()) { starting = false; return maySend(); }
-  const asking = setTimeout(() => status(PUBLIC ? 'Looking for server.py on this device. If the browser asks, press "Allow".' : 'Connecting to the box'), 700);
+  const asking = setTimeout(() => status('Connecting to the box'), 700);
+  let reason = '';
   try {
-    const r = await post('/start');
+    const m = PUBLIC ? await askBox() : {};
     clearTimeout(asking);
-    if (!r.ok) throw new Error(r.status === 409 ? `Not started: ${await r.text()}.` : `${box} cannot be reached: ${await r.text()}.`);
-    ({ run, box } = await r.json());
+    direct = Boolean(m.box);
+    if (direct) box = m.box;
+    else {
+      if (PUBLIC) status('This page cannot reach the box directly right now, looking for server.py on this device. If the browser asks, press "Allow".');
+      reason = m.text;
+      const r = await post('/start');
+      if (!r.ok) throw new Error(r.status === 409 ? `Not started: ${await r.text()}.` : `${box} cannot be reached: ${await r.text()}.`);
+      ({ run, box } = await r.json());
+    }
     live = true;
     startedAt = performance.now();
     $('send').textContent = 'Stop sending';
@@ -332,7 +345,7 @@ async function start() {
   } catch (e) {
     clearTimeout(asking);
     pong.release();
-    if (e instanceof TypeError && PUBLIC) { idle(); $('helper').showModal(); }
+    if (e instanceof TypeError && PUBLIC) { idle(); $('why').textContent = reason ? `The box says: "${reason}".` : ''; $('helper').showModal(); }
     else status(e instanceof TypeError ? 'server.py is not running. Start it and try again.' : e.message, true);
   }
   starting = false;
@@ -349,8 +362,10 @@ async function stop(error) {
   $('send').classList.remove('live');
   $('send').disabled = Boolean(pong.blocked);
   if (error) status(error, true); else idle();
+  const straight = direct;
+  if (straight) engine.postMessage({ type: 'box', on: false }); // everything arrives in order there, so go dark at once
   await new Promise(r => setTimeout(r, 120)); // let frames on the way pass, then go dark
-  await post('/stop').catch(() => {});
+  if (!straight) await post('/stop').catch(() => {});
   if (!live && !starting) pong.release(); // only now the opponent may take over
 }
 function showSent(count, other) {
