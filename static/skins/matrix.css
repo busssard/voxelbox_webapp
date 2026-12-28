@@ -44,4 +44,5 @@
   dialog { border: 3px double var(--line); background: var(--panel); box-shadow: none; }
   dialog::backdrop { background: rgb(1 10 4 / .85); }
   body.drop::after { background: rgb(1 10 4 / .88); }
+  @media (max-width: 820px) { aside { border: 0; } }
 }
