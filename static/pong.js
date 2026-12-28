@@ -10,7 +10,7 @@ const SERVERS = 20, OPENING = 15, QUIET = 1, LOST = 5, AWAY = 20, SEARCH = 900, 
 const HOME = { yaw: 0.1, pitch: 0.22, dist: 42 }; // behind the own paddle, a little from above
 const VIEWS = { host: HOME, guest: { ...HOME, yaw: HOME.yaw + Math.PI } };
 const HALVES = [VIEWS.host, VIEWS.guest].map(v => ({ ...v, wide: 1 })); // each has only half of the picture, so the towers beside the box may be cut off
-const BEFORE = 'The two computers connect directly, so your opponent can learn your IP address. The public servers that bring you together see it too.';
+const BEFORE = 'The computers connect directly, so the people you play with can learn your IP address. The public servers that bring you together see it too.';
 const NO_WAY = 'You found each other, but no direct connection came about. Some networks do not allow one, above all mobile ones, or the other page was closed. Try again, or use another network.';
 
 const FINGERS = matchMedia('(pointer: coarse)');
