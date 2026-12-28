@@ -202,6 +202,7 @@ export function createPong($, { board, engine, restart, changed, sending, view }
 
   return {
     get playing() { return stage === 'playing'; },
+    get local() { return stage === 'local'; }, // two players on this device
     get blocked() { return blocked(); },
     get silent() { return silent(); },
     claim, release, update,
