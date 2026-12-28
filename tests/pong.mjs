@@ -11,6 +11,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 const until = async (test, ms = 4000) => { const end = Date.now() + ms; while (!test() && Date.now() < end) await wait(10); return Boolean(test()); };
 const { PATTERNS } = await import(dir + '/patterns.js');
 const { createPairing, readCall, isSdp } = await import(dir + '/pair.js');
+const { seatsFor } = await import(dir + '/four.js');
 const { createGroup } = await import(dir + '/group.js');
 const { readFast, readSay, goesOn, limiter, STUN, WIN } = await import(dir + '/peer.js');
 const { connect, sign, readEvent, newSecret, drafts, seal, unseal } = await import(dir + '/online.js');
@@ -179,7 +180,7 @@ for (const [name, delay, jitter, loss] of [['a fast line', 0.005, 0.005, 0], ['6
   check('right is right from every side', right.join() === '1,1,-1,-1');
   g.hear({ role: 'host', side: 0, four: true, by: ['here', 'far', 'computer', 'computer'] }); while (g.get().phase !== 'play') run(1);
   let n = 0; const tell = () => g.hear({ from: 1, n: ++n, at: 1, x: 16.5, y: 9.5, dx: 0, dy: 0 }); for (let i = 0; i < 40; i++) { tell(); run(1); if (g.get().phase !== 'play') break; } const kept = g.pads[1].x;
-  put(g, [9.5, 3, 9.5], [0.01, 0, 0]); run(45); const alone = g.pads[1].x; tell(); run(20); const again = g.pads[1].x; g.hear({ gone: 1 }); tell(); put(g, [9.5, 3, 9.5], [0.01, 0, 0]); run(40);
+  put(g, [9.5, 3, 9.5], [0.01, 0, 0]); run(45); const alone = g.pads[1].x; tell(); run(20); const again = g.pads[1].x; g.hear({ seat: 1, by: 'computer' }); tell(); put(g, [9.5, 3, 9.5], [0.01, 0, 0]); run(40);
   check('the computer takes over for somebody who is silent, and for good for somebody who left', kept === 16.5 && alone < 15 && again > alone && g.pads[1].x < 15 && g.get().by[1] === 'computer');
 }
 { // a host and three guests on slow, unreliable lines
@@ -366,6 +367,9 @@ function groups(keys, { delay = [0.05, 0.3], loss = 0, twice = 0.1, apart = () =
   const four = { n: 5, at: 1, echo: 0, phase: 'play', left: 0, last: 3, count: [3, 0, 2, 1], balls: [{ p: [1, 2, 3], v: [4, 5, 6], tone: 1 }], pads: [pad, pad, pad, pad] }, ball = four.balls[0], as4 = m => readFast(JSON.stringify(m), true, true);
   const wrong4 = [{ ...four, last: 4 }, { ...four, count: [3, 0, 2] }, { ...four, count: [4, 0, 2, 1] }, { ...four, count: [1.5, 0, 2, 1] }, { ...four, balls: [] }, { ...four, balls: [ball, ball, ball, ball] }, { ...four, balls: [{ ...ball, p: [1, 2] }] }, { ...four, balls: [null] }, { ...four, pads: [pad, pad, pad] }, { ...four, pads: [pad, pad, pad, { ...pad, x: 99 }] }, { ...four, phase: 'x' }, { ...four, n: '5' }, { ...four, x: 'y'.repeat(2000) }, state, pad, null].filter(m => as4(m) !== null);
   check('the same for a game of four', as4(four)?.count[2] === 2 && as4(four).pads[3].x === 9.5 && !('hold' in as4({ ...four, hold: true })) && !wrong4.length, wrong4.map(m => JSON.stringify(m)).join(' ') || '16 wrong ones refused');
+  check('everybody gets the side of the own choice, or one that is left', [[-1, -1, -1, -1], [1, -1], [2, 2, 0], [-1, 3, 3, 3], [3]].map(w => seatsFor(w).join('')).join() === '0213,13,230,1302,3', [[1, -1], [2, 2, 0], [-1, 3, 3, 3]].map(w => `${w.join(' ')} gives ${seatsFor(w).join(' ')}`).join(', '));
+  const four4 = ['{"go":4,"host":0,"holder":0}', '{"go":1,"holder":0}', '{"holder":-2}', '{"group":5}', '{"group":0}', '{"wish":"1"}', '{"now":1}', '{"sends":0}'].filter(t => readSay(t) !== null);
+  check('and refuses wrong words for a game of four', !four4.length && readSay('{"go":1,"host":0,"holder":-1}').go === 1 && readSay('{"group":3}').group === 3 && readSay('{"now":true}').now, four4.join(' '));
   const says = ['{"box":"mine"}', '{"box":1}', '{"away":"yes"}', '{"again":1}', '{"hello":5}', '{}', 'null', '5', 'x', '{"bye":' + ' '.repeat(300) + 'true}'].filter(t => readSay(t) !== null);
   check('refuses wrong words', !says.length && readSay('{"box":""}').box === '' && readSay('{"bye":true}').bye && readSay('{"hello":"a"}').sends === false && readSay('{"hello":"a","sends":1}').sends === false && readSay('{"hello":"a","sends":true}').sends, says.join(' '));
   let t = 0, read = 0; const may = limiter(60, () => t); for (let i = 0; i < 5000; i++) { t += 1; read += may(); }

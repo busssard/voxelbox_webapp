@@ -321,7 +321,7 @@ function hear(m) { // from the page: a game begins or ends, somebody comes or go
     return;
   }
   if ('hold' in m) { hold = m.hold; return; }
-  if ('gone' in m) { by[m.gone] = 'computer'; return; }
+  if ('seat' in m) { by[m.seat] = m.by; return; } // somebody left, or the computer plays for a moment
   const from = net[m.from];
   if (m.n <= from.newest) return; // overtaken by a newer one
   Object.assign(from, { newest: m.n, echo: m.at, age: 0 });
