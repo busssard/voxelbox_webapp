@@ -92,7 +92,7 @@ function voxel(x, y, z) {
   const l = light[x + y * 20 + z * 400];
   return l && colour.map(c => c * l);
 }` },
-  { id: 'snake', name: 'Snake', code: `// Arrow keys turn the snake from its own point of view, like steering a plane.
+  { id: 'snake', name: 'Snake', options: [{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }], code: `// Arrow keys turn the snake from its own point of view, like steering a plane.
 // Lights around the head: red is its left, green its right, blue its up.
 let body, f, up, food, wait, over, turns, grow, eaten, lit;
 const add = (a, b, n = 1) => a.map((v, i) => v + b[i] * n);
@@ -100,6 +100,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 const inside = p => p.every(v => v >= 0 && v < 20);
 const at = p => p[0] + p[1] * 20 + p[2] * 400;
 const neg = a => a.map(v => -v);
+const wrap = p => options.wrap ? p.map(v => (v + 20) % 20) : p; // like a donut: out on one side, in on the other
 
 function start() {
   body = [4, 3, 2, 1].map(z => [9, 10, z]);
@@ -124,7 +125,7 @@ function step() {
   if (turn === 'right') f = right;
   if (turn === 'up') [f, up] = [up, neg(f)];
   if (turn === 'down') [f, up] = [neg(up), f];
-  const head = add(body[0], f);
+  const head = wrap(add(body[0], f));
   const rest = grow ? body : body.slice(0, -1); // the tail moves on, unless it is growing
   if (!inside(head) || rest.some(p => at(p) === at(head))) {
     over = true;
@@ -139,9 +140,10 @@ function frame(t, dt) {
   const pace = Math.max(0.13, 0.3 - eaten * 0.01); // seconds per step
   while (wait > pace && !over) { wait -= pace; step(); }
   lit = new Map();
-  const dot = (p, c) => { if (inside(p)) lit.set(at(p), c); };
+  const dot = (p, c) => { p = wrap(p); if (inside(p)) lit.set(at(p), c); };
   if (!over) {
-    for (let p = add(body[0], f, 2); inside(p); p = add(p, f)) dot(p, [0.28, 0.28, 0.28]); // where it is heading
+    const far = options.wrap ? 12 : 20; // without walls the line would run into its own start, so it is half a box long
+    for (let n = 2; n < far; n++) dot(add(body[0], f, n), [0.28, 0.28, 0.28]); // where it is heading
     const right = cross(f, up);
     dot(add(body[0], right, -1), [0.6, 0, 0]); dot(add(body[0], right), [0, 0.5, 0]); dot(add(body[0], up), [0.1, 0.2, 0.8]);
   }

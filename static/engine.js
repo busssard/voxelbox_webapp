@@ -5,7 +5,7 @@ import { makeModel } from './model.js';
 const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
 
-const colour = [1, 0.3, 0.1];
+const colour = [1, 0.3, 0.1], options = {}; // both change while a pattern runs
 const state = { fps: 30, speed: 1, brightness: 0.8, sending: false, server: '', model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
 let program = null, t = 0, next = 0, inFlight = 0, listening = 0, number = 0;
 
@@ -24,9 +24,9 @@ function hsv(h, s, v) {
 const dist = (x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c);
 
 function compile(code, quiet) {
-  const make = new Function('hsv', 'dist', 'colour', 'say', `${code}
+  const make = new Function('hsv', 'dist', 'colour', 'say', 'options', `${code}
 ;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null };`);
-  const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); });
+  const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, options);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live
   return p;
@@ -120,6 +120,7 @@ onmessage = ({ data: m }) => {
   if (m.type === 'set') {
     Object.assign(state, m.values);
     if (m.values.colour) m.values.colour.forEach((c, i) => { colour[i] = c; });
+    if (m.values.options) Object.assign(options, m.values.options);
     if ('brightness' in m.values) buildTable();
   } else if (m.type === 'key') {
     program?.key?.(m.name);
