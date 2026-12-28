@@ -23,6 +23,7 @@ jobs:
           node-version: 22
       - run: node tests/test.mjs
       - run: node tests/online.mjs
+      - run: node tests/python.mjs
       - run: cp server.py static/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -1,3 +1,5 @@
+import { EXAMPLES } from './examples.js';
+
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
 // runs once before each frame. x: left to right, y: top to bottom, z: front to back.
@@ -171,7 +173,7 @@ function voxel(x, y, z, t) {
   if (x === 0 && y === 0) return [0, 0, 1];
   if (z === Math.floor(t) % 20) return [0.45, 0.45, 0.45];
 }` },
-  { id: 'script', name: 'Live from a script' },
+  { id: 'script', name: 'Live from a script', lang: 'python', code: EXAMPLES.find(e => e.id === 'breathe').code },
   { id: 'own', name: 'Your own', code: `// Write your own. Useful: hsv(h, s, v), dist(x, y, z, a, b, c), colour, Math.
 function voxel(x, y, z, t) {
   const a = Math.atan2(z - 9.5, x - 9.5) + y * 0.3 + t * 2;

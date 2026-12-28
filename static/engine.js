@@ -86,21 +86,30 @@ function modelProgram(vol) {
   } };
 }
 
-// frames from a script on this computer, shown exactly as they arrive
-function scriptProgram() {
-  const id = ++listening;
-  let frame = null, seq = 0;
-  (async () => {
+const DARK = { render: () => new Uint8Array(LEDS * 3) };
+
+// Python from the code window. While a script on this computer sends, its frames are shown instead, exactly as they arrive.
+async function pythonProgram(code, listen, id) {
+  let frame = null, at = 0, told = 0, seq = 0;
+  const print = text => { if (id === listening && performance.now() - told > 250) { told = performance.now(); postMessage({ type: 'print', text: String(text).slice(0, 200) }); } };
+  const { compilePython } = await import('./python.js'), picture = await compilePython(code, print);
+  if (listen) (async () => {
     while (id === listening) {
       try {
         const r = await fetch(state.server + '/incoming?after=' + seq), data = new Uint8Array(await r.arrayBuffer());
         if (id !== listening) return;
-        if (data.length) { if (!frame) postMessage({ type: 'say', text: '' }); frame = data; }
-        seq = +r.headers.get('X-Seq');
+        const next = +r.headers.get('X-Seq');
+        if (data.length && seq) { frame = data; at = performance.now(); } // the first answer may be an old frame
+        seq = next || seq || 1;
       } catch { await new Promise(done => setTimeout(done, 1000)); }
     }
   })();
-  return { render: () => (frame ? frame.slice() : new Uint8Array(LEDS * 3)) };
+  let outside = false;
+  return { render(time) {
+    const now = performance.now() - at < 1500 && frame;
+    if (outside !== Boolean(now)) { outside = Boolean(now); postMessage({ type: 'say', text: outside ? 'Showing the script that runs on your computer' : '' }); }
+    return now ? now.slice() : picture(time).map(v => table[v * 1024 / 255 | 0]);
+  } };
 }
 
 function render(p, time, dt) {
@@ -149,8 +158,8 @@ function tick() {
       if (state.sending) send(data.slice());
       postMessage({ type: 'frame', data, ms: performance.now() - now }, [data.buffer]);
     } catch (e) {
-      program = null;
-      postMessage({ type: 'codeError', text: e.message });
+      program = DARK;
+      postMessage({ type: 'codeError', text: e.message, line: e.line });
     }
   }
   next = now - next > 250 ? now + step : next + step;
@@ -176,8 +185,15 @@ onmessage = ({ data: m }) => {
     listening++;
     program = modelProgram(m.vol);
     postMessage({ type: 'thumb', id: 'model', flat: flatten(program.render(0, 0, { ...state.model, size: 1 })) });
-  } else if (m.type === 'script') {
-    program = scriptProgram();
+  } else if (m.type === 'python') {
+    const id = ++listening;
+    program ??= DARK;
+    pythonProgram(m.code, m.listen, id).then(p => {
+      if (id !== listening) return;
+      program = p;
+      if (m.restart) t = 0;
+      postMessage({ type: 'codeOk' });
+    }, e => { if (id === listening) postMessage({ type: 'codeError', text: e.message, line: e.line }); }); // the last good version keeps running
   } else if (m.type === 'code') {
     listening++;
     try {

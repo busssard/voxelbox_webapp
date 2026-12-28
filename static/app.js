@@ -1,6 +1,8 @@
 import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
+import { codeWindow } from './editor.js';
+import { EXAMPLES } from './examples.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
@@ -13,6 +15,7 @@ const store = {
 };
 const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', options: {}, ...store.get('settings', {}) };
 if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
+const SCRIPT = PATTERNS.find(p => p.lang);
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
 const codeOf = p => store.get('code:' + p.id, p.code);
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
@@ -52,7 +55,8 @@ function onEngine({ data: m }) {
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') codeStatus('');
-  else if (m.type === 'codeError') codeStatus(m.text, true);
+  else if (m.type === 'print') codeStatus(`Your program says: ${m.text}`);
+  else if (m.type === 'codeError') codeStatus(m.text, true, m.line);
   else if (m.type === 'sent') { showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);
 }
@@ -83,10 +87,13 @@ for (const p of PATTERNS) {
 function choose(restart) {
   const p = current(), code = p.code ? codeOf(p) : '';
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
-  if ($('code').value !== code) $('code').value = code;
+  editor.set(code, p.lang ?? 'js');
+  $('pythonTools').hidden = $('pythonMore').hidden = !p.lang;
+  $('editor').classList.toggle('plain', Boolean(p.lang));
+  if (p.lang) $('editor').open = true;
+  document.body.classList.toggle('coding', Boolean(p.lang));
   $('modelBox').hidden = $('handle').hidden = p.id !== 'model';
   $('speedRow').hidden = $('editor').hidden = !p.code;
-  $('brightnessRow').hidden = p.id === 'script';
   $('reset').hidden = code === p.code;
   game = /\bfunction key\(/.test(code);
   $('pad').hidden = !game;
@@ -100,10 +107,8 @@ function choose(restart) {
   running = true;
   lastFrame = performance.now();
   if (p.id === 'model') { if (vol) engine.postMessage({ type: 'model', vol }); else openSample('heart'); }
-  else if (p.id === 'script') {
-    engine.postMessage({ type: 'script' });
-    $('say').textContent = scriptError || `Waiting for a script. Let it send to 127.0.0.1, port 5005${PUBLIC ? ', with server.py running' : ''}.`;
-  } else engine.postMessage({ type: 'code', code, restart });
+  else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
+  else engine.postMessage({ type: 'code', code, restart });
 }
 
 // games
@@ -208,13 +213,34 @@ $('upright').onclick = () => engine.postMessage({ type: 'reset' });
 window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
 window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
 window.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); openFile(e.dataTransfer.files[0]); });
-let typing;
+let typing, listen = !PUBLIC; // a public page asks before it talks to the visitor's computer
+const editor = codeWindow($('code'));
+function useExample(id) {
+  const now = codeOf(SCRIPT);
+  if (![SCRIPT, ...EXAMPLES].some(e => e.code === now)) store.set('code:mine', now); // own work is never lost
+  store.set('code:script', id === 'mine' ? store.get('code:mine', now) : EXAMPLES.find(e => e.id === id).code);
+  settings.pattern = 'script';
+  choose(true);
+}
+$('example').append(...EXAMPLES.map(e => new Option(e.name, e.id)));
+$('example').onchange = e => { useExample(e.target.value); e.target.value = ''; };
+$('example').onfocus = $('example').onpointerdown = () => { $('mine').hidden = !store.get('code:mine', ''); };
+$('save').onclick = async () => {
+  const { asFile } = await import('./python.js'), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([asFile($('code').value)], { type: 'text/x-python' }));
+  a.download = 'my_visual.py';
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+$('listen').hidden = !PUBLIC;
+$('listen').onclick = () => { listen = true; $('listen').textContent = 'Watching for your script'; choose(false); };
 $('code').oninput = () => {
   clearTimeout(typing);
   typing = setTimeout(() => { store.set('code:' + settings.pattern, $('code').value); choose(false); }, 350);
 };
 $('reset').onclick = () => { localStorage.removeItem('code:' + settings.pattern); choose(true); };
-function codeStatus(text, bad = false) {
+function codeStatus(text, bad = false, line = 0) {
+  editor.mark(bad ? line : 0);
   $('codeStatus').textContent = text || 'Changes show up as you type.';
   $('codeStatus').classList.toggle('bad', bad);
   if (bad) $('editor').open = true;
@@ -316,7 +342,7 @@ $('send').onclick = () => (live ? stop() : start());
 
 showSettings();
 startEngine();
-engine.postMessage({ type: 'thumbs', list: PATTERNS.filter(p => p.code).map(({ id, code }) => ({ id, code })) });
+engine.postMessage({ type: 'thumbs', list: PATTERNS.filter(p => p.code && !p.lang).map(({ id, code }) => ({ id, code })) });
 choose(true);
 idle();
 let version;
