@@ -105,10 +105,11 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 
 **Good to know**
 
-* A fader that stands somewhere else than the setting on the page does not jump there, it glides there in a third of a second. The paddles of Pong go directly to their place, a little faster than with keys.
+* A fader that stands somewhere else than the setting on the page does not jump there, it glides there in a third of a second. The paddles of Pong go straight to their place, one and a half times as fast as with keys.
+* Tested in Chromium with a simulated device, not yet with a real one and not in Firefox.
 * However many messages arrive, everything changes at most once per picture.
 * Knobs that turn without an end and send steps instead of places do not work, and the fine half of 14 bit controls is ignored. The page sends nothing to the device, so its lights stay as they are.
-* During a game against someone on another computer the buttons for patterns do nothing, so nobody leaves by accident.
+* While two people play Pong the buttons for patterns do nothing, so nobody ends the game by accident.
 * Where the numbers come from: Korg's manuals do not list the factory numbers. The ones here are the same in two independent programs, [NanoKontrol2 for SuperCollider](https://github.com/davidgranstrom/NanoKontrol2) and [Overtone](https://github.com/overtone/overtone/blob/master/src/overtone/device/midi/nanoKONTROL2.clj), and faders, knobs, S, M and R are the same in `util/KorgKontrol2.py` of the VoxelBox repo. That one has 113 to 118 for the transport buttons, those work too.
 
 `static/midi.js` knows about MIDI, it is loaded when somebody opens the panel or has connected a device before. The games know nothing of it: everything goes through `input(player, what, down)` in `static/app.js`.

@@ -383,7 +383,7 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 // MIDI controllers: loaded for people who open the panel or have connected one before
 let midi = null, midiComing;
 function loadMidi() {
-  const pick = at => { if (!pong.playing) $('patterns').children[at]?.click(); }; // nobody leaves an opponent by accident
+  const pick = at => { if (!pong.original) $('patterns').children[at]?.click(); }; // nobody ends a game of two by accident
   midiComing ??= import('./midi.js').then(m => {
     midi = m.createMidi($, store, { presets: PATTERNS, take, show: id => pick(PATTERNS.findIndex(p => p.id === id)), step: by => pick((PATTERNS.indexOf(current()) + by + PATTERNS.length) % PATTERNS.length),
       input: (player, what, down) => input(pong.local ? player : 1, what, down), // alone, both halves of a controller are yours
