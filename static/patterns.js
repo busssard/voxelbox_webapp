@@ -96,6 +96,97 @@ function voxel(x, y, z) {
   const l = light[x + y * 20 + z * 400];
   return l && colour.map(c => c * l);
 }` },
+  { id: 'life', name: 'Game of life', options: [
+    { id: 'rule', type: 'choice', label: 'Rule', choices: [['sparks', 'Sparks, short and wild'], ['blocks', 'Blocks, closest to the original'], ['embers', 'Embers, glow for longer'], ['coral', 'Coral, leaves shapes behind']], default: 'embers' },
+    { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All three in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders']], default: 'turns' },
+  ], code: `// Conway's Game of Life in 3D. Every LED is a cell with 26 neighbours, and the box is closed like a donut:
+// what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age.
+// Space or a game key starts a new world. If a world dies out, stands still or repeats itself, a new one comes by itself.
+const RING = ['.##. #..# .##.', '.... #..# .##.'], CONWAY = ['.#. ..# ###', '.#. ..# ###']; // gliders: two layers, each row by row
+const RULES = { // with how many living neighbours a cell stays alive, with how many a new one is born, and a glider for this rule
+  sparks: [[4, 5], [5], RING], // Carter Bays, 1987
+  blocks: [[5, 6, 7], [6], CONWAY], // Carter Bays, 1987. A flat glider of Conway, two layers thick, flies here too
+  embers: [[4, 5, 10], [5], RING],
+  coral: [[2, 5, 6, 7], [6, 9], CONWAY],
+};
+const STARTS = ['cloud', 'mirror', 'gliders'];
+const PACE = 3, MOST = 6; // generations per second, and the most at any speed, because fast flashing can harm people
+const STAY = 4, FADE = 0.8, OLD = 600; // seconds a finished world stays and fades, and after how many generations a world has to go anyway
+const COLOURS = [[1, 0.9, 0.5], [1, 0.15, 0.45], [0.55, 0.12, 1], [0.1, 0.25, 1]]; // from new to old
+const at = (x, y, z) => (x + 20) % 20 + (y + 20) % 20 * 20 + (z + 20) % 20 * 400;
+const clamp = v => Math.min(1, Math.max(0, v)), rnd = n => Math.floor(Math.random() * n);
+const around = new Uint16Array(8000 * 26); // where the neighbours of every cell are
+for (let i = 0, n = 0; i < 8000; i++) for (let k = 0; k < 27; k++) {
+  if (k !== 13) around[n++] = at(i % 20 + k % 3 - 1, Math.floor(i / 20) % 20 + Math.floor(k / 3) % 3 - 1, Math.floor(i / 400) + Math.floor(k / 9) - 1);
+}
+let cells = new Uint8Array(8000), rule, start, generation, seen, wait, frames = 0, worlds = 0;
+let rest = 0, level = 0; // seconds until this world fades out, and how bright it is
+const age = new Float32Array(8000), glow = new Float32Array(8000); // in generations, and from 0 to 1
+
+function begin() {
+  rule = options.rule; start = options.start;
+  cells.fill(0); glow.fill(0);
+  const kind = STARTS.includes(start) ? start : STARTS[worlds++ % 3];
+  if (kind === 'gliders') gliders(5); else cloud(kind === 'mirror');
+  generation = 0; seen = new Map(); rest = Infinity;
+  wait = -2; age.fill(-2); // the first picture stands for a moment
+  say('Press Space or a game key for a new world.');
+}
+function cloud(mirror) { // a ball in the middle, a quarter of it alive
+  for (let z = 0; z < 20; z++) for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
+    cells[at(x, y, z)] = dist(x, y, z, 9.5, 9.5, 9.5) < (mirror ? 9 : 8) && Math.random() < 0.25;
+    if (mirror) cells[at(x, y, z)] = cells[at(Math.min(x, 19 - x), y, Math.min(z, 19 - z))]; // left like right, front like back
+  }
+}
+function gliders(count) { // each in its own corner of the box, turned and mirrored at random
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].sort(() => Math.random() - 0.5).slice(0, count);
+  for (const c of corners) {
+    const from = [c & 1, c >> 1 & 1, c >> 2].map(v => v * 10 + 2 + rnd(4)), turn = rnd(3), flip = [rnd(2), rnd(2), rnd(2)];
+    for (const p of shape(law()[2])) cells[at(...from.map((v, i) => v + (flip[i] ? 3 - p[(i + turn) % 3] : p[(i + turn) % 3])))] = 1;
+  }
+}
+const shape = layers => layers.flatMap((l, z) => l.split(' ').flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [[x, y, z]] : []))));
+const law = () => RULES[rule] ?? RULES.embers; // the numbers in use
+
+function neighbours(i, world) {
+  let n = 0;
+  for (let k = i * 26; k < i * 26 + 26; k++) n += world[around[k]];
+  return n;
+}
+function next() {
+  const [stays, born] = law(), before = cells, alive = [];
+  cells = before.map((cell, i) => (cell ? stays : born).includes(neighbours(i, before)));
+  cells.forEach((cell, i) => { if (cell) alive.push(i); if (cell && !before[i]) age[i] = 0; });
+  generation++;
+  if (rest < Infinity) return; // finished already, it only goes on until it is dark
+  const picture = alive.join(), last = generation - seen.get(picture);
+  seen.set(picture, generation);
+  if (!alive.length) finish('died out after ' + generation + ' generations', 1);
+  else if (last === 1) finish('stands still after ' + (generation - 1) + ' generations', STAY);
+  else if (last) finish('repeats itself every ' + last + ' generations', STAY);
+  else if (generation === OLD) finish('is ' + OLD + ' generations old', STAY);
+}
+function finish(why, seconds) { rest = seconds; say('This world ' + why + '. A new one comes by itself.'); }
+function key(name) { if (level === 1) rest = 0; } // 'space' or a game key
+
+function frame(t, dt) {
+  if (options.rule !== rule || options.start !== start) rest = 0;
+  rest -= dt;
+  level = clamp(level + (rest > 0 ? dt : -dt) / FADE);
+  if (rest <= 0 && !level) begin();
+  wait += dt * PACE; frames++;
+  if (wait >= 1 && frames >= 30 / MOST) { wait = Math.min(1, wait - 1); frames = 0; next(); }
+  for (let i = 0; i < 8000; i++) {
+    age[i] += (cells[i] ? 1 : 3) * dt * PACE;
+    glow[i] = clamp(glow[i] + (cells[i] ? 2.5 : -0.8) * dt * PACE); // nothing goes on or off at once
+  }
+}
+function voxel(x, y, z) {
+  const i = x + y * 20 + z * 400;
+  if (!glow[i]) return;
+  const old = Math.min(2.99, Math.log2(1 + Math.max(0, age[i] - 0.5))), c = Math.floor(old); // changes quickly at first, slowly later
+  return COLOURS[c].map((v, k) => (v + (COLOURS[c + 1][k] - v) * (old - c)) * glow[i] * level);
+}` },
   { id: 'snake', name: 'Snake', options: [{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }], code: `// Arrow keys turn the snake from its own point of view, like steering a plane.
 // Lights around the head: red is its left, green its right, blue its up, cyan its down.
 let body, f, up, food, wait, over, turns, grow, eaten, lit, shown;

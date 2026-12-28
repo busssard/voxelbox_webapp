@@ -92,7 +92,7 @@ function choose(restart) {
   $('modelBox').hidden = $('handle').hidden = p.id !== 'model';
   $('speedRow').hidden = $('editor').hidden = !p.code || pong.playing;
   $('pause').hidden = pong.playing;
-  for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
+  for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', p.id === 'life' ? 'New world' : `${p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
   $('brightnessRow').hidden = p.id === 'script';
   $('reset').hidden = code === p.code;
   game = /\bfunction key\(/.test(code);
@@ -148,6 +148,11 @@ for (const b of $('pad').children) {
   b.oncontextmenu = e => e.preventDefault(); // a long touch
 }
 $('pause').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
+window.addEventListener('keydown', e => { // Space, for code that mentions 'space'. On a button it presses the button, as everywhere
+  if (e.key !== ' ' || e.target !== document.body || !$('code').value.includes("'space'")) return;
+  e.preventDefault(); // no scrolling
+  engine.postMessage({ type: 'key', name: 'space' });
+});
 
 // 3D models and scans
 let vol = null, loader = null;
