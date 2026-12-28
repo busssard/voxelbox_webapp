@@ -1,6 +1,5 @@
 // Draws the box with plain WebGL2: hanging LED strands, rods on top, a truss on each side.
 // Same axes as the simulator in the VoxelBox repo: x to the right, y down, z away from you.
-import { createLandscape } from './landscape.js';
 
 const N = 20, LEDS = N * N * N, FOV = Math.PI / 4.6;
 
@@ -71,44 +70,49 @@ export function createView(canvas, labels) {
   const colours = buffer(new Uint8Array(LEDS * 3), gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.UNSIGNED_BYTE, true, 0, 0);
 
-  const lines = [];
-  const add = (a, b, c) => lines.push(...a, ...c, ...b, ...c);
-  const strand = [0.55, 0.40, 0.95, 0.10], rod = [0.18, 0.89, 0.92, 0.45], truss = [1.0, 0.18, 0.62, 0.5];
-  for (let z = 0; z < N; z++) {
-    add(at(-0.7, -1, z), at(19.7, -1, z), rod);
-    for (let x = 0; x < N; x++) add(at(x, -1, z), at(x, 19.6, z), strand);
-  }
-  for (const x of [-12.6, 12.6]) {
-    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, b * 1.0]);
-    for (let i = 0; i < 4; i++) {
-      const [p, q] = [c[i], c[(i + 1) % 4]];
-      add([p[0], 11.2, p[1]], [p[0], -11.2, p[1]], truss);
-      for (let k = 0; k < 11; k++) {
-        const y = 11.2 - k * 2.036;
-        add([p[0], y, p[1]], [q[0], y, q[1]], truss);
-        add([p[0], y, p[1]], [q[0], y - 2.036, q[1]], truss);
-      }
-    }
-  }
-  const lineVao = gl.createVertexArray();
+  const lineVao = gl.createVertexArray(), lineBuffer = gl.createBuffer();
   gl.bindVertexArray(lineVao);
-  buffer(new Float32Array(lines), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+  let lines = [];
+  function drawLines({ strand, rod, truss }) {
+    lines = [];
+    const add = (a, b, c) => lines.push(...a, ...c, ...b, ...c);
+    for (let z = 0; z < N; z++) {
+      add(at(-0.7, -1, z), at(19.7, -1, z), rod);
+      for (let x = 0; x < N; x++) add(at(x, -1, z), at(x, 19.6, z), strand);
+    }
+    for (const x of [-12.6, 12.6]) {
+      const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, b * 1.0]);
+      for (let i = 0; i < 4; i++) {
+        const [p, q] = [c[i], c[(i + 1) % 4]];
+        add([p[0], 11.2, p[1]], [p[0], -11.2, p[1]], truss);
+        for (let k = 0; k < 11; k++) {
+          const y = 11.2 - k * 2.036;
+          add([p[0], y, p[1]], [q[0], y, q[1]], truss);
+          add([p[0], y, p[1]], [q[0], y - 2.036, q[1]], truss);
+        }
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lines), gl.STATIC_DRAW);
+  }
 
   const front = { yaw: 0.32, pitch: 0.16, dist: 45 };
   let home = front;
   const cam = { ...home };
-  const landscape = createLandscape(gl, program, line, buffer), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let dirty = true, room = [0, 0, 0], moved = 0, last = 0;
+  const worlds = new Map(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let world = null, dirty = true, room = [0, 0, 0], moved = 0, last = 0;
+  let split = null; // two players in front of one screen, each with an own half of the picture: { places, drag }
+  const stacked = () => canvas.clientHeight >= canvas.clientWidth; // they sit opposite each other, with the device in between
 
-  function matrix(aspect) {
+  function matrix(aspect, cam, over) { // over: upside down, for the one who sits opposite
     const f = 1 / Math.tan(FOV / 2), near = 1, far = 420;
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    const d = cam.dist * Math.max(1, 1.25 / aspect); // step back on narrow screens
+    const d = cam.dist * Math.max(1, (cam.wide ?? 1.25) / aspect); // step back on narrow screens
     const view = [[cy, 0, -sy, 0], [-sy * sp, cp, -cy * sp, 0], [sy * cp, sp, cy * cp, -d]]; // rows
     const a = (far + near) / (near - far), b = (2 * far * near) / (near - far);
-    const rows = [view[0].map(v => v * f / aspect), view[1].map(v => v * f),
+    const way = over ? -f : f, rows = [view[0].map(v => v * way / aspect), view[1].map(v => v * way),
       view[2].map((v, i) => v * a + (i === 3 ? b : 0)), view[2].map(v => -v)];
     const m = new Float32Array(16);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) m[c * 4 + r] = rows[r][c];
@@ -121,13 +125,21 @@ export function createView(canvas, labels) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = true; }
     if (!dirty || !w || !h) return;
     dirty = false;
-    const m = matrix(w / h), px = h / 2 / Math.tan(FOV / 2);
-    gl.viewport(0, 0, w, h);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const now = performance.now(), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2);
+    const now = performance.now();
     if (!calm.matches) moved += Math.min(100, now - last) * 0.0012;
     last = now;
-    landscape(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
+    gl.enable(gl.SCISSOR_TEST);
+    if (!split) return place(paint(0, 0, w, h, cam));
+    const [a, b] = split.places, tall = stacked(), x = tall ? 0 : w >> 1, y = tall ? h >> 1 : 0;
+    paint(0, 0, w - x, h - y, a);
+    paint(x, y, w - x, h - y, b, tall);
+  }
+  function paint(left, bottom, w, h, cam, over) {
+    const m = matrix(w / h, cam, over), px = h / 2 / Math.tan(FOV / 2);
+    gl.viewport(left, bottom, w, h); gl.scissor(left, bottom, w, h);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2) * (over ? -1 : 1);
+    world?.(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     gl.bindVertexArray(ledVao);
     gl.useProgram(core.p); gl.uniformMatrix4fv(core.m, false, m); gl.uniform1f(core.px, px); gl.uniform1f(core.size, 0.36);
@@ -144,6 +156,9 @@ export function createView(canvas, labels) {
     gl.bindVertexArray(ledVao);
     gl.useProgram(glow.p); gl.uniformMatrix4fv(glow.m, false, m); gl.uniform1f(glow.px, px); gl.uniform1f(glow.size, 1.9);
     gl.drawArrays(gl.POINTS, 0, LEDS);
+    return m;
+  }
+  function place(m) {
     for (const { el, p, margin = -Infinity } of labels) { // with a margin it never leaves the picture
       const [X, Y, Z] = at(...p), v = [0, 1, 3].map(r => m[r] * X + m[4 + r] * Y + m[8 + r] * Z + m[12 + r]);
       const inside = (share, size) => Math.max(margin, Math.min(size - margin, share * size));
@@ -157,15 +172,21 @@ export function createView(canvas, labels) {
   const touches = new Map();
   const letGo = (cancelled, e) => { if (holder !== null) { holder = null; grip?.up(cancelled, e); } };
   canvas.addEventListener('pointerdown', e => {
-    canvas.setPointerCapture(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]);
-    if (touches.size > 1) letGo(true, e); // two fingers turn and zoom
+    canvas.setPointerCapture(e.pointerId);
+    const { left, top, width, height } = canvas.getBoundingClientRect(), who = stacked() ? Number(e.clientY < top + height / 2) : Number(e.clientX > left + width / 2);
+    touches.set(e.pointerId, [e.clientX, e.clientY, who]);
+    if (split) split.drag(who);
+    else if (touches.size > 1) letGo(true, e); // two fingers turn and zoom
     else if (!e.button && grip?.down(e)) holder = e.pointerId;
   });
   canvas.addEventListener('pointermove', e => {
     const old = touches.get(e.pointerId);
     if (!old) return grip?.hover(e);
-    const now = [e.clientX, e.clientY];
-    if (holder === e.pointerId) grip.move(e);
+    const now = [e.clientX, e.clientY, old[2]];
+    if (split) {
+      const { clientWidth: w, clientHeight: h } = canvas, far = 0.4 * (stacked() ? Math.min(h / 2, w / 1.25) : Math.min(h, w / 2.5)), way = stacked() && old[2] ? -far : far;
+      split.drag(old[2], (now[0] - old[0]) / way, (now[1] - old[1]) / way);
+    } else if (holder === e.pointerId) grip.move(e);
     else if (touches.size === 1) turn((now[0] - old[0]) * 0.008, (now[1] - old[1]) * 0.008);
     else {
       const other = [...touches].find(([id]) => id !== e.pointerId)[1];
@@ -195,7 +216,17 @@ export function createView(canvas, labels) {
       const c = Math.cos(cam.yaw), s = -Math.sin(cam.yaw);
       return Math.abs(c) >= Math.abs(s) ? [Math.sign(c), 0, 0] : [0, 0, Math.sign(s)];
     },
+    // the surroundings of the box, a module like landscape.js
+    world({ createWorld, LINES }) {
+      if (!worlds.has(createWorld)) worlds.set(createWorld, createWorld(gl, program, line, buffer));
+      world = worlds.get(createWorld);
+      drawLines(LINES);
+      dirty = true;
+    },
     frontView() { Object.assign(cam, home); dirty = true; grip?.turned(); },
+    // two places to look from, or nothing for one picture again. drag(0 or 1) when a finger or the mouse comes down on a half, and
+    // drag(0 or 1, x, y) when it moves, as this player sees it, 1 is the whole way of a paddle
+    split(places, drag) { split = places && { places, drag }; touches.clear(); dirty = true; },
     grip(next) { letGo(true); grip = next; },
     // the line from the eye through a point of the screen, or through the middle, in the numbers of the box: x, y down, z to the back
     ray(clientX, clientY) {

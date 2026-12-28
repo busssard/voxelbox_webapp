@@ -29,6 +29,7 @@ jobs:
       - run: node tests/pong.mjs
       - run: node tests/sandbox.mjs
       - run: node tests/camera.mjs
+      - run: node tests/midi.mjs
       - run: node scripts/get-camera-files.mjs # models and runtimes of the camera, checked against their checksums
       - run: cp server.py static/
       - uses: actions/configure-pages@v5
