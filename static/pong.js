@@ -109,7 +109,7 @@ export function createPong($, { board, engine, restart, changed, sending, view, 
     if (!m) return;
     heard = clock();
     if (!host) follow(m);
-    engine(m);
+    engine({ ...m, from: host ? 2 : 0 }); // the side of the other one
   }
   function follow(state) { // what the page needs to know of the game
     if (state.phase === 'over' === over > 0) return;

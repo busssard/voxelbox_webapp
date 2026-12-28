@@ -169,73 +169,86 @@ function frame(t, dt) {
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
-  { id: 'pong', name: 'Pong', code: `// Pong for two: one player is behind the front (orange), the other one behind the back (blue). First to 7.
+  { id: 'pong', name: 'Pong', code: `// Pong for two (front and back, first to 7) or for four (one on each side, 5 lives each, the last one wins).
 // The arrow keys or W A S D move the paddle. The further outside it hits the ball, the more the ball turns away.
-// The faint square on the walls is as deep in the box as the ball, its bright spots are straight beside the ball.
-// Without an opponent the computer plays. With one, the host calculates the game, the guest sends its paddle. Or two play on one device.
-const WIN = 7, HALF = 3, MOVE = 16; // points, half a paddle, LEDs per second of a paddle
+// For two, the faint square on the walls is as deep in the box as the ball. Bright spots are straight beside the ball.
+// Without other players the computer plays. With them, the host calculates the game, the guests send their paddles. Or two play on one device.
+const WIN = 7, LIVES = 5, HALF = 3, MOVE = 16; // points for two, lives for four, half a paddle, LEDs per second of a paddle
 const SLOW = 11, FAST = 28, FASTER = 1.07; // LEDs per second of the ball at first and at most, and faster with every hit
-const LOW = [1, 1, 1.5], HIGH = [18, 18, 17.5]; // where the middle of the ball turns around
-const TINT = [[1, 0.42, 0], [0.1, 0.5, 1]], NAME = ['orange', 'blue'], WALL = [0.45, 1, 0.6];
-const BALL = [[1, 1, 1], [1, 1, 0.3], [0.4, 1, 0.95], [1, 0.6, 0.85]]; // the next one after every hit on the top or the bottom: all lighter than paddles and walls, also for colour blind people
+const MORE = [10, 25]; // for four: after so many seconds a second and a third ball join in
 const LAST = { count: 3, ready: 0.8, point: 3, over: 1.5 }; // seconds, the last one until a key begins a new game
-const pads = [{ x: 9.5, y: 9.5 }, { x: 9.5, y: 9.5 }], ball = { p: [9.5, 9.5, 9.5], v: [0, 0, 0], tone: 0 };
-let role = '', side = 0, auto = true, cube = false, hold = false; // role: host, guest, both (two players here) or nothing. auto: nobody plays yet. cube: this goes to the real box
-let points, phase, left, scorer, said, lit, held = [{}, {}], aims = [null, null], slip = [0, 0]; // held, aims: per side, keys that are down, or the place to go to
-let sent = 0, newest = 0, echo = 0, goal, age, lead = 0, off = [0, 0, 0], trail = []; // for a game over the network
+// The sides: 0 front, 1 right, 2 back, 3 left. For each the axis it closes, whether it is at the high end of it, and whether its player has x or z growing to the right
+const AXIS = [2, 0, 2, 0], HIGH = [false, true, true, false], WAY = [1, 1, -1, -1], along = at => 2 - AXIS[at];
+const NAME = ['orange', 'pink', 'blue', 'green'], PLACE = ['front', 'right side', 'back', 'left side'], ALL = [0, 1, 2, 3];
+const TINT = [[1, 0.42, 0], [1, 0, 0.5], [0.1, 0.5, 1], [0, 0.75, 0.25]], WALL = [0.45, 1, 0.6], WHITE = [1, 1, 1];
+const BALL = [[1, 1, 1], [1, 1, 0.3], [0.4, 1, 0.95], [1, 0.6, 0.85]]; // the next one after every hit on the top or the bottom: all lighter than paddles and walls, also for colour blind people
+const pads = ALL.map(() => ({ x: 9.5, y: 9.5 })); // x is along the side, so it is z of the box for right and left
+let role = '', four = false, side = 0, by = ['here', '', 'computer', '']; // role: host, guest, both (two players here) or nothing. by: who plays each side, here, far, computer, or nobody
+let auto = true, cube = false, hold = false; // auto: nobody plays yet. cube: this goes to the real box
+let count, phase, left, last, said, lit, balls = [], time = 0; // count: points or lives of each side. last: who scored, for four who lost a life or won
+let held = ALL.map(() => ({})), aims = [], slip = ALL.map(() => [0, 0]); // per side: keys that are down, the place to go to, how badly the computer aims
+let net = ALL.map(() => ({ newest: 0, echo: 0, age: 9 })), sent = 0, lead = 0, trail = []; // for a game over the network
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const round = v => Math.round(v * 100) / 100;
+const open = at => (four ? count[at] > 0 : at % 2 === 0); // all other sides are walls
+const any = list => list[Math.floor(Math.random() * list.length)];
 
 function start() {
-  points = [0, 0]; scorer = Math.random() < 0.5 ? 0 : 1; said = '';
+  count = ALL.map(() => (four ? LIVES : 0)); last = any([0, 2]); said = '';
   enter(role || cube ? 'count' : 'ready');
   serve();
 }
-function enter(next) { phase = next; left = LAST[next] || 0; }
-function serve() { // towards the player who just scored
-  const turn = Math.random() * 2 * Math.PI, wide = SLOW * 0.35;
-  ball.p = [9.5, 9.5, 9.5];
-  ball.v = [wide * Math.cos(turn), wide * Math.sin(turn), (scorer ? 1 : -1) * Math.sqrt(SLOW * SLOW - wide * wide)];
+function enter(next) { phase = next; left = four && next === 'point' ? 2.4 : LAST[next] || 0; }
+function serve() { balls = [launch(balls[0]?.tone)]; time = 0; }
+function launch(tone = 0) { // from the middle towards the one who just scored, for four towards anybody
+  const at = four ? any(ALL.filter(open)) : last, turn = Math.random() * 2 * Math.PI, wide = SLOW * 0.35, v = [0, 0, 0];
+  v[along(at)] = wide * Math.cos(turn); v[1] = wide * Math.sin(turn); v[AXIS[at]] = (HIGH[at] ? 1 : -1) * Math.sqrt(SLOW * SLOW - wide * wide);
+  return { p: [9.5, 9.5, 9.5], v, tone, off: [0, 0, 0] };
 }
 
-// Moves the ball from one bounce to the next, so it never skips a wall or a paddle, however fast it is.
-// Gives the side that missed, or -1. ago: how many seconds back in time this starts, for the guest.
-function fly(dt, ago = 0) {
-  const { p, v } = ball;
+// Moves a ball from one bounce to the next, so it never skips a wall or a paddle, however fast it is.
+// Gives the side that missed, or -1. ago: how many seconds back in time this starts, for a guest.
+function fly(ball, dt, ago = 0) {
+  const { p, v } = ball, to = i => (i === 1 ? -1 : ALL.find(at => AXIS[at] === i && HIGH[at] === v[i] > 0)); // the side it flies to, -1 for top and bottom
   while (dt > 0) {
     let time = dt, axis = -1;
     for (let i = 0; i < 3; i++) {
-      const wait = v[i] ? Math.max(0, ((v[i] > 0 ? HIGH : LOW)[i] - p[i]) / v[i]) : Infinity;
+      const edge = i !== 1 && open(to(i)) ? 1.5 : 1, wait = v[i] ? Math.max(0, ((v[i] > 0 ? 19 - edge : edge) - p[i]) / v[i]) : Infinity;
       if (wait <= time) { time = wait; axis = i; }
     }
     for (let i = 0; i < 3; i++) p[i] += v[i] * time;
     dt -= time; ago -= time;
     if (axis < 0) return -1;
+    const at = to(axis);
+    if (at >= 0 && open(at)) { if (!strike(ball, at, ago)) return at; continue; }
+    v[axis] = -v[axis];
     if (axis === 1) ball.tone = (ball.tone + 1) % BALL.length;
-    if (axis < 2) v[axis] = -v[axis];
-    else if (!strike(v[2] > 0 ? 1 : 0, ago)) return v[2] > 0 ? 1 : 0;
+    else if (four) drift(ball, axis);
   }
   return -1;
 }
-function strike(at, ago) { // does the paddle hit? Then the ball turns around
-  const { p, v } = ball, pad = (at === side && ago > 0 && trail[Math.round(ago * 30)]) || pads[at];
-  const x = p[0] - pad.x, y = p[1] - pad.y, reach = HALF + 0.8;
+function strike({ p, v }, at, ago) { // does the paddle hit? Then the ball turns around
+  const pad = (at === side && ago > 0 && trail[Math.round(ago * 30)]) || pads[at], a = along(at);
+  const x = p[a] - pad.x, y = p[1] - pad.y, reach = HALF + 0.8;
   if (Math.abs(x) > reach || Math.abs(y) > reach) return false;
   const speed = Math.min(FAST, Math.hypot(...v) * FASTER);
-  let across = v[0] * 0.4 + x / reach * speed * 0.5, down = v[1] * 0.4 + y / reach * speed * 0.5;
+  let across = v[a] * 0.4 + x / reach * speed * 0.5, down = v[1] * 0.4 + y / reach * speed * 0.5;
   const most = speed * 0.7 / Math.max(speed * 0.7, Math.hypot(across, down)); // always goes on to the other side
-  across *= most; down *= most;
-  v.splice(0, 3, across, down, (at ? -1 : 1) * Math.sqrt(speed * speed - across * across - down * down));
-  slip = [0, 1].map(() => (Math.random() - 0.5) * 7.4); // how well the computer aims next time
+  v[a] = across *= most; v[1] = down *= most;
+  v[AXIS[at]] = (HIGH[at] ? -1 : 1) * Math.sqrt(speed * speed - across * across - down * down);
+  slip = slip.map(() => [0, 1].map(() => (Math.random() - 0.5) * 7.4));
   return true;
 }
-function play(dt) { // the rules, not for the guest
+function drift({ p, v }, axis) { // a wall where somebody is out turns the ball a little, or it could go back and forth between two of them forever
+  const other = 2 - axis, turn = 0.9 * Math.sin(p[other] * 7 + p[1] * 13), flat = Math.hypot(v[axis], v[other]), angle = clamp(Math.atan2(v[other], Math.abs(v[axis])) + turn, -1.2, 1.2);
+  v[axis] = Math.sign(v[axis]) * flat * Math.cos(angle); v[other] = flat * Math.sin(angle); // the same turn for the guests, who calculate it too
+}
+function play(dt) { // the rules, not for a guest
   if (hold) { if (phase === 'play') enter('ready'); return; }
   if (phase === 'play') {
-    const missed = fly(dt);
-    if (missed < 0) return;
-    scorer = 1 - missed; points[scorer]++;
-    enter(points[scorer] === WIN ? 'over' : 'point');
+    time += dt;
+    if (four && time > MORE[balls.length - 1]) balls.push(launch(balls.length));
+    for (const ball of balls) { const missed = fly(ball, dt); if (missed >= 0) return lose(missed); }
   } else if ((left -= dt) <= 0) {
     left = 0;
     if (phase === 'over') return;
@@ -243,13 +256,24 @@ function play(dt) { // the rules, not for the guest
     enter(phase === 'ready' ? 'play' : 'ready');
   }
 }
+function lose(at) {
+  if (four) {
+    last = at; count[at]--;
+    const rest = ALL.filter(open);
+    if (rest.length > 1) return enter('point');
+    last = rest[0];
+    return enter('over');
+  }
+  last = 2 - at; count[last]++;
+  enter(count[last] === WIN ? 'over' : 'point');
+}
 
 // paddles
 const place = v => clamp(v, HALF - 0.5, 19.5 - HALF);
-const seat = player => (role === 'both' ? player - 1 : side); // the side of this player
-function heading(at) { // from behind the box right is left
-  const { left, right, up, down } = held[at], across = (right ? 1 : 0) - (left ? 1 : 0);
-  return aims[at] ? [0, 0] : [at ? -across : across, (down ? 1 : 0) - (up ? 1 : 0)];
+const seat = player => (role === 'both' ? (player - 1) * 2 : side); // the side of this player
+function heading(at) { // as the player sees it, from behind the own paddle
+  const { left, right, up, down } = held[at];
+  return aims[at] ? [0, 0] : [((right ? 1 : 0) - (left ? 1 : 0)) * WAY[at], (down ? 1 : 0) - (up ? 1 : 0)];
 }
 function steer(at, dt) { // by a player here
   const pad = pads[at], [dx, dy] = heading(at);
@@ -257,33 +281,36 @@ function steer(at, dt) { // by a player here
   pad.x = place(pad.x + dx * MOVE * dt); pad.y = place(pad.y + dy * MOVE * dt);
 }
 function reachFor(pad, x, y, far) { pad.x = place(pad.x + clamp(x - pad.x, -far, far)); pad.y = place(pad.y + clamp(y - pad.y, -far, far)); }
-function computer(at, dt) {
-  const coming = (ball.v[2] > 0) === (at === 1) && phase === 'play';
-  reachFor(pads[at], coming ? ball.p[0] + slip[0] : 9.5, coming ? ball.p[1] + slip[1] : 9.5, MOVE * 0.55 * dt);
+function computer(at, dt) { // goes to where the next ball is now, but not fast enough for every ball
+  const a = AXIS[at], soon = b => ((HIGH[at] ? 17.5 : 1.5) - b.p[a]) / b.v[a];
+  const next = phase === 'play' && balls.filter(b => b.v[a] > 0 === HIGH[at]).sort((b, c) => soon(b) - soon(c))[0];
+  reachFor(pads[at], next ? next.p[along(at)] + slip[at][0] : 9.5, next ? next.p[1] + slip[at][1] : 9.5, MOVE * 0.55 * dt);
 }
-function follow(pad, dt) { // the opponent: goes on in the same direction until the next message, and never jumps
+function follow(at, dt) { // somebody far away: goes on in the same direction until the next message, and never jumps
+  const from = net[at], { goal } = from;
   if (!goal) return;
-  if (age > 0 && age < 0.15) { goal.x = place(goal.x + goal.dx * MOVE * dt); goal.y = place(goal.y + goal.dy * MOVE * dt); }
-  age += dt;
-  reachFor(pad, goal.x, goal.y, MOVE * 1.6 * dt);
+  if (from.age > 0 && from.age < 0.15) { goal.x = place(goal.x + goal.dx * MOVE * dt); goal.y = place(goal.y + goal.dy * MOVE * dt); }
+  reachFor(pads[at], goal.x, goal.y, MOVE * 1.6 * dt);
 }
 function key(name, player = 1) {
   const at = seat(player), fresh = !held[at][name];
   held[at][name] = true; aims[at] = null;
-  if (auto || (fresh && phase === 'over' && !left && (!role || role === 'both'))) { auto = false; start(); } // a key still held from the last ball does not count
+  if (auto || (fresh && phase === 'over' && !left && !by.includes('far'))) { auto = false; start(); } // a key still held from the last ball does not count
 }
 function release(name, player = 1) { held[seat(player)][name] = false; }
 function aim(to, player = 1) {
   const at = seat(player), goal = aims[at] ||= { ...pads[at] }, spot = v => HALF - 0.5 + v * (20 - 2 * HALF);
-  if (to.x >= 0 && to.x <= 1) goal.x = spot(at ? 1 - to.x : to.x);
+  if (to.x >= 0 && to.x <= 1) goal.x = spot(WAY[at] < 0 ? 1 - to.x : to.x);
   if (to.y >= 0 && to.y <= 1) goal.y = spot(to.y);
   if (auto) { auto = false; start(); }
 }
 
-function hear(m) { // from the page: a game begins or ends, stands still, or goes to the box. Or from the opponent, already checked
+function hear(m) { // from the page: a game begins or ends, somebody comes or goes, the game goes to the box. Or from another player (from: the side), already checked
   if ('role' in m) {
-    role = m.role; side = role === 'guest' ? 1 : 0; auto = !role; cube = hold = false;
-    sent = newest = echo = lead = 0; goal = null; trail = []; held = [{}, {}]; aims = [null, null];
+    role = m.role; four = Boolean(m.four); side = m.side ?? (role === 'guest' ? 2 : 0); auto = !role; cube = hold = false;
+    by = m.by ?? ['here', '', role === 'both' ? 'here' : role ? 'far' : 'computer', ''];
+    if (role === 'guest') by = ALL.map(at => (at === side ? 'here' : four || at === 0 ? 'far' : ''));
+    net = ALL.map(() => ({ newest: 0, echo: 0, age: 9 })); sent = lead = 0; trail = []; held = ALL.map(() => ({})); aims = []; balls = [];
     for (const pad of pads) pad.x = pad.y = 9.5;
     return start();
   }
@@ -294,52 +321,71 @@ function hear(m) { // from the page: a game begins or ends, stands still, or goe
     return;
   }
   if ('hold' in m) { hold = m.hold; return; }
-  if (m.n <= newest) return; // overtaken by a newer one
-  newest = m.n; echo = m.at; age = 0;
-  goal = { x: m.x, y: m.y, dx: m.dx, dy: m.dy };
-  if (role === 'guest') correct(m);
+  if ('gone' in m) { by[m.gone] = 'computer'; return; }
+  const from = net[m.from];
+  if (m.n <= from.newest) return; // overtaken by a newer one
+  Object.assign(from, { newest: m.n, echo: m.at, age: 0 });
+  if (role === 'guest') correct(m); else from.goal = { x: m.x, y: m.y, dx: m.dx, dy: m.dy };
 }
-function correct(m) { // The guest sees the ball as far ahead as its own paddle needs to get to the host and back
+function correct(m) { // A guest sees the balls as far ahead as the own paddle needs to get to the host and back
   if (m.echo) lead += (clamp((performance.now() - m.echo) / 1000, 0, 0.4) - lead) * (lead ? 0.1 : 1);
-  const old = ball.p.map((v, i) => v + off[i]), same = phase === 'play' && m.phase === 'play';
-  if (m.points[0] > points[0]) scorer = 0; else if (m.points[1] > points[1]) scorer = 1;
-  phase = m.phase; left = m.left; points = m.points;
-  ball.p = m.p; ball.v = m.v; ball.tone = m.tone;
-  if (phase === 'play') fly(lead, lead);
-  off = old.map((v, i) => v - ball.p[i]); // no jump: a difference fades away
-  if (!same || Math.hypot(...off) > 5) off = [0, 0, 0];
+  const now = four ? m.count : [m.points[0], 0, m.points[1], 0], same = phase === 'play' && m.phase === 'play', old = balls.map(b => b.p.map((v, i) => v + b.off[i]));
+  last = four ? m.last : ALL.find(at => now[at] > count[at]) ?? last;
+  phase = m.phase; left = m.left; count = now;
+  (four ? m.pads : [m]).forEach((pad, at) => { if (at !== side) net[at].goal = { x: pad.x, y: pad.y, dx: pad.dx, dy: pad.dy }; net[at].age = 0; });
+  balls = (four ? m.balls : [m]).map(({ p, v, tone }, n) => {
+    const ball = { p, v, tone, off: [0, 0, 0] };
+    if (phase === 'play') fly(ball, lead, lead);
+    if (same && old[n]) ball.off = old[n].map((v, i) => v - ball.p[i]); // no jump: a difference fades away
+    if (Math.hypot(...ball.off) > 5) ball.off = [0, 0, 0];
+    return ball;
+  });
 }
 
 function frame(t, dt) {
-  const mine = pads[side], other = 1 - side, [dx, dy] = heading(side);
-  if (auto) computer(side, dt); else steer(side, dt);
-  if (role === 'both') steer(other, dt); else if (role) follow(pads[other], dt); else computer(other, dt);
-  trail.unshift({ x: mine.x, y: mine.y }); trail.length = Math.min(trail.length, 15);
+  const mine = pads[side];
+  for (const at of ALL.filter(open)) {
+    if (by[at] === 'here') (auto ? computer : steer)(at, dt);
+    else if (by[at] === 'far' && !(four && role === 'host' && net[at].age > 1)) follow(at, dt);
+    else computer(at, dt); // also for somebody who is silent for a moment
+  }
+  for (const from of net) from.age += dt;
+  trail.unshift({ ...mine }); trail.length = Math.min(trail.length, 15);
   if (role !== 'guest') play(dt);
-  else if (age < 0.3) {
-    if (phase === 'play') fly(dt); else left = Math.max(0, left - dt);
-    off = off.map(v => v * 0.8);
+  else if (net.some(n => n.age < 0.3)) {
+    if (phase === 'play') for (const ball of balls) { fly(ball, dt); ball.off = ball.off.map(v => v * 0.8); }
+    else left = Math.max(0, left - dt);
   }
-  if (role === 'both') tell({ phase, points, scorer, aims: pads.map((p, at) => ({ x: (at ? 19 - p.x : p.x) / 14 - 2.5 / 14, y: (p.y - 2.5) / 14 })) }); // for the page
-  else if (role) {
-    const paddle = { n: ++sent, at: Math.round(performance.now()), x: round(mine.x), y: round(mine.y), dx, dy };
-    tell(role === 'guest' ? paddle : { ...paddle, echo, phase, left: round(left), points, p: ball.p.map(round), v: ball.v.map(round), tone: ball.tone });
-  }
+  report();
   speak();
   draw(t);
 }
+function report() { // to the page and the other players
+  if (!role) return;
+  if (role === 'both') return tell({ phase, points: [count[0], count[2]], aims: [0, 2].map(at => ({ x: ((WAY[at] < 0 ? 19 - pads[at].x : pads[at].x) - 2.5) / 14, y: (pads[at].y - 2.5) / 14 })) });
+  const [dx, dy] = heading(side), paddle = { n: ++sent, at: Math.round(performance.now()), x: round(pads[side].x), y: round(pads[side].y), dx, dy };
+  if (role === 'guest') return tell(paddle);
+  const list = balls.map(({ p, v, tone }) => ({ p: p.map(round), v: v.map(round), tone })), game = { phase, left: round(left) };
+  if (!four) return tell({ ...paddle, ...game, echo: net[2].echo, points: [count[0], count[2]], ...list[0] });
+  const goes = at => (by[at] === 'here' ? heading(at) : by[at] === 'far' && net[at].goal ? [net[at].goal.dx, net[at].goal.dy] : [0, 0]);
+  tell({ n: paddle.n, at: paddle.at, ...game, echoes: net.map(n => n.echo), count, last, balls: list, pads: pads.map((p, at) => ({ x: round(p.x), y: round(p.y), dx: goes(at)[0], dy: goes(at)[1] })) });
+}
 function speak() {
-  const own = points[side], other = points[1 - side], now = [phase, own, other, auto].join();
+  const now = [phase, count, auto, last].join();
   if (now === said || (phase === 'play' && said)) return;
   said = now;
-  if (role === 'both') {
-    const who = NAME[scorer][0].toUpperCase() + NAME[scorer].slice(1), result = points[scorer] + ' to ' + points[1 - scorer];
-    return say(phase === 'over' ? who + ' wins ' + result : phase === 'point' ? 'Point for ' + NAME[scorer] + ', ' + points.join(' to ') : 'Orange against blue. First to ' + WIN + '.');
+  const own = count[side], other = count[2 - side], who = NAME[last][0].toUpperCase() + NAME[last].slice(1), begun = count.some(n => n !== (four ? LIVES : 0));
+  if (four) {
+    if (phase === 'over') return say(last === side ? 'You won!' : who + ' wins.');
+    if (phase === 'point') return say((last === side ? 'You lost a life, ' : who + ' lost a life, ') + (count[last] || 'none') + ' left.' + (count[last] ? '' : last === side ? ' You are out, your side is a wall now.' : ' That side is a wall now.'));
+    if (!begun) say('You are ' + NAME[side] + ', at the ' + PLACE[side] + ' of the box. ' + LIVES + ' lives, the last one wins.');
+    return;
   }
+  if (role === 'both') return say(phase === 'over' ? who + ' wins ' + count[last] + ' to ' + count[2 - last] : phase === 'point' ? 'Point for ' + NAME[last] + ', ' + count[0] + ' to ' + count[2] : 'Orange against blue. First to ' + WIN + '.');
   if (phase === 'over') return say((own > other ? 'You won ' : 'You lost ') + own + ' to ' + other + (role ? '' : '. Press an arrow key to play again.'));
-  if (phase === 'point') return say((scorer === side ? 'Your point, ' : 'Point for the other side, ') + own + ' to ' + other);
+  if (phase === 'point') return say((last === side ? 'Your point, ' : 'Point for the other side, ') + own + ' to ' + other);
   if (auto) say('Press an arrow key to practise against the computer.');
-  else if (!own && !other) say('You are ' + NAME[side] + ', your paddle is right in front of you. First to ' + WIN + '.');
+  else if (!begun) say('You are ' + NAME[side] + ', your paddle is right in front of you. First to ' + WIN + '.');
 }
 
 // picture
@@ -348,40 +394,49 @@ function dot(x, y, z, c, level) {
   const i = x + y * 20 + z * 400, old = lit.get(i);
   lit.set(i, old ? old.map((v, k) => Math.max(v, c[k] * level)) : c.map(v => v * level));
 }
-function number(text, facing, tints) { // solid and four LEDs deep. facing: readable from the front, right, back or left
-  for (const [across, y] of digits(text)) for (let d = 0; d < 4; d++) {
-    const c = tints[across < 7 ? 0 : across > 12 ? 1 : 2], level = d ? 0.65 - d * 0.1 : 1; // bright on the side to read, darker behind
-    if (facing === 0) dot(across, y, 8 + d, c, level);
-    if (facing === 1) dot(11 - d, y, across, c, level);
-    if (facing === 2) dot(19 - across, y, 11 - d, c, level);
-    if (facing === 3) dot(8 + d, y, 19 - across, c, level);
-  }
+function onSide(at, across, y, deep, c, level) { // across: from left to right for somebody who stands there, deep: LEDs into the box
+  const u = WAY[at] < 0 ? 19 - across : across, d = HIGH[at] ? 19 - deep : deep;
+  if (AXIS[at] === 2) dot(u, y, d, c, level); else dot(d, y, u, c, level);
+}
+function number(text, facing, tints) { // solid and four LEDs deep, to read from this side, bright there and darker behind
+  for (const [across, y] of digits(text)) for (let d = 0; d < 4; d++) onSide(facing, across, y, 8 + d, tints[across < 7 ? 0 : across > 12 ? 1 : 2], d ? 0.65 - d * 0.1 : 1);
 }
 function draw(t) {
-  const white = [1, 1, 1], own = side * 2, turns = cube || role === 'both'; // the own preview shows numbers the right way round, the real box turns them to everybody
+  const turns = cube || role === 'both', ahead = Math.ceil(left) - left; // the own preview shows numbers the right way round, the real box turns them to everybody
   lit = new Map();
-  if (phase === 'count') return number(String(Math.max(1, Math.ceil(left))), turns ? (Math.ceil(left) - left < 0.5 ? 0 : 2) : own, [white, white, white]);
+  if (phase === 'count') return number(Math.max(1, Math.ceil(left)), !turns ? side : four ? Math.floor((3 - left) * 2) % 4 : ahead < 0.5 ? 0 : 2, [WHITE, WHITE, WHITE]);
+  const shine = phase === 'over' ? 0.35 + 0.35 * Math.sin(t * 5) : 0, tint = at => TINT[at].map(v => (at === last ? v + (1 - v) * shine : v)); // the winner glows
   if (phase === 'point' || phase === 'over') {
-    const facing = !turns ? own : phase === 'over' ? Math.floor(t / 1.5) % 4 : left > 1.5 ? 0 : 2, near = facing === 1 ? 0 : facing === 3 ? 1 : facing / 2;
-    const shine = phase === 'over' ? 0.35 + 0.35 * Math.sin(t * 5) : 0; // the winner glows
-    const tint = [near, 1 - near].map(who => TINT[who].map(v => (who === scorer ? v + (1 - v) * shine : v)));
-    return number(points[near] + ':' + points[1 - near], facing, [...tint, [0.5, 0.5, 0.5]]);
+    const facing = !turns ? side : phase === 'over' ? Math.floor(t / 1.5) % 4 : four ? Math.floor((2.4 - left) / 0.6) % 4 : left > 1.5 ? 0 : 2;
+    if (four) return number(phase === 'over' ? 1 : count[last], facing, [tint(last), tint(last), tint(last)]); // the lives that are left, or the first place
+    const near = facing < 2 ? 0 : 2;
+    return number(count[near] + ':' + count[2 - near], facing, [tint(near), tint(2 - near), [0.5, 0.5, 0.5]]);
   }
-  const p = ball.p.map((v, i) => v + off[i]), deep = Math.round(p[2]), beside = (i, a) => Math.abs(i - p[a]) < 1.1;
-  for (let i = 0; i < 20; i++) for (const a of [0, 19]) {
-    for (const b of [0, 19]) dot(a, b, i, WALL, 0.3); // the long edges
-    dot(i, a, deep, beside(i, 0) ? white : WALL, beside(i, 0) ? 0.9 : 0.5);
-    dot(a, i, deep, beside(i, 1) ? white : WALL, beside(i, 1) ? 0.9 : 0.5);
-  }
-  pads.forEach((pad, at) => { // a bright frame, so the ball stays visible through the own paddle
-    for (let j = 0; j < 2 * HALF; j++) for (let i = 0; i < 2 * HALF; i++) {
-      const rim = i % (2 * HALF - 1) === 0 || j % (2 * HALF - 1) === 0;
-      dot(Math.round(pad.x - HALF + 0.5) + i, Math.round(pad.y - HALF + 0.5) + j, at * 19, TINT[at], rim ? 1 : 0.4);
+  for (let i = 0; i < 20; i++) for (const a of [0, 19]) for (const b of [0, 19]) if (four) dot(a, i, b, WHITE, 0.2); else dot(a, b, i, WALL, 0.3); // the long edges
+  for (const { p, off, tone } of balls) {
+    const [x, y, z] = [0, 1, 2].map(i => p[i] + off[i]), deep = Math.round(z), near = (i, v) => Math.abs(i - v) < 1.1;
+    for (let i = 0; i < 20; i++) for (const a of [0, 19]) {
+      if (!four || near(i, x)) dot(i, a, deep, near(i, x) ? WHITE : WALL, near(i, x) ? 0.9 : 0.5);
+      if (!four || near(i, y)) dot(a, i, deep, near(i, y) ? WHITE : WALL, near(i, y) ? (four ? 0.6 : 0.9) : 0.5);
+      if (four && near(i, y)) dot(Math.round(x), i, a, WHITE, 0.6);
+      if (four && a) { dot(i, a, deep, WALL, 0.3); dot(Math.round(x), a, i, WALL, 0.3); } // a cross on the floor under the ball
     }
-  });
-  for (let z = deep - 1; z <= deep + 2; z++) for (let y = Math.floor(p[1]) - 1; y <= p[1] + 2; y++) for (let x = Math.floor(p[0]) - 1; x <= p[0] + 2; x++) {
-    const away = dist(x, y, z, ...p), core = clamp(1.5 - away, 0, 1); // white inside, so it is always the brightest thing
-    dot(x, y, z, BALL[ball.tone].map(v => v + (1 - v) * core), Math.min(1, 2.3 - away));
+    for (let k = deep - 1; k <= deep + 2; k++) for (let j = Math.floor(y) - 1; j <= y + 2; j++) for (let i = Math.floor(x) - 1; i <= x + 2; i++) {
+      const away = dist(i, j, k, x, y, z), core = clamp(1.5 - away, 0, 1); // white inside, so it is always the brightest thing
+      dot(i, j, k, BALL[tone].map(v => v + (1 - v) * core), Math.min(1, 2.3 - away));
+    }
+  }
+  for (const at of ALL) {
+    if (open(at)) paddle(at);
+    if (four) for (let i = 0; i < count[at]; i++) onSide(at, 10 - count[at] + 2 * i, 0, 0, TINT[at], 1); // lives are lights on the upper edge
+    if (four && !count[at]) for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) if ((i + j) % 4 === 0) onSide(at, i, j, 0, WALL, 0.22); // out: a wall
+  }
+}
+function paddle(at) { // a bright frame, so the ball stays visible through the own paddle. For four each has an own pattern inside, for those who cannot tell the colours apart
+  const pad = pads[at], from = Math.round(pad.x - HALF + 0.5), top = Math.round(pad.y - HALF + 0.5), end = 2 * HALF - 1, high = HIGH[at] ? 19 : 0;
+  for (let j = 0; j <= end; j++) for (let i = 0; i <= end; i++) {
+    const rim = i % end === 0 || j % end === 0, corner = (i < 2 || i > end - 2) && (j < 2 || j > end - 2), mark = four && at % 2 ? (at === 1 ? rim || i === j || i === end - j : corner || (i > 1 && i < end - 1 && j > 1 && j < end - 1)) : rim;
+    if (AXIS[at] === 2) dot(from + i, top + j, high, TINT[at], mark ? 1 : 0.4); else dot(high, top + j, from + i, TINT[at], mark ? 1 : 0.4);
   }
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }

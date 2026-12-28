@@ -6,29 +6,34 @@ import { ADDRESSES } from './pair.js';
 export const STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'];
 const COLLECT = 2500; // ms to collect the own addresses
 const FAST = 60, SAY = 5; // messages read per second, a game needs 30 and hardly any
-export const WIN = 7, PHASES = ['count', 'ready', 'play', 'point', 'over'];
+export const WIN = 7, LIVES = 5, PHASES = ['count', 'ready', 'play', 'point', 'over'];
 
 const within = (v, low, high) => typeof v === 'number' && v >= low && v <= high; // false for NaN too
 const parse = (text, most) => { try { return typeof text === 'string' && text.length <= most ? JSON.parse(text) : null; } catch { return null; } };
 const LIMITS = { n: [1, 1e9], at: [0, 1e12], x: [0, 19], y: [0, 19], dx: [-1, 1], dy: [-1, 1] }; // number of the message, the sender's clock in ms, the paddle and where it is going
-function readPad(m) {
-  const pad = {};
-  for (const key in LIMITS) { if (!within(m?.[key], ...LIMITS[key])) return null; pad[key] = m[key]; }
-  return Number.isInteger(m.n) ? pad : null;
+const some = (m, ...keys) => { // only these values, or null if one of them is outside its limits
+  const got = {};
+  for (const key of keys) { if (!within(m?.[key], ...LIMITS[key])) return null; got[key] = m[key]; }
+  return got;
+};
+const list = (v, least, most, read) => { const all = Array.isArray(v) && v.length >= least && v.length <= most ? v.map(read) : [null]; return all.includes(null) ? null : all; };
+const number = (low, high, whole) => v => (within(v, low, high) && (!whole || Number.isInteger(v)) ? v : null);
+function readPad(m) { const pad = some(m, ...Object.keys(LIMITS)); return pad && Number.isInteger(m.n) ? pad : null; }
+function readBall(m) {
+  const p = list(m?.p, 3, 3, number(-5, 25)), v = list(m?.v, 3, 3, number(-60, 60)), tone = [0, 1, 2, 3].includes(m?.tone) ? m.tone : 0; // the colour, pages from before it do not send one
+  return p && v ? { p, v, tone } : null;
 }
+const readPhase = m => (within(m.echo, 0, 1e12) && PHASES.includes(m.phase) && within(m.left, 0, 10) ? { echo: m.echo, phase: m.phase, left: m.left } : null);
 function readState(m) { // the host's paddle, and everything about the game
-  const pad = readPad(m);
-  if (!pad || !within(m.echo, 0, 1e12) || !PHASES.includes(m.phase) || !within(m.left, 0, 10)) return null;
-  const lists = { points: [2, 0, WIN], p: [3, -5, 25], v: [3, -60, 60] };
-  for (const key in lists) {
-    const [size, low, high] = lists[key];
-    if (!Array.isArray(m[key]) || m[key].length !== size || !m[key].every(v => within(v, low, high))) return null;
-    pad[key] = m[key].slice();
-  }
-  const tone = [0, 1, 2, 3].includes(m.tone) ? m.tone : 0; // the colour of the ball, pages from before it do not send one
-  return pad.points.every(Number.isInteger) ? { ...pad, tone, echo: m.echo, phase: m.phase, left: m.left } : null;
+  const pad = readPad(m), game = pad && readPhase(m), ball = game && readBall(m), points = ball && list(m.points, 2, 2, number(0, WIN, true));
+  return points ? { ...pad, ...game, ...ball, points } : null;
 }
-export const readFast = (text, fromHost) => { const m = parse(text, 400); return fromHost ? readState(m) : readPad(m); };
+function readFour(m) { // the same for a game of four: lives, up to three balls and all paddles
+  const head = some(m, 'n', 'at'), game = head && Number.isInteger(m.n) && [0, 1, 2, 3].includes(m.last) && readPhase(m);
+  const count = game && list(m.count, 4, 4, number(0, LIVES, true)), balls = count && list(m.balls, 1, 3, readBall), pads = balls && list(m.pads, 4, 4, p => some(p, 'x', 'y', 'dx', 'dy'));
+  return pads ? { ...head, ...game, last: m.last, count, balls, pads } : null;
+}
+export const readFast = (text, fromHost, four) => { const m = parse(text, four ? 1200 : 400); return !fromHost ? readPad(m) : four ? readFour(m) : readState(m); };
 export function readSay(text) { // exactly one thing at a time
   const m = parse(text, 200);
   if (!m || typeof m !== 'object') return null;
