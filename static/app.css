@@ -68,6 +68,7 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; cursor: pointer; }
 #handle:active { cursor: grabbing; }
 #handle svg { display: block; fill: #241d00; }
 #say { position: absolute; left: 20px; right: 20px; bottom: 14px; text-align: center; font-size: 19px; font-weight: 600; pointer-events: none; text-shadow: 0 1px 6px var(--hall); text-wrap: balance; }
+.pong #labels span { display: none; }
 body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 32px; font-weight: 700;
   background: rgb(19 17 42 / .85); box-shadow: inset 0 0 0 6px var(--truss); }
 [hidden] { display: none !important; }

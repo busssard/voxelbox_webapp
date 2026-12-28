@@ -26,7 +26,7 @@ export function createPong($, { board, engine, restart, changed, sending, view }
   const own = () => (host ? 'host' : 'guest');
   const blocked = () => (!active ? '' : stage !== 'playing' ? 'Pong can go to the box once two players are connected' // why this page may not start to send, or nothing
     : holder && holder !== own() ? 'Your opponent is sending this game to the box' : '');
-  const silent = () => active && (stage === 'playing' ? over > 0 && clock() - over > RESULT : clock() - ended > SHOWN); // nothing of this may reach the box, also if it is sending already
+  const silent = () => active && (stage === 'playing' ? over > 0 && clock() - over > RESULT : !ended || clock() - ended > SHOWN); // nothing of this may reach the box, also if it is sending already
 
   function update() {
     const gone = Math.floor(clock() - since), others = board.link?.looking() ?? 0;
