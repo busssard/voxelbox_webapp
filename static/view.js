@@ -137,10 +137,12 @@ export function createView(canvas, labels) {
   function paint(left, bottom, w, h, cam, over) {
     const m = matrix(w / h, cam, over), px = h / 2 / Math.tan(FOV / 2);
     gl.viewport(left, bottom, w, h); gl.scissor(left, bottom, w, h);
+    gl.depthMask(true); // or the clearing leaves the depth of the last picture
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2) * (over ? -1 : 1);
     world?.(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.clear(gl.DEPTH_BUFFER_BIT); // the box always stands in front, whatever a world leaves behind
     gl.bindVertexArray(ledVao);
     gl.useProgram(core.p); gl.uniformMatrix4fv(core.m, false, m); gl.uniform1f(core.px, px); gl.uniform1f(core.size, 0.36);
     gl.drawArrays(gl.POINTS, 0, LEDS);
