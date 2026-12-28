@@ -12,7 +12,7 @@ const HERE = 27078; // ephemeral, relays pass it on and forget it: whether someo
 const SINCE = 1796083200; // December 2026, there was no leaderboard before
 const HEARD = 45, STALE = 60, AHEAD = 900, LONGEST = 86400; // seconds: shown without a sign of life, oldest such sign, clocks that run fast, longest time in the queue
 const PATIENCE = 10000, BURST = 800, PER_SECOND = 5; // per relay: ms to answer, messages read at first (it is asked for up to 600) and later
-const TOLD = 30, isCount = n => Number.isInteger(n) && n >= 0 && n <= 200; // the real queue of the box as others tell it: seconds it is believed, and what it can be
+const TOLD = 75, isCount = n => Number.isInteger(n) && n >= 0 && n <= 200; // the real queue of the box as others tell it: seconds it is believed, and what it can be
 const PLAYERS = 500; // people kept per list
 export const LOOKING = 20; // seconds: how long someone counts as looking for an opponent without saying so again
 const SEALED = 4000; // characters of a sealed message, a connection offer with ten addresses has about 2000

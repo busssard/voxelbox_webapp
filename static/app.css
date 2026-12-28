@@ -50,6 +50,16 @@ main > .bar ~ .bar { border-top: 0; background: #150631; }
 #status.bad { color: var(--stop); }
 #note { color: var(--soft); font-size: 15px; }
 #queue { position: absolute; left: 16px; top: 12px; display: flex; align-items: baseline; gap: 8px; padding: 3px 12px; border-radius: var(--round); --fill: var(--field); pointer-events: none; }
+/* the halo around the picture: on the box, waiting, or sending without news from the box */
+#halo { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; --glow: 255 211 25; box-shadow: inset 0 0 0 7px rgb(var(--glow)), inset 0 0 46px 14px rgb(255 79 139 / .95), inset 0 0 150px 46px rgb(162 75 255 / .75); }
+[data-air=active] #halo { opacity: 1; animation: breathe 2.4s ease-in-out infinite alternate; }
+[data-air=waiting] #halo { opacity: 1; box-shadow: inset 0 0 0 3px rgb(var(--glow) / .8); }
+[data-air=sending] #halo { opacity: 1; box-shadow: inset 0 0 0 3px var(--line), inset 0 0 50px 4px rgb(45 226 230 / .4); }
+@keyframes breathe { from { opacity: .78; } }
+@media (prefers-reduced-motion: reduce) { [data-air=active] #halo { animation: none; } }
+#air { position: absolute; z-index: 1; top: 14px; left: 50%; transform: translateX(-50%); padding: 7px 20px; border-radius: var(--round); white-space: nowrap; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
+[data-air=active] #air { background: var(--sunset); color: var(--ink); box-shadow: 0 0 34px rgb(255 79 139 / .9); }
+[data-air=waiting] #air { background: var(--field); border: 1.5px solid var(--truss); color: var(--truss); font-size: 17px; }
 #queueCount { font-size: 26px; line-height: 1.2; color: var(--truss); font-variant-numeric: tabular-nums; }
 #note.bad { color: var(--stop); }
 .send label { color: var(--soft); white-space: nowrap; }
@@ -94,6 +104,12 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 #handle { position: absolute; left: 0; top: 0; width: 46px; height: 46px; padding: 9px; border-radius: 50%; background: var(--sunset); box-shadow: 0 0 18px rgb(255 79 139 / .7); cursor: grab; touch-action: none; }
 #handle:active { cursor: grabbing; }
 #handle svg { display: block; fill: #241d00; }
+#mirror { position: absolute; left: 16px; bottom: 16px; width: clamp(96px, 15vw, 200px); border-radius: 8px; background: #000; }
+#mirror.flip { scale: -1 1; }
+#cameraInfo { font-weight: 600; }
+#cameraInfo:empty { display: none; }
+#cameraInfo.bad { color: var(--stop); }
+.camera .file { display: none; }
 #say { position: absolute; left: 20px; right: 20px; bottom: 14px; text-align: center; font-size: 19px; font-weight: 600; pointer-events: none; text-shadow: 0 1px 6px var(--hall); text-wrap: balance; }
 .pong #labels span { display: none; }
 body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 32px; font-weight: 700;
@@ -101,7 +117,7 @@ body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; displ
 [hidden] { display: none !important; }
 #board h2, dialog h2 { background: var(--title); background-clip: text; color: transparent; width: fit-content; }
 #board h2 { font-size: 18px; line-height: 1.2; margin-bottom: 10px; }
-#boardAsk, #boardBody, #boardSnake, #boardForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#boardBody, #boardSnake, #boardForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 #boardForm p:last-child, #boardState, #boardRule { color: var(--soft); font-size: 15px; }
 #boardPlayers, #boardBest { font-weight: 600; }
 #board table { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -114,14 +130,37 @@ body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; displ
 #boardForm label { display: flex; align-items: center; gap: 10px; }
 #playerName { flex: 1; min-width: 0; font: inherit; color: inherit; border-radius: var(--round); padding: 6px 10px; }
 #board button:disabled { opacity: .55; cursor: default; }
-#boardOff { justify-self: start; background: none; padding: 2px 0; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+#privacy { margin-top: auto; }
+#privacy summary { font-weight: 400; font-size: 15px; color: var(--soft); }
+#privacy p { margin: 6px 0; }
+#boardOn, #boardOff { justify-self: start; background: none; padding: 2px 0; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
 summary { cursor: pointer; font-weight: 600; }
-textarea { width: 100%; height: 300px; margin-top: 10px; padding: 12px; resize: vertical; border: 0; border-radius: 6px; background: var(--hall);
-  color: var(--text); font: 13px/1.5 ui-monospace, 'DejaVu Sans Mono', monospace; white-space: pre; overflow: auto; tab-size: 2; }
+.codewindow { --line: 22px; position: relative; display: grid; grid-template-columns: auto 1fr; max-height: min(58vh, 560px); min-height: 220px; margin-top: 10px; overflow: auto; scroll-padding: 12px 24px 12px 60px; border-radius: var(--round); --fill: var(--field);
+  font: 13.5px/var(--line) ui-monospace, 'DejaVu Sans Mono', monospace; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.codewindow:focus-within { outline: 2px solid var(--truss); }
+.codewindow .lines { position: sticky; left: 0; z-index: 1; grid-row: 1; display: grid; align-content: start; padding: 12px 0; background: var(--fill); color: #a08fd0; text-align: right; user-select: none; -webkit-user-select: none; }
+.codewindow .lines span { padding: 0 10px 0 12px; border-left: 3px solid transparent; }
+.codewindow .lines .wrong { background: #7a1440; border-color: var(--stop); color: #fff; }
+.codewindow pre, .codewindow textarea { grid-area: 1 / 2; margin: 0; padding: 12px 24px 12px 4px; border: 0; font: inherit; white-space: pre; }
+.codewindow pre.wrong { background: linear-gradient(#4d0f3c 0 0) 0 calc(12px + (var(--wrong) - 1) * var(--line)) / 100% var(--line) no-repeat; }
+.codewindow textarea { width: 100%; height: 100%; resize: none; overflow: hidden; background: none; color: transparent; caret-color: var(--text); outline: none; }
+.codewindow textarea::selection { background: rgb(162 75 255 / .5); }
+@supports (-webkit-touch-callout: none) { .codewindow { --line: 25px; font-size: 16px; } } /* iPhones zoom in on smaller text */
+@media (forced-colors: active) { .codewindow pre { visibility: hidden; } }
 .codebar { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-top: 8px; font-size: 15px; }
 #codeStatus { color: var(--soft); overflow-wrap: anywhere; }
 #codeStatus.bad { color: var(--stop); }
+#codeStatus.slow { color: var(--truss); }
 .codebar button { flex: none; }
+#editor.plain > summary { display: none; }
+#pythonTools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+#pythonTools a { color: var(--truss); margin-right: auto; }
+#pythonMore { margin-top: 12px; }
+#pythonMore code { font: 13px ui-monospace, 'DejaVu Sans Mono', monospace; color: var(--text); }
+.row { display: flex; gap: 8px; margin-top: 10px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body.coding { grid-template-columns: 1fr clamp(350px, 42vw, 560px); }
+body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 
 @media (max-width: 820px) {
   body { height: auto; display: block; }
@@ -130,6 +169,10 @@ textarea { width: 100%; height: 300px; margin-top: 10px; padding: 12px; resize: 
   .bar > div { order: 3; flex-basis: 100%; }
   .send { position: sticky; bottom: 0; }
   #duelGo, #duelAgain { flex: 1; min-width: 0; }
+  /* the picture stays in sight above the code */
+  .coding main { display: contents; }
+  .coding .stage { position: sticky; top: 0; z-index: 2; height: 36dvh; background: var(--hall); }
+  .coding .send { position: static; }
 }
 
 /* A game gets its own row for the keys below the picture, so they never cover it */
@@ -149,6 +192,8 @@ textarea { width: 100%; height: 300px; margin-top: 10px; padding: 12px; resize: 
 #pad #pause { grid-area: pause; background: var(--raised); font: 600 15px var(--font); }
 #pad button[data-key]:active, .paused #pad #pause[data-key] { background: var(--truss); color: #241d00; }
 @media (max-width: 820px) {
+  #air { top: auto; bottom: 14px; font-size: 18px; }
+  .game #air { bottom: calc(var(--row) + 8px); }
   .game { --key: 56px; }
   .game main { grid-template-rows: calc(58dvh + var(--row)) auto auto; }
   .pong main { grid-template-rows: calc(52dvh + var(--row)) auto auto; }

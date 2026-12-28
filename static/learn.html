@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code the cube, VoxelBox</title>
+<meta name="description" content="Learn to program light for a cube of 8000 lamps, step by step, in Python. For everyone from 13.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="learn.css">
+<link rel="stylesheet" href="code.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="./" target="voxelbox"><img src="logo.svg" alt="VoxelBox, open the app" width="514" height="66"></a>
+  <h1>Code the cube</h1>
+  <p>Write a few lines of Python and 8000 lamps do what you say. You do not need to know anything about coding yet. Start at the top, every step adds one new idea.</p>
+  <div class="ground" aria-hidden="true"></div>
+</header>
+<div class="page">
+<nav aria-label="On this page">
+  <ol>
+    <li><a href="#cube">The cube</a></li>
+    <li><a href="#program">Your program</a></li>
+    <li><a href="#lamp">One lamp</a></li>
+    <li><a href="#floor">A floor</a></li>
+    <li><a href="#colours">All the colours</a></li>
+    <li><a href="#wall">A wall that moves</a></li>
+    <li><a href="#ball">A ball</a></li>
+    <li><a href="#breathe">A ball that breathes</a></li>
+    <li><a href="#sea">The sea</a></li>
+    <li><a href="#spiral">A double spiral</a></li>
+    <li><a href="#snow">Snow</a></li>
+    <li><a href="#errors">When something goes wrong</a></li>
+    <li><a href="#computer">On your own computer</a></li>
+    <li><a href="#real">On the real cube</a></li>
+    <li><a href="#rules">Two rules</a></li>
+    <li><a href="#ideas">What now?</a></li>
+  </ol>
+</nav>
+<main>
+
+<section id="cube">
+  <h2>The cube</h2>
+  <p>The VoxelBox is a cube of 8000 small lamps, called LEDs. They hang on strings: 20 next to each other, 20 below each other and 20 behind each other. A lamp in such a cube is also called a voxel. It is like a pixel on a screen, only that it has a place in a room.</p>
+  <p>Three numbers say which lamp you mean:</p>
+  <ul class="axes">
+    <li><b class="x">x</b> goes to the right</li>
+    <li><b class="y">y</b> goes down</li>
+    <li><b class="z">z</b> goes away from you, to the back</li>
+  </ul>
+  <p>Each number runs from 0 to 19. Computers like to start counting at 0, so 19 is the last of the 20. The lamp 0, 0, 0 is at the top left, in the front row.</p>
+  <figure id="finder">
+    <div class="view">
+      <img src="learn/axes.jpg" width="960" height="600" alt="The cube with three lit edges that start at the top left corner in front: red runs to the right for x, green runs down for y, blue runs to the back for z.">
+    </div>
+    <div class="sliders" hidden>
+      <label class="x">x <input type="range" min="0" max="19" value="12"><output>12</output></label>
+      <label class="y">y <input type="range" min="0" max="19" value="8"><output>8</output></label>
+      <label class="z">z <input type="range" min="0" max="19" value="6"><output>6</output></label>
+    </div>
+    <figcaption><span id="where" hidden></span> Red is x, green is y and blue is z, as in the tile "Direction check" of the app.</figcaption>
+  </figure>
+  <p class="careful">In maths at school, y usually goes up. In this cube it goes down, as on most screens. So y = 0 is the top and y = 19 is the floor.</p>
+</section>
+
+<section id="program">
+  <h2>Your program</h2>
+  <p>Open <a href="./?example=lamp" target="voxelbox">the app</a> next to this page. The tile "Live from a script" has a window for your code, and the cube above or beside it changes while you type. You cannot break anything there. Try things out.</p>
+  <p>Your program is a function called <code>voxel</code>. A function is a piece of code with a name that gives an answer. About 30 times a second, the app goes through all 8000 lamps and asks your function the same question for each one: which colour do you want here, right now?</p>
+  <p>Your function gives back a colour, or nothing. Then the lamp stays dark.</p>
+  <p class="careful">Python looks at the spaces at the start of a line. Lines that belong to the line above start 4 spaces further in. The Tab key makes these 4 spaces for you.</p>
+</section>
+
+<section id="lamp" class="step">
+  <h2>One lamp</h2>
+  <p class="idea">New: asking a question with <code>if</code></p>
+  <p>The first line starts the function. In the brackets is everything it gets to know: the place of the lamp, and the time <code>t</code>.</p>
+  <p><code>if</code> asks a question. Two equals signs mean "is this the same?". <code>and</code> means that all three parts have to be true. That is the case for only one lamp in the whole cube, and <code>return</code> gives back its colour, red. All other lamps get no answer and stay dark.</p>
+  <p>A line that starts with <code>#</code> is a note for people. Python skips it.</p>
+  <div class="show">
+    <img src="learn/lamp.jpg" width="960" height="720" loading="lazy" alt="A dark cube with a single red lamp in the middle of the front side.">
+    <pre data-code="lamp"></pre>
+  </div>
+  <a class="open" href="./?example=lamp" target="voxelbox">Open this in the app<span class="unseen">: One lamp</span></a>
+  <div class="task">
+    <h3>Your turn</h3>
+    <p>Move the lamp to the corner that is furthest away from it: right at the bottom, right side, at the very back.</p>
+    <details><summary>One way to do it</summary><pre data-answer="lamp"></pre></details>
+  </div>
+</section>
+
+<section id="floor" class="step">
+  <h2>A floor</h2>
+  <p class="idea">New: asking about less lights up more</p>
+  <p>This code only asks about <code>y</code>. It does not care about <code>x</code> and <code>z</code>, so every lamp on the lowest level says yes. That is 20 times 20, so 400 lamps, with one short question.</p>
+  <div class="show">
+    <img src="learn/floor.jpg" width="960" height="720" loading="lazy" alt="The lowest level of the cube is lit in blue, everything above is dark.">
+    <pre data-code="floor"></pre>
+  </div>
+  <a class="open" href="./?example=floor" target="voxelbox">Open this in the app<span class="unseen">: A floor</span></a>
+  <div class="task">
+    <h3>Your turn</h3>
+    <p>Add a ceiling in another colour. You can write a second <code>if</code> below the first one.</p>
+    <details><summary>One way to do it</summary><pre data-answer="floor"></pre></details>
+  </div>
+</section>
+
+<section id="colours" class="step">
+  <h2>All the colours</h2>
+  <p class="idea">New: mixing light, and calculating with x, y and z</p>
+  <p>Every lamp is three tiny lamps in one: a red, a green and a blue one. Three numbers say how bright they are, always in this order. 0 is off and 255 is as bright as it gets.</p>
+  <ul class="mix">
+    <li style="--c: rgb(255 0 0)"><code>255, 0, 0</code> red</li>
+    <li style="--c: rgb(0 255 0)"><code>0, 255, 0</code> green</li>
+    <li style="--c: rgb(0 0 255)"><code>0, 0, 255</code> blue</li>
+    <li style="--c: rgb(255 255 0)"><code>255, 255, 0</code> yellow</li>
+    <li style="--c: rgb(0 255 255)"><code>0, 255, 255</code> cyan</li>
+    <li style="--c: rgb(255 0 255)"><code>255, 0, 255</code> magenta</li>
+    <li style="--c: rgb(255 120 0)"><code>255, 120, 0</code> orange</li>
+    <li style="--c: rgb(255 255 255)"><code>255, 255, 255</code> white</li>
+    <li style="--c: rgb(80 0 0)"><code>80, 0, 0</code> dark red</li>
+  </ul>
+  <p>Light does not mix like paint. Red and green light together make yellow, and all three make white.</p>
+  <p>The star <code>*</code> means times. In this code the place of a lamp turns into its colour: <code>x</code> runs from 0 to 19, and 19 times 13 is 247, so the red gets brighter and brighter from left to right.</p>
+  <div class="show">
+    <img src="learn/colours.jpg" width="960" height="720" loading="lazy" alt="All lamps are on. The corners of the cube are black, red, green, blue, yellow, cyan, magenta and white, with every shade in between.">
+    <pre data-code="colours"></pre>
+  </div>
+  <a class="open" href="./?example=colours" target="voxelbox">Open this in the app<span class="unseen">: All the colours</span></a>
+  <div class="task">
+    <h3>Your turn</h3>
+    <p>Turn the red around, so that it is bright on the left and dark on the right. A minus helps.</p>
+    <details><summary>One way to do it</summary><pre data-answer="colours"></pre></details>
+  </div>
+</section>
+
+<section id="wall" class="step">
+  <h2>A wall that moves</h2>
+  <p class="idea">New: time</p>
+  <p><code>t</code> is the time in seconds since your program started. It grows all the time, and as soon as you use it, things move.</p>
+  <p><code>t * 5</code> counts five steps per second. <code>int()</code> cuts off everything after the decimal point, because there is no lamp number 3.7. <code>% 20</code> starts again at 0 after 19, like the minutes of a clock that start again after 59.</p>
+  <p><code>wall</code> is a variable. That is a name for a value, so that you can use it again later. You choose the name.</p>
+  <div class="show">
+    <img src="learn/wall.jpg" width="960" height="720" loading="lazy" alt="A flat orange wall stands inside the cube, from front to back and from top to bottom.">
+    <pre data-code="wall"></pre>
+  </div>
+  <a class="open" href="./?example=wall" target="voxelbox">Open this in the app<span class="unseen">: A wall that moves</span></a>
+  <div class="task">
+    <h3>Your turn</h3>
+    <p>Let a floor fall from top to bottom instead, twice as fast.</p>
+    <details><summary>One way to do it</summary><pre data-answer="wall"></pre></details>
+  </div>
+</section>
+
+<section id="ball" class="step">
+  <h2>A ball</h2>
+  <p class="idea">New: distance</p>
+  <p>What is a ball? All points that are not too far away from its middle. That is exactly what the code says.</p>
+  <p><code>distance()</code> measures how far the lamp at <code>x, y, z</code> is from a second point. The middle of the cube is at 9.5, halfway between 0 and 19. The sign <code>&lt;</code> means "is smaller than".</p>
+  <div class="show">
+    <img src="learn/ball.jpg" width="960" height="720" loading="lazy" alt="A round pink ball in the middle of the cube.">
+    <pre data-code="ball"></pre>
+  </div>
+  <a class="open" href="./?example=ball" target="voxelbox">Open this in the app<span class="unseen">: A ball</span></a>
+  <div class="task">
+    <h3>Your turn</h3>
+    <p>Build an egg yolk: a small yellow ball in the middle, and a thin dark shell around it. For the shell, <code>d</code> has to be more than 7 and less than 8.</p>
+    <details><summary>One way to do it</summary><pre data-answer="ball"></pre></details>
+  </div>
+</section>
+
+<section id="breathe" class="step">
+  <h2>A ball that breathes</h2>
+  <p class="idea">New: swinging with <code>sin()</code></p>
+  <p>You may know <code>sin</code> from maths. Here you only need to know one thing about it: while the number in the brackets grows, the answer swings gently up and down between -1 and 1, like a swing in the park.</p>
+  <figure class="wave">
+    <svg viewBox="0 0 640 190" role="img" aria-label="A wave over time. The size of the ball swings between 3 and 9, around 6.">
+      <defs><linearGradient id="neon" x1="0" x2="1"><stop stop-color="#2de2e6"/><stop offset=".55" stop-color="#a24bff"/><stop offset="1" stop-color="#ff2975"/></linearGradient></defs>
+      <path class="grid" d="M60 25H630M60 85H630M60 145H630"/>
+      <path class="curve" d="" fill="none" stroke="url(#neon)" stroke-width="4"/>
+      <text x="48" y="31">9</text><text x="48" y="91">6</text><text x="48" y="151">3</text><text x="630" y="180">time</text>
+    </svg>
+    <figcaption>3 times the swing goes from -3 to 3. Plus 6, and the size goes from 3 to 9.</figcaption>
+  </figure>
+  <p><code>rainbow()</code> gives you a colour of the rainbow. 0 is red, then come yellow, green, blue and pink, and at 1 it is red again. Because <code>d</code> is in there, the colour changes from the middle to the edge.</p>
+  <div class="show">
+    <img src="learn/breathe.jpg" width="960" height="720" loading="lazy" alt="A big ball in rainbow colours, from the middle to the edge.">
+    <pre data-code="breathe"></pre>
+  </div>
+  <a class="open" href="./?example=breathe" target="voxelbox">Open this in the app<span class="unseen">: A ball that breathes</span></a>
+  <div class="task">
+    <h3>Your turn</h3>
+    <p>Keep the size at 4 and let the ball float up and down. Which of the three 9.5 do you have to swap?</p>
+    <details><summary>One way to do it</summary><pre data-answer="breathe"></pre></details>
+  </div>
+</section>
+
+<section id="sea" class="step">
+  <h2>The sea</h2>
+  <p class="idea">New: adding two waves</p>
+  <p>Now <code>x</code> is inside the brackets of <code>sin()</code>, so every place has its own swing. That makes a wave from left to right. The second wave uses <code>z</code> and runs from front to back. <code>cos()</code> is the same swing as <code>sin()</code>, it only starts at a different moment. Add both, and it looks like water.</p>
+  <p><code>height</code> is where the surface is. <code>abs()</code> removes a minus sign, so the first question finds all lamps that are less than 1 away from the surface, above or below. The second one finds the water under it. Remember, further down means a bigger <code>y</code>.</p>
+  <div class="show">
+    <img src="learn/sea.jpg" width="960" height="720" loading="lazy" alt="Dark blue water fills the lower half of the cube, with a light blue, wavy surface.">
+    <pre data-code="sea"></pre>
+  </div>
+  <a class="open" href="./?example=sea" target="voxelbox">Open this in the app<span class="unseen">: The sea</span></a>
+  <div class="task">
+    <h3>Your turn</h3>
+    <p>Make a storm: higher waves that run faster, in the colours of bad weather.</p>
+    <details><summary>One way to do it</summary><pre data-answer="sea"></pre></details>
+  </div>
+</section>
+
+<section id="spiral" class="step">
+  <h2>A double spiral</h2>
+  <p class="idea">New: walking around a circle</p>
+  <p><code>cos()</code> and <code>sin()</code> are a team. Give both the same angle: <code>cos()</code> tells you how far to go left or right, <code>sin()</code> how far to the front or back. While the angle grows, you walk around a circle. The 6 is the size of the circle.</p>
+  <p>The angle also depends on <code>y</code>, so each level is turned a little further than the one above. That turns the circle into a spiral. The second spiral has a minus instead of a plus, so it is always on the other side.</p>
+  <div class="show">
+    <img src="learn/spiral.jpg" width="960" height="720" loading="lazy" alt="An orange and a blue band wind around each other from top to bottom, like a twisted ladder.">
+    <pre data-code="spiral"></pre>
+  </div>
+  <a class="open" href="./?example=spiral" target="voxelbox">Open this in the app<span class="unseen">: A double spiral</span></a>
+  <div class="task">
+    <h3>Your turn</h3>
+    <p>Turn it into a tornado: a small circle at the top that gets wider on the way down.</p>
+    <details><summary>One way to do it</summary><pre data-answer="spiral"></pre></details>
+  </div>
+</section>
+
+<section id="snow" class="step">
+  <h2>Snow</h2>
+  <p class="idea">New: memory</p>
+  <p>Until now your program forgot everything after each lamp. Snow needs a memory, because every flake has its own place and speed. <code>flakes</code> is a list. <code>for i in range(80)</code> repeats the next line 80 times, and each time one more flake goes on the list.</p>
+  <p><code>randint(0, 19)</code> rolls a die with the numbers 0 to 19. <code>random()</code> gives some number between 0 and 1.</p>
+  <p><code>frame(t)</code> is a second function with a special name. It runs once before each picture. Here it works out where all flakes are now, and puts these places into <code>lit</code>. After that, <code>voxel</code> only has to look whether its lamp is in there.</p>
+  <p class="careful">Remember this trick. <code>voxel</code> runs 8000 times for one picture, <code>frame</code> only once. Put the hard work into <code>frame</code> and your program stays fast.</p>
+  <div class="show wide">
+    <img src="learn/snow.jpg" width="960" height="720" loading="lazy" alt="White snowflakes spread all over the cube, above a pale floor of snow.">
+    <pre data-code="snow"></pre>
+  </div>
+  <a class="open" href="./?example=snow" target="voxelbox">Open this in the app<span class="unseen">: Snow</span></a>
+  <div class="task">
+    <h3>Your turn</h3>
+    <p>Turn the snow into bubbles that rise. You only need to change one sign, and a colour.</p>
+    <details><summary>One way to do it</summary><pre data-answer="snow"></pre></details>
+  </div>
+</section>
+
+<section id="errors">
+  <h2>When something goes wrong</h2>
+  <p>That happens to everybody who writes code, many times a day. The app marks the line in red and tells you what it found. Sometimes the real mistake is one line above. As long as Python cannot read your code, the cube goes on with the last version that worked.</p>
+  <dl class="errors">
+    <dt>This line starts with "if", so it needs a colon at the end</dt>
+    <dd>Lines with <code>if</code>, <code>for</code> and <code>def</code> end with <code>:</code></dd>
+    <dt>To ask whether two things are equal, use two signs</dt>
+    <dd>One <code>=</code> gives a value a name, <code>==</code> asks a question.</dd>
+    <dt>Python does not know "sise"</dt>
+    <dd>A typing mistake, or the name comes further down. Capital letters count too: <code>Size</code> and <code>size</code> are two different names.</dd>
+    <dt>The spaces at the start of this line do not fit</dt>
+    <dd>Count the spaces. Lines that belong together start at the same place.</dd>
+    <dt>voxel has to give back three numbers</dt>
+    <dd>There is a number too many or too few after <code>return</code>.</dd>
+    <dt>This code never ends or takes far too long</dt>
+    <dd>There is probably a <code>while</code> that never stops. You do not need one for the cube. The app calls <code>voxel</code> again and again by itself.</dd>
+    <dt>One picture takes about 150 ms</dt>
+    <dd>Your program works, but it is slow. ms means milliseconds, and 1000 of them are one second. Use the trick with <code>frame</code> from the step <a href="#snow">Snow</a>.</dd>
+  </dl>
+  <p>Do you want to know what a value is? Write <code>print(size)</code> into <code>frame</code>, and it shows up below the code.</p>
+  <p>Ctrl+Z takes back your last change. When you load an example, your own program is kept. You find it in the list "Examples", under "My own programs".</p>
+</section>
+
+<section id="computer">
+  <h2>On your own computer</h2>
+  <p>The code window runs Python inside the browser. The same program also runs on a computer, in normal Python. There you can use much more, for example a game controller, a microphone or the weather report.</p>
+  <ol class="todo">
+    <li>Install Python 3 from <a href="https://www.python.org/downloads/">python.org</a>. On Linux it is often there already.</li>
+    <li>In the app, open "Run it on your own computer" below the code and press "Save as a file". You get <code>my_visual.py</code>.</li>
+    <li>Save <a href="https://busssard.github.io/voxelbox_webapp/server.py" download>server.py</a> in the same folder. This small program connects your computer and the app.</li>
+    <li>Open a terminal in this folder. That is a window where you type commands instead of clicking. Type <code>python3 server.py</code> and leave it open. The app opens in your browser.</li>
+    <li>Open a second terminal in the same folder and type <code>python3 my_visual.py</code></li>
+    <li>In the app, go to the tile "Live from a script". If there is a button "Watch for my script" next to "Save as a file", press it. Now the cube shows what your file does.</li>
+  </ol>
+  <p>On Windows, type <code>py</code> instead of <code>python3</code>. To stop a program in the terminal, press Ctrl+C.</p>
+</section>
+
+<section id="real">
+  <h2>On the real cube</h2>
+  <p>There is one real VoxelBox, and everybody shares it. Press "Send to the box" in the app. A web page cannot reach the cube alone, so <code>server.py</code> has to run on your computer, as in the part above. If it does not, the app tells you what to do.</p>
+  <ul>
+    <li>The cube shows one person at a time, for one minute. Then it is the next one's turn. The number in the top corner of the app says how many people are in the queue.</li>
+    <li>Others wait too. Try things out in the app first, and stop sending when you have seen your work.</li>
+    <li>Send with one program only. Two at once on the same computer make the picture flicker.</li>
+    <li>The cube never answers. Go and look at it, or ask someone who stands next to it.</li>
+    <li>iPhones and iPads cannot send. Coding works there all the same.</li>
+  </ul>
+</section>
+
+<section id="rules">
+  <h2>Two rules</h2>
+  <p><strong>No fast flashing.</strong> Do not let the whole cube flash on and off quickly. More than three flashes a second can trigger a seizure in some people, and many do not know that before it happens. Let light fade, move or change its colour instead. That looks better anyway.</p>
+  <p><strong>No real names.</strong> The game Snake in the app has a leaderboard that the whole world can read, and an entry may stay there for years. Make up a name that does not say who you are.</p>
+</section>
+
+<section id="ideas">
+  <h2>What now?</h2>
+  <p>You know everything you need for your own light show. Some ideas, from easy to hard:</p>
+  <ul>
+    <li>The flag of a country, or of one that you made up.</li>
+    <li>A planet with a moon. You need two balls, and one of them walks around a circle.</li>
+    <li>An aquarium: the sea, with a few small balls that swim in it.</li>
+    <li>A heart that beats. Search the internet for "heart formula 3D".</li>
+    <li>Fireworks: a ball that starts somewhere, grows and fades away. Then five of them.</li>
+    <li>Your initial as a solid letter that turns around itself.</li>
+  </ul>
+  <h3>And JavaScript?</h3>
+  <p>The other tiles of the app are written in JavaScript, the language of web pages. Choose one, open "Edit the code" and change a number. The tile "Your own" is there for your ideas. Three things are different: colours go from 0 to 1 instead of 255, <code>distance</code> is called <code>dist</code>, and <code>{ }</code> show what belongs together, not the spaces. Even the game Snake is made like this. <a href="https://github.com/busssard/voxelbox_webapp#add-a-preset">Here is how such a pattern works</a>.</p>
+  <h3>For mentors</h3>
+  <p>For the steps from "One lamp" to "Snow" a browser is enough, nothing has to be installed. This page can be printed. The answers stay folded in on paper.</p>
+  <a class="open" href="./" target="voxelbox">Open the app</a>
+</section>
+
+</main>
+</div>
+<script type="module" src="learn.js"></script>
+</body>
+</html>

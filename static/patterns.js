@@ -1,3 +1,5 @@
+import { EXAMPLES } from './examples.js';
+
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
 // runs once before each frame. x: left to right, y: top to bottom, z: front to back.
@@ -8,6 +10,7 @@
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
+  { id: 'camera', name: 'Camera' },
   { id: 'sphere', name: 'Pulsing sphere', code: `// The radius swings between 2.5 and 9.5 LEDs.
 function voxel(x, y, z, t) {
   const d = dist(x, y, z, 9.5, 9.5, 9.5);
@@ -172,10 +175,10 @@ start();` },
 const WIN = 7, HALF = 3, MOVE = 16; // points, half a paddle, LEDs per second of a paddle
 const SLOW = 11, FAST = 28, FASTER = 1.07; // LEDs per second of the ball at first and at most, and faster with every hit
 const LOW = [1, 1, 1.5], HIGH = [18, 18, 17.5]; // where the middle of the ball turns around
-const TINT = [[1, 0.42, 0], [0.08, 0.35, 1]], NAME = ['orange', 'blue'], WALL = [0.45, 1, 0.6];
+const TINT = [[1, 0.42, 0], [0.1, 0.5, 1]], NAME = ['orange', 'blue'], WALL = [0.45, 1, 0.6];
 const LAST = { count: 3, ready: 0.8, point: 3 }; // seconds
 const pads = [{ x: 9.5, y: 9.5 }, { x: 9.5, y: 9.5 }], ball = { p: [9.5, 9.5, 9.5], v: [0, 0, 0] };
-let role = '', side = 0, auto = true, cube = false, hold = false; // role: host, guest or nothing. auto: nobody has pressed a key yet. cube: this goes to the real box
+let role = '', side = 0, auto = true, cube = false, hold = false; // role: host, guest or nothing. auto: nobody plays yet. cube: this goes to the real box
 let points, phase, left, scorer, said, lit, held = {}, slip = [0, 0];
 let sent = 0, newest = 0, echo = 0, goal, age, lead = 0, off = [0, 0, 0], trail = []; // for a game over the network
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
@@ -183,7 +186,7 @@ const round = v => Math.round(v * 100) / 100;
 
 function start() {
   points = [0, 0]; scorer = Math.random() < 0.5 ? 0 : 1; said = '';
-  enter(role ? 'count' : 'ready');
+  enter(role || cube ? 'count' : 'ready');
   serve();
 }
 function enter(next) { phase = next; left = LAST[next] || 0; }
@@ -269,7 +272,11 @@ function hear(m) { // from the page: a game begins or ends, stands still, or goe
     return start();
   }
   if ('again' in m) return start();
-  if ('cube' in m) { cube = m.cube; return; }
+  if ('cube' in m) { // the box gets a real game, not the computer against itself
+    cube = m.cube;
+    if (cube && auto && !role) { auto = false; start(); }
+    return;
+  }
   if ('hold' in m) { hold = m.hold; return; }
   if (m.n <= newest) return; // overtaken by a newer one
   newest = m.n; echo = m.at; age = 0;
@@ -404,7 +411,7 @@ function voxel(x, y, z, t) {
   if (x === 0 && y === 0) return [0, 0, 1];
   if (z === Math.floor(t) % 20) return [0.45, 0.45, 0.45];
 }` },
-  { id: 'script', name: 'Live from a script' },
+  { id: 'script', name: 'Live from a script', lang: 'python', code: EXAMPLES.find(e => e.id === 'breathe').code },
   { id: 'own', name: 'Your own', code: `// Write your own. Useful: hsv(h, s, v), dist(x, y, z, a, b, c), colour, Math.
 function voxel(x, y, z, t) {
   const a = Math.atan2(z - 9.5, x - 9.5) + y * 0.3 + t * 2;

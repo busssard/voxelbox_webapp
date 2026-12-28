@@ -2,19 +2,23 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>VoxelBox</title>
 <meta name="description" content="Make animations for the VoxelBox, a cube of 8000 LEDs, and see them live in 3D.">
 <script src="skins.js"></script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="code.css">
 </head>
 <body>
 <main>
   <div class="stage">
     <canvas id="view" tabindex="0" aria-label="Preview of the box. Drag or use the arrow keys to turn it, scroll to zoom."></canvas>
     <div id="labels" aria-hidden="true"></div>
+    <div id="halo" aria-hidden="true"></div>
+    <video id="mirror" aria-label="Your camera" muted playsinline hidden></video>
     <button id="front" class="quiet">Front view</button>
+    <p id="air" role="status" hidden></p>
     <p id="queue" role="status" hidden><strong id="queueCount"></strong> <span id="queuePlace"></span></p>
     <button id="handle" hidden aria-label="Turn the model. Drag it, or use the arrow keys, 5 degrees per step">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 4h-2v5h5V9l4 3-4 3v-2h-5v5h2l-3 4-3-4h2v-5H6v2l-4-3 4-3v2h5V6H9z"/></svg>
@@ -45,7 +49,7 @@
     <label>Stop after
       <select id="stopAfter">
         <option value="60">1 minute</option>
-        <option value="300">5 minutes</option>
+        <option value="300" selected>5 minutes</option>
         <option value="0">I press stop</option>
       </select>
     </label>
@@ -55,23 +59,29 @@
   <h1><img src="logo.svg" alt="VoxelBox"></h1>
   <label id="skinRow">Skin <select id="skin"></select></label>
   <div id="patterns" role="radiogroup" aria-label="Pattern"></div>
+  <div id="cameraBox" class="settings" hidden>
+    <button id="cameraGo" class="quiet wide">Start camera</button>
+    <button id="cameraFlip" class="quiet" hidden>Use the other camera</button>
+    <p id="cameraInfo" role="status"></p>
+    <p class="hint">The camera pictures stay on this device and are not saved. Only the colours of the LEDs go to the cube, when you press send.</p>
+  </div>
   <div id="modelBox" class="settings">
-    <div>
+    <div class="file">
       <button id="open" class="quiet wide">Open a 3D file</button>
       <input id="file" type="file" accept=".stl,.obj,.ply,.glb" hidden>
       <p id="modelInfo" role="status"></p>
       <p class="samples">Or try <button data-sample="heart">Heart</button> <button data-sample="rocket">Rocket</button> <button data-sample="fairydust">Fairydust</button></p>
     </div>
     <label>Size <output id="sizeOut"></output><input id="size" type="range" min="0.4" max="2" step="0.05"></label>
-    <label>Turns per minute <output id="spinOut"></output><input id="spin" type="range" min="0" max="30" step="1"></label>
-    <label>Look <select id="look"><option value="solid">Solid</option><option value="shell">Surface only</option></select></label>
+    <label class="file">Turns per minute <output id="spinOut"></output><input id="spin" type="range" min="0" max="30" step="1"></label>
+    <label class="file">Look <select id="look"><option value="solid">Solid</option><option value="shell">Surface only</option></select></label>
     <label>Paint <select id="paint"><option value="file">Colours from the file</option><option value="rainbow">Rainbow</option><option value="one">One colour</option></select></label>
-    <p class="hint">Drag the yellow handle to turn the model.</p>
-    <details>
+    <p class="hint file">Drag the yellow handle to turn the model.</p>
+    <details class="file">
       <summary>Turn in exact steps</summary>
       <div id="steps"></div>
     </details>
-    <button id="upright" class="quiet">Back to the start position</button>
+    <button id="upright" class="quiet file">Back to the start position</button>
   </div>
   <div class="settings">
     <div id="options"></div>
@@ -81,9 +91,6 @@
   </div>
   <section id="board" aria-labelledby="boardTitle">
     <h2 id="boardTitle">Other people</h2>
-    <div id="boardAsk">
-      <button id="boardOn" class="quiet wide">Switch on queue, players and leaderboard</button>
-    </div>
     <div id="boardBody" hidden>
       <p id="boardState" role="status" hidden></p>
       <p id="boardPong" role="status" hidden></p>
@@ -97,19 +104,35 @@
         </form>
         <p id="boardRule" hidden></p>
       </div>
-      <p class="hint">Your name, your best scores, your IP address and whether you play or send reach public servers run by others. Scores may stay there.</p>
-      <button id="boardOff">Switch this off</button>
     </div>
   </section>
   <details id="editor">
     <summary>Edit the code</summary>
-    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Pattern code"></textarea>
+    <div id="pythonTools" hidden>
+      <strong>my_visual.py</strong>
+      <a href="learn.html" target="_blank" rel="opener" hidden>Learn how to code this <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M6 3H3v10h10v-3M9 3h4v4M13 3 7 9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span class="unseen"> (opens a new tab)</span></a>
+      <select id="example" aria-label="Load an example"></select>
+    </div>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Pattern code" aria-describedby="codeKeys"></textarea>
     <div class="codebar"><p id="codeStatus" role="status"></p><button id="reset" class="quiet">Undo my changes</button></div>
+    <p id="codeKeys" class="hint" hidden>Tab moves the line further in. To leave this window with the keyboard, press Escape and then Tab.</p>
+    <details id="pythonMore" hidden>
+      <summary>Run it on your own computer</summary>
+      <p class="hint">Save your program as a file and start it with <code>python3 my_visual.py</code>. While <code>server.py</code> runs too, this page shows what your script sends.</p>
+      <div class="row"><button id="save" class="quiet">Save as a file</button><button id="listen" class="quiet">Watch for my script</button></div>
+    </details>
+  </details>
+  <details id="privacy">
+    <summary>Privacy</summary>
+    <p class="hint">Your name, your best scores, your IP address and whether you play or send reach public servers run by others. Scores may stay there.</p>
+    <button id="boardOff">Switch off queue, players and leaderboard</button>
+    <button id="boardOn">Switch on queue, players and leaderboard</button>
   </details>
 </aside>
 <dialog id="helper">
   <h2>Send to the real box</h2>
-  <p>Your own device sends to the box. Browsers cannot do that alone, so a small Python program helps.</p>
+  <p>This page cannot reach the box directly right now. <span id="why"></span></p>
+  <p>Try again later, or let your own device send in another way, with a small Python program. iPhones and iPads cannot do that.</p>
   <ol>
     <li id="android" hidden>Install the free app <a href="https://f-droid.org/packages/com.termux/">Termux</a>, it is the terminal for Android</li>
     <li>Open the terminal and run this line:

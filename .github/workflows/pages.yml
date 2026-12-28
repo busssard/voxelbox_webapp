@@ -22,9 +22,13 @@ jobs:
         with:
           node-version: 22
       - run: node tests/test.mjs
+      - run: node tests/send.mjs
       - run: node tests/online.mjs
+      - run: node tests/python.mjs
       - run: python3 -B tests/test_status.py
       - run: node tests/pong.mjs
+      - run: node tests/camera.mjs
+      - run: node scripts/get-camera-files.mjs # models and runtimes of the camera, checked against their checksums
       - run: cp server.py static/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
