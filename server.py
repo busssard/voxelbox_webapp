@@ -288,7 +288,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         name = url.path.lstrip("/")
         if name == "info":  # the page reloads itself when version changes
-            version = max(f.stat().st_mtime for f in STATIC.glob("*.*")) if STATIC.is_dir() else 0
+            version = max(f.stat().st_mtime for f in STATIC.rglob("*.*")) if STATIC.is_dir() else 0
             self.status.asked = time.monotonic()
             return self.reply_json(box=f"{self.box.host}:{self.box.port}", version=version, script_error=self.incoming.error)
         if name == "incoming":
