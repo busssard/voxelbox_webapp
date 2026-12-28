@@ -6,7 +6,7 @@ const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
 
 const colour = [1, 0.3, 0.1], options = {}; // both change while a pattern runs
-const state = { fps: 30, speed: 1, brightness: 0.8, sending: false, server: '', model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
+const state = { fps: 30, speed: 1, paused: false, brightness: 0.8, sending: false, server: '', model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
 let program = null, t = 0, next = 0, inFlight = 0, listening = 0, number = 0;
 
 const table = new Uint8Array(1025);
@@ -102,7 +102,7 @@ function tick() {
   const now = performance.now(), step = 1000 / state.fps;
   if (program) {
     try {
-      const dt = state.speed / state.fps;
+      const dt = state.paused ? 0 : state.speed / state.fps; // a pause keeps showing and sending the same picture
       t += dt;
       const data = render(program, t, dt);
       if (state.sending) send(data.slice());
@@ -123,7 +123,7 @@ onmessage = ({ data: m }) => {
     if (m.values.options) Object.assign(options, m.values.options);
     if ('brightness' in m.values) buildTable();
   } else if (m.type === 'key') {
-    program?.key?.(m.name);
+    if (!state.paused) program?.key?.(m.name);
   } else if (m.type === 'tip') {
     program?.tip?.(m.way);
   } else if (m.type === 'model') {

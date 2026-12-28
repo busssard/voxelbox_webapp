@@ -111,6 +111,22 @@ for (const p of PATTERNS.filter(p => p.code)) {
   check('walls are back at once', said().some(t => /Game over/.test(t)) && !said().some(t => t.startsWith('0 eaten.')), said().join(' | '));
   set({ speed: 1 });
 
+  // pause: the picture stands still but keeps coming, and turns pressed meanwhile are forgotten
+  set({ speed: 10, options: { wrap: true } }); tell({ type: 'code', code, restart: true }); await frames(3);
+  const same = (a, b) => a.every((v, i) => v === b[i]), track = d => [...d].map((v, i) => (i % 3 === 0 && v > 150 && v === d[i + 1] && v === d[i + 2] ? i / 3 : -1)).filter(i => i >= 0); // the white head
+  set({ paused: true });
+  const still = await frames(8);
+  for (const name of ['up', 'up', 'left']) tell({ type: 'key', name });
+  const later = await frames(8);
+  check('pause stands still', still.slice(1).every(f => same(f.data, still[1].data)) && same(later.at(-1).data, still[1].data) && track(still[1].data).length === 1, '16 frames');
+  set({ paused: false });
+  const [from, to] = [track(still[1].data)[0], track((await frames(5)).at(-1).data)[0]];
+  check('goes on straight after a pause', to !== from && to % 400 === from % 400, 'three turns pressed during the pause');
+  tell({ type: 'key', name: 'right' });
+  const [turned] = track((await frames(5)).at(-1).data);
+  check('steers again after a pause', turned % 20 !== to % 20);
+  set({ speed: 1, options: { wrap: false } });
+
   // an edited copy from before the option existed
   options.wrap = true; inbox.length = 0;
   tell({ type: 'code', code: code.replace(/^const wrap = .*$/m, 'const wrap = p => p;').replace('options.wrap ? 12 : 20', '20'), restart: true });
