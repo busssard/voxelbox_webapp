@@ -177,7 +177,7 @@ const WIN = 7, HALF = 3, MOVE = 16; // points, half a paddle, LEDs per second of
 const SLOW = 11, FAST = 28, FASTER = 1.07; // LEDs per second of the ball at first and at most, and faster with every hit
 const LOW = [1, 1, 1.5], HIGH = [18, 18, 17.5]; // where the middle of the ball turns around
 const TINT = [[1, 0.42, 0], [0.1, 0.5, 1]], NAME = ['orange', 'blue'], WALL = [0.45, 1, 0.6];
-const BALL = [[1, 1, 1], [1, 1, 0.3], [0.4, 1, 0.95], [1, 0.6, 0.85]]; // the next one after every hit on the top or the bottom: all lighter than paddles and walls, also for colour blind people
+const BALL = [[1, 1, 1], [1, 1, 0.1], [0.2, 1, 1], [1, 0.5, 0.9]]; // the next one after every hit on the top or the bottom: all lighter than paddles and walls, also for colour blind people
 const LAST = { count: 3, ready: 0.8, point: 3, over: 1.5 }; // seconds, the last one until a key begins a new game
 const pads = [{ x: 9.5, y: 9.5 }, { x: 9.5, y: 9.5 }], ball = { p: [9.5, 9.5, 9.5], v: [0, 0, 0], tone: 0 };
 let role = '', side = 0, auto = true, cube = false, hold = false; // role: host, guest, both (two players here) or nothing. auto: nobody plays yet. cube: this goes to the real box
@@ -380,7 +380,7 @@ function draw(t) {
     }
   });
   for (let z = deep - 1; z <= deep + 2; z++) for (let y = Math.floor(p[1]) - 1; y <= p[1] + 2; y++) for (let x = Math.floor(p[0]) - 1; x <= p[0] + 2; x++) {
-    const away = dist(x, y, z, ...p), core = clamp(1.5 - away, 0, 1); // white inside, so it is always the brightest thing
+    const away = dist(x, y, z, ...p), core = clamp(1.1 - away, 0, 1); // white inside, so it is always the brightest thing
     dot(x, y, z, BALL[ball.tone].map(v => v + (1 - v) * core), Math.min(1, 2.3 - away));
   }
 }

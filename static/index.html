@@ -33,13 +33,15 @@
     <p id="say" role="status"></p>
   </div>
   <section class="bar" id="duel" aria-label="Play against someone" hidden>
-    <button id="duelGo">Look for an opponent</button>
+    <div class="choices">
+      <button id="duelGo">Look for an opponent</button>
+      <button id="duelAgain" class="quiet" hidden>Play again</button>
+      <button id="duelLocal" class="quiet">Two players on this device</button>
+    </div>
     <div>
       <p id="duelStatus" role="status"></p>
       <p id="duelNote"></p>
     </div>
-    <button id="duelAgain" class="quiet" hidden>Play again</button>
-    <button id="duelLocal" class="quiet">Two players on this device</button>
   </section>
   <section class="bar send" aria-label="Send to the box">
     <button id="send">Send to the box</button>
