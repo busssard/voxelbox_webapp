@@ -521,8 +521,8 @@ function voxel(x, y, z, t) {
   const column = deep === z ? x : deep === 19 - x ? 19 + z : deep === 19 - z ? 57 - x : -z;
   return light(line, (column + step + loop) % loop, y - middle, THIN[deep], t);
 }
-function light(text, column, y, level, t) { // in a rainbow every letter has its own colour. A gentle shine wanders over everything
-  if (level) return text.at(column, y, options.rainbow ? n => hsv(n * 0.15 + t / 20, 0.9, 1) : colour)?.map(c => c * level * (0.88 + 0.12 * Math.sin(t * 1.3 - (column + y) * 0.25)));
+function light(text, column, y, level, t) { // in a rainbow every letter has its own colour, a light one, so that blue is as easy to read. A gentle shine wanders over everything
+  if (level) return text.at(column, y, options.rainbow ? n => hsv(n * 0.15 + t / 20, 0.7, 1) : colour)?.map(c => c * level * (0.9 + 0.1 * Math.sin(t * 1.3 - (column + y) * 0.25)));
 }` },
   { id: 'check', name: 'Direction check', code: `// Red edge: x, green edge: y, blue edge: z, all starting at 0, 0, 0.
 // The white layer walks from front (z = 0) to back (z = 19), one step per second.
