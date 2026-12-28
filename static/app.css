@@ -110,6 +110,18 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 32px; font-weight: 700;
   background: rgb(14 4 37 / .88); box-shadow: inset 0 0 0 6px var(--pink); }
 [hidden] { display: none !important; }
+#midi .settings { margin-top: 10px; }
+#midiDevices { list-style: none; padding: 0; display: grid; gap: 10px; }
+#midiDevices label { gap: 10px; overflow-wrap: anywhere; font-weight: 600; }
+#midiDevices button { margin-top: 6px; }
+#midiLast { --at: 0; display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px 14px; border-radius: 3px; font-variant-numeric: tabular-nums;
+  background: var(--neon) left bottom / calc(var(--at) * 100%) 5px no-repeat, var(--hall); }
+#midiName { font-weight: 600; }
+#midiDoes { color: var(--soft); text-align: right; }
+#midiAssign { display: grid; gap: 8px; }
+#midiAssign select { width: 100%; }
+#midiNews { font-size: 15px; color: var(--truss); }
+#midiNews:empty { display: none; }
 #board h2, dialog h2 { background: linear-gradient(90deg, #ffe45e, #ff9a3c 45%, #ff7eb0); background-clip: text; color: transparent; width: fit-content; }
 #board h2 { font-size: 18px; line-height: 1.2; margin-bottom: 10px; }
 #boardBody, #boardSnake, #boardForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -128,7 +140,7 @@ body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; displ
 #privacy { margin-top: auto; }
 #privacy summary { font-weight: 400; font-size: 15px; color: var(--soft); }
 #privacy p { margin: 6px 0; }
-#boardOn, #boardOff { justify-self: start; background: none; padding: 2px 0; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
+#boardOn, #boardOff, #midiOff { justify-self: start; background: none; padding: 2px 0; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }
 summary { cursor: pointer; font-weight: 600; }
 .codewindow { --line: 22px; position: relative; display: grid; grid-template-columns: auto 1fr; max-height: min(58vh, 560px); min-height: 220px; margin-top: 10px; overflow: auto; scroll-padding: 12px 24px 12px 60px; border-radius: 3px; --fill: #13062b;
   font: 13.5px/var(--line) ui-monospace, 'DejaVu Sans Mono', monospace; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
