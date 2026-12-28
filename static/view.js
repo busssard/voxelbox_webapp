@@ -95,7 +95,8 @@ export function createView(canvas, labels) {
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
 
   const front = { yaw: 0.32, pitch: 0.16, dist: 45 };
-  const cam = { ...front };
+  let home = front;
+  const cam = { ...home };
   let dirty = true, room = [0, 0, 0];
 
   function matrix(aspect) {
@@ -180,6 +181,7 @@ export function createView(canvas, labels) {
       const c = Math.cos(cam.yaw), s = -Math.sin(cam.yaw);
       return Math.abs(c) >= Math.abs(s) ? [Math.sign(c), 0, 0] : [0, 0, Math.sign(s)];
     },
-    frontView() { Object.assign(cam, front); dirty = true; },
+    frontView() { Object.assign(cam, home); dirty = true; },
+    lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist
   };
 }
