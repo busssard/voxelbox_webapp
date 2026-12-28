@@ -361,15 +361,20 @@ function showOptions(p, code) { // the pattern's own settings, as far as its cod
     const value = o.type ? 'value' : 'checked'; // without a type it is a checkbox
     if (o.type === 'choice') field.append(...o.choices.map(([id, name]) => new Option(name, id)));
     else if (o.type === 'text') Object.assign(field, { type: 'text', maxLength: o.max, placeholder: o.hint });
+    else if (o.type === 'slider') Object.assign(field, { type: 'range', min: o.min, max: o.max, step: o.step ?? 1 });
     else field.type = 'checkbox';
     field[value] = optionsOf(p)[o.id];
+    const out = o.type === 'slider' ? document.createElement('output') : '';
+    const tell = () => { if (out) out.value = o.names?.[field.value] ?? `${field.value} ${o.unit ?? ''}`; };
+    tell();
     field.oninput = () => {
-      settings.options[p.id] = { ...settings.options[p.id], [o.id]: field[value] };
+      tell();
+      settings.options[p.id] = { ...settings.options[p.id], [o.id]: out ? +field.value : field[value] };
       store.set('settings', settings);
       showSettings();
       pushSettings();
     };
-    label.append(o.label, field);
+    label.append(o.label, out, field);
     return label;
   }));
 }
