@@ -12,6 +12,7 @@ Y #.# #.# ### .#. .#. | Z ### ..# .#. #.. ### | 0 ### #.# #.# #.# ### | 1 .# ## 
 + ... .#. ### .#. ... | = ... ... ### ... ### | * ... #.# .#. #.# ... | / ..# ..# .#. #.. #.. | ( .# #. #. #. .# | ) #. .# .# .# #. | ' # # . . . | " #.# #.# ... ... ...
 % #...# ...#. ..#.. .#... #...# | # .#.#. .#.#. ##### .#.#. ##### | & .#.. #.#. .#.. #.## .### | € .### #... ###. #... .### | < ..# .#. #.. .#. ..# | > #.. .#. ..# .#. #..`
   .split(/ \| |\n/).forEach(line => { const [sign, ...rows] = line.split(' '); SIGNS[sign] = rows; });
+const NARROW = { M: ['#.#', '###', '#.#', '#.#', '#.#'], N: ['##.', '#.#', '#.#', '#.#', '#.#'], W: ['#.#', '#.#', '#.#', '###', '#.#'], Q: ['###', '#.#', '#.#', '###', '..#'] }; // if a word is just too long
 const ABOVE = { '\u0308': ['#.#', '...'], '\u0301': ['..#', '.#.'], '\u0300': ['#..', '.#.'], '\u0302': ['.#.', '#.#'], '\u030C': ['#.#', '.#.'], '\u0303': ['.##', '##.'], '\u030A': ['.#.', '.#.'] }; // dots, accents, ring
 const SMALL = 12; // up to this size the blocks are used
 
@@ -22,17 +23,61 @@ export const fontReady = globalThis.FontFace
 
 // { wide, high, signs, at }. at(column, y, colour) gives the colour of one LED, or nothing. Emoji keep their own colours.
 // Instead of a colour it takes a function too, which gets the number of the letter and returns its colour.
-// high: how many LEDs. broad: how many LEDs a small letter is wide, 3 or 4.
+// high: how many LEDs. broad: how many LEDs a small letter is wide, 3 or 4. With 2 it is 3 as well, also for M, N, W and Q.
 // signs says where each letter is: { from, wide }, never wider than the box.
 export function letters(text, high = 20, broad = 3) {
   text = String(text ?? '').trim();
   if (high > SMALL) broad = 0;
-  const key = high + ' ' + broad + text;
+  return keep(high + ' ' + broad + text, () => draw(text, high, broad));
+}
+function keep(key, make) {
   if (!drawn.has(key)) {
     if (drawn.size > 999) drawn.clear();
-    drawn.set(key, draw(text, high, broad));
+    drawn.set(key, make());
   }
   return drawn.get(key);
+}
+
+// The whole text at once: rows on one side of the box, as large as possible but not higher than most.
+// A list of pages, each with at(x, y, colour). There is only one, unless the text is too long to be readable on one side.
+export function pages(text, most = 20) {
+  text = String(text ?? '').trim().slice(0, 200);
+  return keep('pages ' + most + text, () => {
+    const all = [[]];
+    for (const word of text.split(/\s+/).flatMap(pieces)) {
+      if (page([...all.at(-1), word], most)) all.at(-1).push(word); else all.push([word]);
+    }
+    return all.map(words => page(words, most));
+  });
+}
+function page(words, most) {
+  const start = words.join(' ').length > 10 ? Math.min(most, 9) : most; // two rows can be 9 high at most, and one row has no room for more than 10 letters
+  for (let high = start; high > 4; high--) {
+    const rows = [], gap = high > 6 ? 2 : 1, fit = row => [4, 3, 2].map(broad => letters(row, high + accent(row, high), broad)).find(r => r.wide < 21);
+    for (const word of words) if (rows.length && fit(rows.at(-1) + ' ' + word)) rows.push(rows.pop() + ' ' + word); else rows.push(word);
+    const lines = rows.map(fit), tall = lines.reduce((sum, line) => sum + line?.high + gap, -gap);
+    if (!(tall <= 20)) continue; // also if a row does not fit
+    let y = Math.floor((20 - tall) / 2), number = 0;
+    const placed = lines.map(line => {
+      const row = { line, top: y, first: number, left: Math.floor((20 - line.wide) / 2) };
+      y += line.high + gap; number += line.signs.length;
+      return row;
+    });
+    return { high, rows, at(x, y, tint) {
+      const row = placed.find(r => y >= r.top && y < r.top + r.line.high);
+      return row?.line.at(x - row.left, y - row.top, typeof tint === 'function' ? n => tint(n + row.first) : tint);
+    } };
+  }
+}
+const accent = (row, high) => (high < 11 && /\p{M}/u.test(row.normalize('NFD')) ? 2 : 0); // room above the small letters
+function pieces(word) { // a word that is too long for one side is cut
+  const signs = [...word], fits = part => letters(part, 5, 2).wide < 21, first = n => signs.slice(0, n).join('') + '-', rest = n => signs.slice(n).join('');
+  if (fits(word)) return [word];
+  const parts = word.split(/(?<=-)|(?<=\p{Ll})(?=\p{Lu})/u); // at a hyphen or a capital, as in VoxelBox
+  if (parts.length > 1) return parts.flatMap(pieces);
+  const cuts = signs.map((_, n) => n).filter(n => n && fits(first(n))), middle = cuts.filter(n => fits(rest(n))).sort((a, b) => Math.abs(a - signs.length / 2) - Math.abs(b - signs.length / 2))[0];
+  const n = middle ?? cuts.at(-1) ?? 1; // in the middle, or as much as fits
+  return [first(n), ...pieces(rest(n))];
 }
 
 function draw(text, high, broad) {
@@ -55,11 +100,11 @@ function draw(text, high, broad) {
 }
 
 function blocks(sign, high, broad, accents) {
-  const [letter, mark] = sign.normalize('NFD'), rows = SIGNS[letter];
+  const [letter, mark] = sign.normalize('NFD'), rows = (broad === 2 && NARROW[letter]) || SIGNS[letter];
   if (!rows) return;
   const space = high - 3 - (accents ? 2 : 0), upper = Math.floor(space / 2), wide = rows[0].length;
   const tall = [...(accents ? ABOVE[mark] ?? ['', ''] : []), ...[1, upper, 1, space - upper, 1].flatMap((n, i) => Array(n).fill(rows[i]))];
-  const across = wide === 3 && broad === 4 ? [0, 1, 1, 2] : [...rows[0]].map((_, i) => i);
+  const across = wide === 3 && broad === 4 && !'TY'.includes(letter) ? [0, 1, 1, 2] : [...rows[0]].map((_, i) => i);
   return across.map(i => tall.map(row => row[i] === '#' && { light: 1 }));
 }
 

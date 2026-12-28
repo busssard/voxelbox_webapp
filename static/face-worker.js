@@ -1,8 +1,8 @@
 // Finds the face in each camera picture and turns it into a relief. Runs beside the page, so that nothing else has to wait.
 import { FILES } from './camera-files.js';
 import { load, asUrl } from './camera-load.js';
-import { makeFace, faceSize, exposure } from './face.js';
-import { G } from './relief.js';
+import { makeFace, faceSize } from './face.js';
+import { G, exposure } from './relief.js';
 
 const ROOM = G * 1.5, EDGE = (ROOM - G) / 2; // the person is searched in a larger square than the box shows
 const canvas = new OffscreenCanvas(ROOM, ROOM), ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -49,7 +49,7 @@ function look({ picture, time, mirror, size }) {
     });
   }
   const t3 = performance.now(), relief = face.build(pixels, person, light);
-  return { relief, ms: { model: t1 - t0, cut: t2 - t1, person: t3 - t2, build: performance.now() - t3 } };
+  return { relief, map: face.picture(), ms: { model: t1 - t0, cut: t2 - t1, person: t3 - t2, build: performance.now() - t3 } };
 }
 
 onmessage = async ({ data: m }) => {

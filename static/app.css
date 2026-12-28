@@ -107,7 +107,12 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 #handle { position: absolute; left: 0; top: 0; width: 46px; height: 46px; padding: 9px; border-radius: 50%; background: var(--sunset); box-shadow: 0 0 18px rgb(255 79 139 / .7); cursor: grab; touch-action: none; }
 #handle:active { cursor: grabbing; }
 #handle svg { display: block; fill: #241d00; }
-#mirror { position: absolute; left: 16px; bottom: 16px; width: clamp(96px, 15vw, 200px); border-radius: 8px; background: #000; }
+#pictures { position: absolute; left: 16px; bottom: 16px; width: clamp(88px, 12vw, 164px); display: grid; gap: 8px; }
+#pictures > * { width: 100%; display: block; border-radius: var(--round); background: #000; }
+#depthMap { aspect-ratio: 1; }
+#cameraMode { margin: 0; }
+#cameraMode button { flex: 1; }
+#cameraMode [aria-checked=true] { --fill: var(--box-over); font-weight: 600; }
 #mirror.flip { scale: -1 1; }
 #cameraInfo { font-weight: 600; }
 #cameraInfo:empty { display: none; }

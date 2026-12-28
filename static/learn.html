@@ -67,7 +67,7 @@
   <h2>Your program</h2>
   <p>Open <a href="./?example=lamp" target="voxelbox">the app</a> next to this page. The tile "Live from a script" has a window for your code, and the cube above or beside it changes while you type. You cannot break anything there. Try things out.</p>
   <p>Your program is a function called <code>voxel</code>. A function is a piece of code with a name that gives an answer. About 30 times a second, the app goes through all 8000 lamps and asks your function the same question for each one: which colour do you want here, right now?</p>
-  <p>Your function gives back a colour, or nothing. Then the lamp stays dark.</p>
+  <p>Your function gives back a colour. If it gives back nothing, the lamp stays dark.</p>
   <p class="careful">Python looks at the spaces at the start of a line. Lines that belong to the line above start 4 spaces further in. The app adds these spaces when you press Enter after a colon, and the Tab key adds them too.</p>
 </section>
 
@@ -182,7 +182,7 @@
     </svg>
     <figcaption>3 times the swing goes from -3 to 3. Plus 6, and the size goes from 3 to 9.</figcaption>
   </figure>
-  <p><code>rainbow()</code> gives you a colour of the rainbow. 0 is red, then come yellow, green, blue and pink, and at 1 it is red again. Because <code>d</code> is in there, the colour changes from the middle to the edge.</p>
+  <p><code>rainbow()</code> gives you a colour of the rainbow. 0 is red, then come yellow, green, blue and pink, and at 1 it is red again. Because <code>d</code> is in there, the colour changes from the middle to the edge. Because <code>t</code> is in there too, the colours move.</p>
   <div class="show">
     <img src="learn/breathe.jpg" width="960" height="720" loading="lazy" alt="A big ball in rainbow colours, from the middle to the edge.">
     <pre data-code="breathe"></pre>
@@ -217,6 +217,7 @@
   <p class="idea">New: walking around a circle</p>
   <p><code>cos()</code> and <code>sin()</code> are a team. Give both the same angle: <code>cos()</code> tells you how far to go left or right, <code>sin()</code> how far to the front or back. While the angle grows, you walk around a circle. The 6 is the size of the circle.</p>
   <p>The angle also depends on <code>y</code>, so each level is turned a little further than the one above. That turns the circle into a spiral. The second spiral has a minus instead of a plus, so it is always on the other side.</p>
+  <p class="careful">Python measures angles in another way than you may know from school. Once around the circle is about 6.28, not 360.</p>
   <div class="show">
     <img src="learn/spiral.jpg" width="960" height="720" loading="lazy" alt="An orange and a blue band wind around each other from top to bottom, like a twisted ladder.">
     <pre data-code="spiral"></pre>

@@ -1,8 +1,8 @@
 // Runs in a worker: computes frames at a fixed rate, shows them, and sends them if asked.
 // A worker keeps its pace when the tab is in the background.
 import { makeModel } from './model.js';
-import { letters, fontReady } from './letters.js';
-import { makeRelief } from './relief.js';
+import { letters, pages, fontReady } from './letters.js';
+import { makeRelief, neon } from './relief.js';
 import { openBox } from './box.js';
 import { createWorld } from './sandbox.js';
 
@@ -72,10 +72,10 @@ function compile(code, quiet, set = options) {
   const game = gameReport();
   const tell = data => { if (game.live) postMessage({ type: 'tell', data }); }; // to the other player
   const sandbox = quiet ? (materials, reactions, start) => createWorld({ materials, reactions, start }) : openWorld;
-  // score, digits, letters, tell and sandbox are handed in one level further out, so that code with its own variables of these names still runs
-  const make = new Function('score', 'digits', 'letters', 'tell', 'sandbox', `return function (hsv, dist, colour, say, options) { ${code}
+  // score, digits, letters, pages, tell and sandbox are handed in one level further out, so that code with its own variables of these names still runs
+  const make = new Function('score', 'digits', 'letters', 'pages', 'tell', 'sandbox', `return function (hsv, dist, colour, say, options) { ${code}
 ;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null,
-  release: typeof release === 'function' ? release : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, tell, sandbox);
+  release: typeof release === 'function' ? release : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, pages, tell, sandbox);
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, set);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live
@@ -93,6 +93,7 @@ function modelProgram(model, coloured) { // a 3D file or the camera
     model.draw(set, dt, (i, level, y, r, g, b) => {
       if (model.shade && set.paint !== 'file') level *= model.shade(r, g, b);
       const c = set.paint === 'file' && coloured ? [r * level, g * level, b * level]
+        : set.paint === 'depth' ? ((near = 1 - Math.floor(i / 400) / (model.far ?? N - 1)) => neon(near).map(v => v * level * (0.5 + 0.5 * Math.max(0, near))))()
         : set.paint === 'one' ? colour.map(v => v * level) : hsv(y / 22 + time / 12, 1, level);
       for (let k = 0; k < 3; k++) out[i * 3 + k] = table[Math.min(1024, c[k] * 1024) | 0];
     });
@@ -253,7 +254,7 @@ onmessage = ({ data: m }) => {
       for (let i = 0; i < (still ? 1 : 40); i++) img = render(p, 1 + i / 30, still ? 0 : 1 / 30);
       postMessage({ type: 'thumb', id, flat: flatten(img) });
     };
-    for (const one of m.list) if (one.code.includes('letters(')) fontReady.then(() => draw(one)); else draw(one);
+    for (const one of m.list) if (/\b(letters|pages)\(/.test(one.code)) fontReady.then(() => draw(one)); else draw(one);
   }
 };
 program = DARK;

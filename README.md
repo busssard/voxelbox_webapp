@@ -20,13 +20,14 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 ## What it does
 
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
+* **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors or five gliders. When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
 * **Pong** in 3D for two players on two computers or phones, for four, one on each side of the box, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
 * **Sandbox**: pour sand, water, lava, seeds and more into a world of 20 x 20 x 20 cells and watch what they do to each other. See [Sandbox](#sandbox).
-* **Text**: type a text of up to 60 characters and it appears in the box at once. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. A word with more than about 5 letters does not fit on one side, then the text runs like a news ticker. **On the front**: the whole text stands still if it fits in two rows, otherwise it runs. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
-* **Camera**: your face in the cube, live and in relief, like a mirror. See [below](#camera).
-* **MIDI controllers**: play Snake and Pong with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
+* **Text**: type a text of up to 60 characters and it appears in the box at once. **All at once** (the standard): the whole text stands still in front, in up to three rows and as large as possible, and gets smaller as it gets longer. About 15 letters fit. A longer text turns page by page over the front and the right side, and the page says so. A word with more than about 5 letters is cut, at a hyphen or a capital if it has one. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. If a word is too long for one side, the text runs like a news ticker. **Across the front**: runs from right to left. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs, for "All at once" that is the largest size allowed. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
+* **Camera**: your face in the cube, live and in relief, like a mirror. Or everything that is near the camera, cut out by its distance. See [below](#camera).
+* **MIDI controllers**: play the games with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
 * **Live from a script**: write Python in the page and see it at once, see [Python in the page](#python-in-the-page). Any script on your computer that sends to `127.0.0.1:5005` is shown too, and wins over the window while it sends. Both are passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 
@@ -34,9 +35,11 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 
 Every design goes into `static/patterns.js`: one entry with `id`, `name` and `code`. The code defines `voxel(x, y, z, t)` and returns `[red, green, blue]` from 0 to 1, or nothing for off. x runs left to right, y top to bottom, z front to back. `sandbox(materials, reactions, start)` returns the world of the Sandbox. `digits(text)` returns the LEDs of a filled number as a list of `[x, y]`, centred on the front, for up to four digits or ':'.
 
-`letters(text, high, broad)` draws any text, `high` LEDs high (20 if left out). It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). Instead of a colour, `at` also takes a function that gets the number of the letter and returns its colour. Up to 12 LEDs it uses the small capitals in `static/letters.js`, there `broad` is the width of a letter, 3 or 4 LEDs. Larger letters come from BabelSans Bold. A text is drawn once and kept, so it can be called in every frame.
+`letters(text, high, broad)` draws any text, `high` LEDs high (20 if left out). It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). Instead of a colour, `at` also takes a function that gets the number of the letter and returns its colour. Up to 12 LEDs it uses the small capitals in `static/letters.js`, there `broad` is the width of a letter, 3 or 4 LEDs (2 stands for 3 LEDs, also for M, N, W and Q). Larger letters come from BabelSans Bold. A text is drawn once and kept, so it can be called in every frame.
 
-Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
+`pages(text, most)` puts a whole text into rows on one side, as large as it fits but not higher than `most`. It returns a list, usually with one page: `{ high, rows, at(x, y, colour) }`. More pages only if the text would be too small to read.
+
+Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Code that mentions `'space'` also gets the Space bar. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
 
 A MIDI controller works in every preset that has `key(name)`, without anything to add. Knobs and faders also send places: a preset that defines `aim({ x, y }, player)` gets them, from 0 left to 1 right and from 0 top to 1 bottom, one of the two may be missing.
 
@@ -50,6 +53,21 @@ A preset can have its own settings in `options`. The code reads for example `opt
 | `'slider'` | slider with its value | `min`, `max`, `step` (1 if left out), `unit`, `names` for special values | `{ id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, unit: 'LEDs', names: { 6: 'automatic' }, default: 6 }` |
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
+
+## Rules of the Game of life
+
+The first numbers say with how many living neighbours a cell stays alive, the second with how many a new one is born. The flat original is 2,3/3. How long worlds live is measured in 200 random clouds each (the middle one, and the range of 8 out of 10), at 3 generations per second.
+
+| Name | Rule | A cloud lives for | Why it is here |
+|---|---|---|---|
+| Sparks | 4,5/5 | 40 generations (29 to 50) | Carter Bays, 1987 |
+| Blocks | 5,6,7/6 | 24 generations (19 to 31) | Carter Bays, 1987. Conway's glider, two layers thick, flies here too. Often leaves small blocks |
+| Embers | 4,5,10/5 | 80 generations (56 to 114) | Sparks, but crowded cells with 10 neighbours survive, so it lives twice as long |
+| Coral | 2,5,6,7/6,9 | 93 generations (74 to 129) | Blocks with two more numbers. Half of the worlds leave a shape that stands still |
+
+Bays looked for rules that have a glider and do not grow forever ([Candidates for the Game of Life in Three Dimensions](https://wpmedia.wolfram.com/sites/13/2018/02/01-3-1.pdf), [later rules](https://content.wolfram.com/sites/13/2018/02/16-4-7.pdf)). The other two come from trying several hundred variations of his rules in this box and keep his gliders. In all four a glider of 10 cells moves by one LED along two axes every 4 generations, and is back where it started after 80.
+
+A world that is still busy after 600 generations also has to go. There are never more than 6 generations per second, whatever the speed slider says, so that nothing flashes more than 3 times per second. To try your own rule, change the numbers in `RULES` in the code.
 
 ## Python in the page
 
@@ -68,13 +86,24 @@ Inside runs [MicroPython](https://micropython.org) in the engine's worker (`stat
 
 ## Camera
 
-Press "Start camera" and look into it. The page follows the largest face in the picture and builds a relief from it: the nose comes forward, and when you turn, tilt or nod, the head in the cube does the same, mirrored. Eyes, brows and mouth are drawn larger and with more contrast than they are, uneven light on the face is evened out, and hair and outline come from the picture. Skin keeps its own colour and brightness: only the exposure of the room is corrected, measured on the whole picture. Without a face the cube fades to dark.
+Press "Start camera". There are two ways to use it, and next to the camera picture a second one shows the depth: near is pink, far is cyan. With "Paint: Depth in colours" the cube gets these colours too.
 
-* **Pictures stay on the device.** They go from the camera to a worker of the same page and are gone after that. Nothing is saved, nobody is recognised or compared, and only the colours of the 8000 LEDs go to the cube, when you press send. No other website is asked while it runs.
-* **Loaded only after "Start camera"**: about 8 MB the first time (16 MB unpacked), then from the browser's storage.
-* **How it works**: MediaPipe Face Landmarker finds 478 points in 3D (`static/face-worker.js`), the selfie segmenter finds the hair, and `static/face.js` makes a colour and a depth for each of the 20 x 20 LEDs of the front. `static/relief.js` shows it and glides between two pictures.
-* **Speed**, measured in Chromium on a laptop (Core i7-12700H with its Intel graphics, camera at 640 x 480): 30 updates per second. One picture takes 17 ms for the points, 5 ms to cut out the head, 9 ms for the hair (only every second picture), 1 ms for the relief, and less than 1 ms each for the box and the drawing. With all processor cores busy with other work it was 15 updates per second, and the cube glides between them. Start 0.8 s without the download. Type `cameraTimes` in the browser's console to see the numbers of your own device
-* **What does not work**: the face has to be near, at least about an eighth of the width of the picture (1 m in front of the test camera). Turned by 70 degrees or nodding by 45 it is lost. A tab in the background gets no camera pictures, so the cube goes dark there. Tested with a drawn face in Chromium only, not yet with a real camera, on a phone, in Firefox or in Safari.
+* **My face**: look into the camera. The page follows the largest face and builds a relief from it: the nose comes forward, and when you turn, tilt or nod, the head in the cube does the same, mirrored. Eyes, brows and mouth are drawn larger and with more contrast than they are, uneven light on the face is evened out, and hair and outline come from the picture. Skin keeps its own colour and brightness: only the exposure of the room is corrected, measured on the whole picture. Very dark skin is shown a little lighter, or its LEDs would look like switched off. Without a face the cube fades to dark.
+* **Everything near**: people, hands and things, whatever is near stands in front, what is farther away lies deeper, and beyond a limit it is dark. "Depth of the room" moves this limit. The picture slowly follows what is near, so that it fills the cube.
+
+**Pictures stay on the device.** They go from the camera to a worker of the same page and are gone after that. Nothing is saved, nobody is recognised or compared, and only the colours of the 8000 LEDs go to the cube, when you press send. No other website is asked while it runs, except that a local page without its own copy of the files takes them from the public page.
+
+| | My face | Everything near |
+|---|---|---|
+| Finds | 478 points in 3D (MediaPipe Face Landmarker) and the hair (Selfie Segmenter) | how near each pixel is (Depth Anything V2 Small, with ONNX Runtime) |
+| Loads at the first start | 8 MB, later from the browser's storage | 26 MB, or 35 MB if the graphics chip has no half precision |
+| Runs on | processor | graphics chip through WebGPU, else processor |
+| Files | `static/face-worker.js`, `static/face.js` | `static/near-worker.js`, `static/near.js` |
+| Time per picture | 17 ms for the points, 5 ms to cut out the head, 9 ms for the hair (every second picture), 1 ms for the relief: 30 per second | 37 ms for the depth, 6 ms to cut, 5 ms for the relief: 21 per second. Without WebGPU 240 ms for the depth: 4 per second |
+
+Measured in Chromium on a laptop (Core i7-12700H with its Intel graphics, camera at 640 x 480). With all processor cores busy with other work it was 15 and 9 per second. Type `cameraTimes` in the browser's console to see the numbers of your own device. The depth model gets a picture of 196 x 196 pixels: 97 % of the cells of a drawn person came out right (95 % with 140 pixels in 30 ms, all with 252 pixels in 52 ms or more). The depth of a still person with camera noise stayed within 0.8 LEDs over 8 seconds, averaged over the cells. Both ways give a colour and a depth for each of the 20 x 20 LEDs of the front, `static/relief.js` shows them and glides between two pictures.
+
+**What does not work**: a face has to be near, at least about an eighth of the width of the picture (1 m in front of the test camera). Turned by 70 degrees or nodding by 45 it is lost. The depth is only nearer and farther, not centimetres, and flat pictures of things can fool it. A tab in the background gets no camera pictures, so the cube goes dark there. Tested with drawn scenes in Chromium, the face also once with a real camera, but not in Firefox or Safari and not measured on a phone.
 
 The files are not in the repo. The workflow downloads them in fixed versions, checks their SHA-256 and publishes them with the page. The local page takes them from there too, or from its own copy after `node scripts/get-camera-files.mjs`. The list is `static/camera-files.js`. MediaPipe stays at version 0.10.35, because from 1.0.0 on it reports its use to Google.
 
@@ -95,9 +124,9 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Control | What it does |
 |---|---|
 | Marker ◀, Stop, Play, Record | player 1 up, left, down, right. They lie like the arrow keys of a computer |
-| Knob 1, fader 1 | paddle of player 1: left and right, up and down |
+| Knob 1, fader 1 | position of player 1, left and right, up and down: the paddle in Pong, the ship in Rock belt |
 | M 7, R 6, R 7, R 8 | player 2 up, left, down, right |
-| Knob 8, fader 8 | paddle of player 2 |
+| Knob 8, fader 8 | position of player 2 |
 | Cycle | pause |
 | Fader 2, 3, 4 | speed, brightness, colour |
 | Fader 5, 6 | size and turns per minute of a 3D model |
@@ -112,8 +141,8 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Keys C, D, E and the black ones between them | left, down, right and up. Below middle C for player 1, from middle C on for player 2 |
 | Key G | pause |
 | Pads 36 to 51 on channel 10, four in a row from the bottom left | the first three of the bottom row are left, down, right, the second one of the row above is up, the fourth is pause. The two rows above that are the same for player 2 |
-| Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | paddle left and right, paddle up and down, speed, brightness, colour, size, and the paddle of player 2 |
-| Pitch wheel | paddle up and down |
+| Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | position left and right, position up and down, speed, brightness, colour, size, and the position of player 2 |
+| Pitch wheel | position up and down |
 | Program 1, 2, 3 | the patterns in the order of the page |
 
 **Assign a control.** Choose in the list what it should do, then move a knob or press a key. In brackets the list shows which controls do it already. "Switch a control off" is at the end of the list. This is saved in the browser for this device, "Back to the default layout" undoes all of it.
@@ -123,7 +152,7 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 **Good to know**
 
 * A fader that stands somewhere else than the setting on the page does not jump there, it glides there in a third of a second. The paddles of Pong go straight to their place, one and a half times as fast as with keys.
-* Tested in Chromium with a simulated device, not yet with a real one and not in Firefox.
+* Tested in Chromium with a simulated device. A real nanoKONTROL2 was found and opened there, but nobody has moved its controls yet. Not tested in Firefox.
 * However many messages arrive, everything changes at most once per picture.
 * Knobs that turn without an end and send steps instead of places do not work, and the fine half of 14 bit controls is ignored. The page sends nothing to the device, so its lights stay as they are.
 * While two people play Pong the buttons for patterns do nothing, so nobody ends the game by accident.
@@ -250,9 +279,9 @@ It appears in the palette while you type, and the world goes on. Then say in the
 ## Tests
 
 ```shell
-node tests/test.mjs    # patterns, Snake, text, 3D files
+node tests/test.mjs    # patterns, Snake, Game of life, text, 3D files
 node tests/python.mjs  # every Python example against normal Python, error messages, learning page
-node tests/camera.mjs  # from a face to the LEDs
+node tests/camera.mjs  # from a face or a depth map to the LEDs
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
@@ -263,4 +292,4 @@ node tests/sandbox.mjs # Sandbox: amounts, piles, levels, every reaction, light 
 
 ## Sources
 
-Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Python: [MicroPython](https://github.com/micropython/micropython) 1.29.0-6 (npm package `@micropython/micropython-webassembly-pyscript`), unchanged, MIT (`static/python/LICENSE`). Camera: [MediaPipe](https://github.com/google-ai-edge/mediapipe) 0.10.35 with its models Face Landmarker (float16, version 1) and Selfie Segmenter (float16, version 1), unchanged, Apache 2.0 (`camera/mediapipe-LICENSE.txt` on the page), and its canonical face model in `tests/face.json`. Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).
+Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Python: [MicroPython](https://github.com/micropython/micropython) 1.29.0-6 (npm package `@micropython/micropython-webassembly-pyscript`), unchanged, MIT (`static/python/LICENSE`). Camera: [MediaPipe](https://github.com/google-ai-edge/mediapipe) 0.10.35 with its models Face Landmarker (float16, version 1) and Selfie Segmenter (float16, version 1), unchanged, Apache 2.0 (`camera/mediapipe-LICENSE.txt` on the page), and its canonical face model in `tests/face.json`. [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) in 4 bits, unchanged, Apache 2.0, and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, unchanged, MIT (`camera/onnxruntime-LICENSE.txt` on the page). Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).

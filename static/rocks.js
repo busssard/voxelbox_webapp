@@ -1,5 +1,5 @@
 // The code of the game Rock belt, a preset in patterns.js. It runs in engine.js like every other pattern and can be changed in the page.
-export const ROCKS = `// Rock belt: you sit behind the front and fly into the depth. Dodge everything that glows from blue to orange, fly through the turquoise rings.
+export const ROCKS = `// Rock belt: you sit behind the front and fly into the depth. Dodge everything from dark blue far away to orange right in front of you, fly through the light blue rings.
 // The arrow keys or W A S D move the ship, held down. Three hits and it is over, five rings repair one. A ring is 10 points, 5 LEDs of flight are 1.
 // Everything has its place on the way, counted in LEDs from the start, and the seed decides it all, so the same seed is the same flight.
 // tests/rocks.mjs flies thousands of waves and checks that there is always a way through.
@@ -7,13 +7,13 @@ const SHIP = 2, MOVE = 18; // how deep in the box the ship is, LEDs per second i
 const SHAPE = [[0, 0, 0], [0, 0, 1], [0, 0, 2], [-1, 0, 0], [1, 0, 0], [-2, 0, -1], [-1, 0, -1], [1, 0, -1], [2, 0, -1], [0, -1, -1]]; // its LEDs: body, nose, wings and fin
 const SLOW = 6.5, FAST = 12, QUICKER = 0.6; // LEDs per second in the first wave, at most, and more in every wave
 const SHIELD = 3, SAFE = 2, REPAIR = 5, MOST = 9999; // hits, seconds without another one, rings that repair one, points that fit into the box
-const FAR = [0.22, 0.2, 0.85], MIDDLE = [0.8, 0.04, 0.42], NEAR = [1, 0.5, 0], RING = [0, 0.95, 0.75], STAR = [0.5, 0.65, 1];
+const FAR = [0.22, 0.2, 0.85], MIDDLE = [0.8, 0.04, 0.42], NEAR = [1, 0.5, 0], RING = [0, 0.85, 1], STAR = [0.5, 0.65, 1]; // tests/rocks.mjs checks that colour blind people can tell them apart
 const clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
 const mix = (a, b, s) => a.map((v, i) => v + (b[i] - v) * s);
 const DANGER = Array.from({ length: 20 }, (_, z) => (z > 11 ? mix(MIDDLE, FAR, (z - 11) / 8) : mix(NEAR, MIDDLE, clamp((z - 4) / 7)))); // the colour of a rock tells how near it is
 const light = new Float32Array(24000), ahead = new Float32Array(400); // ahead: how many LEDs of flight until something is there, for each place on the front
 const ship = { x: 9.5, y: 10 }, held = {};
-let phase, since, seed, way, speed, wave, end, things, rings, shield, safe, told, tone, sparks, place = null; // phase: demo, fly or over. place: where a knob wants the ship
+let phase, since, seed, way, speed, wave, end, things, rings, shield, safe, told, tone, sparks, door, place = null; // door: the last gap in a wall. phase: demo, fly or over. place: where a knob wants the ship
 const stars = Array.from({ length: 18 }, () => star({}, Math.random() * 20));
 
 // the way: every kind puts its things at a place and gives back where the next one may begin
@@ -44,19 +44,27 @@ function rocks(at) {
 }
 function hoop(at, x, y) { things.push({ at, v: 1, x, y, wide: 5, half: 1.5, ring: 4 }); }
 function ring(at) { // with a rock on the way to it
-  hoop(at, 5 + whole(10), 5 + whole(10));
-  stone(at - 7, rnd(19), rnd(19), 1.5 + rnd(1));
-  return at;
+  stone(at, rnd(19), rnd(19), 1.5 + rnd(1));
+  hoop(at + 6, 5 + whole(10), 5 + whole(10));
+  return at + 6;
 }
-function plate(at, gap, more) { things.push({ at, v: 1, x: 9.5, y: 9.5, wide: 10, half: 1.5, gap, ...more }); }
+function plate(at, size, more) { // a wall over the whole box. Its gap is always where the ship can get to in time from the last one
+  const far = (at - door.at - 6) * MOVE / speed, gap = size.map((s, i) => Math.round(clamp(whole(21 - s), door.gap[i] + door.gap[i + 2] - s - far, door.gap[i] + far)));
+  things.push({ at, v: 1, x: 9.5, y: 9.5, wide: 10, half: 1.5, gap: [...gap, ...size], ...more });
+  door = { at, gap: [...gap, ...size] };
+  return gap;
+}
 function wall(at) { // a window, a slot across or a slot from top to bottom
-  const small = Math.min(2, wave * 0.3), [w, h] = pick([[10 - small, 8 - small], [20, 7 - small], [9 - small, 20]]).map(Math.round);
-  plate(at, [whole(21 - w), whole(21 - h), w, h]);
+  const small = Math.min(2, wave * 0.3);
+  at += speed * 0.4; // a wall needs a little more room
+  plate(at, pick([[10 - small, 8 - small], [20, 7 - small], [9 - small, 20]]).map(Math.round));
   return at;
 }
 function tunnel(at) { // a wall with a tube behind it that bends, and a ring at its end
-  const long = 14, size = [9, 7], from = size.map(s => 1 + whole(19 - s)), to = from.map((v, i) => clamp(v + rnd(10) - 5, 1, 19 - size[i]));
-  plate(at, [...from, ...size], { long, bend: to.map((v, i) => (v - from[i]) / long) });
+  at += speed * 0.4;
+  const long = 14, size = [9, 7], bend = [0, 0], from = plate(at, size, { long, bend }), to = from.map((v, i) => clamp(v + rnd(10) - 5, 0, 20 - size[i]));
+  to.forEach((v, i) => { bend[i] = (v - from[i]) / long; });
+  door = { at: at + long, gap: [...to, ...size] };
   hoop(at + long + 3, to[0] + 4, to[1] + 3);
   return at + long + 3;
 }
@@ -104,7 +112,7 @@ function fill(o, x, y, deep) {
 // flying
 function start(play, from = 1 + Math.floor(Math.random() * 2147483645)) {
   phase = play ? 'fly' : 'demo'; seed = from; wave = play ? 0 : 2; // the demo shows more kinds from the start
-  way = since = safe = rings = told = 0; shield = SHIELD; things = []; sparks = [];
+  way = since = safe = rings = told = 0; shield = SHIELD; things = []; sparks = []; door = { at: -99, gap: [0, 0, 20, 20] };
   ship.x = 9.5; ship.y = 10;
   launch(0);
   if (play) score(0);
