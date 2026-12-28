@@ -107,11 +107,11 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 #handle:active { cursor: grabbing; }
 #handle svg { display: block; fill: #241d00; }
 #pictures { position: absolute; left: 16px; bottom: 16px; width: clamp(88px, 12vw, 164px); display: grid; gap: 8px; }
-#pictures > * { width: 100%; display: block; border-radius: 3px; background: #000; }
+#pictures > * { width: 100%; display: block; border-radius: var(--round); background: #000; }
 #depthMap { aspect-ratio: 1; }
 #cameraMode { margin: 0; }
 #cameraMode button { flex: 1; }
-#cameraMode [aria-checked=true] { --fill: #54249c; font-weight: 600; }
+#cameraMode [aria-checked=true] { --fill: var(--box-over); font-weight: 600; }
 #mirror.flip { scale: -1 1; }
 #cameraInfo { font-weight: 600; }
 #cameraInfo:empty { display: none; }
