@@ -27,7 +27,7 @@ const labels = [['0', [-1, -1, 0]], ['x 19', [21, 0, 0]], ['y 19', [-1.2, 19, 0]
   $('labels').append(el);
   return { el, p };
 });
-try { view = createView($('view'), labels); } catch (e) { $('labels').textContent = e.message; }
+try { view = createView($('view'), [...labels, { el: $('handle'), p: [9.5, 20, -1], margin: 30 }]); } catch (e) { $('labels').textContent = e.message; }
 $('front').onclick = () => view?.frontView();
 
 // engine
@@ -41,7 +41,7 @@ function startEngine() {
   pushSettings();
 }
 function pushSettings() {
-  engine.postMessage({ type: 'set', values: { fps: FPS, speed: settings.speed, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live,
+  engine.postMessage({ type: 'set', values: { fps: FPS, speed: settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live,
     model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run, server: SERVER } });
   const p = current();
   board.sync({ snake: p.id === 'snake', edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
@@ -50,7 +50,7 @@ function onEngine({ data: m }) {
   if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
   if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); }
   else if (m.type === 'thumb') drawThumb(m);
-  else if (m.type === 'say') $('say').textContent = m.text;
+  else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') codeStatus('');
   else if (m.type === 'codeError') codeStatus(m.text, true);
   else if (m.type === 'sent') { showSent(m.sent, m.other); board.frameSent(); }
@@ -84,13 +84,15 @@ function choose(restart) {
   const p = current(), code = p.code ? codeOf(p) : '';
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   if ($('code').value !== code) $('code').value = code;
-  $('modelBox').hidden = p.id !== 'model';
+  $('modelBox').hidden = $('handle').hidden = p.id !== 'model';
   $('speedRow').hidden = $('editor').hidden = !p.code;
   $('brightnessRow').hidden = p.id === 'script';
   $('reset').hidden = code === p.code;
   game = /\bfunction key\(/.test(code);
-  $('pad').hidden = !game || !matchMedia('(pointer: coarse)').matches;
-  $('say').textContent = '';
+  $('pad').hidden = !game;
+  document.body.classList.toggle('game', game);
+  said = '';
+  setPause(false);
   showOptions(p, code);
   showSettings();
   pushSettings();
@@ -105,15 +107,31 @@ function choose(restart) {
 }
 
 // games
-let game = false, scriptError = '';
+let game = false, paused = false, said = '', scriptError = '';
+const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
+function press(name) {
+  if (name !== 'pause') return engine.postMessage({ type: 'key', name }); // the engine drops it during a pause
+  setPause(!paused);
+  pushSettings();
+}
+function setPause(on) {
+  paused = on;
+  document.body.classList.toggle('paused', on);
+  $('pause').textContent = on ? 'Go on' : 'Pause';
+  $('say').textContent = on ? 'Paused. Press P or "Go on" to keep playing.' : said;
+}
 window.addEventListener('keydown', e => {
-  const name = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
-  if (!name || !game || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
+  const name = KEYS[e.key?.toLowerCase()];
+  if (!name || !game || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
   e.preventDefault(); e.stopPropagation();
-  engine.postMessage({ type: 'key', name });
+  if (name !== 'pause' || !e.repeat) press(name);
 }, true);
-
-for (const b of $('pad').children) b.onpointerdown = e => { e.preventDefault(); engine.postMessage({ type: 'key', name: b.dataset.key }); };
+for (const b of $('pad').children) {
+  let down = 0;
+  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; press(b.dataset.key); } }; // at once, not when let go
+  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) press(b.dataset.key); }; // Enter, Space and screen readers
+}
+$('pause').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
 
 // 3D models and scans
 let vol = null, loader = null;
@@ -143,7 +161,50 @@ async function openSample(name) { loadModel(name + '.stl', await (await fetch(`s
 $('open').onclick = () => $('file').click();
 $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 for (const b of document.querySelectorAll('[data-sample]')) b.onclick = () => openSample(b.dataset.sample);
-for (const b of document.querySelectorAll('[data-tip]')) b.onclick = () => engine.postMessage({ type: 'tip', way: b.dataset.tip });
+
+// turning the model, in steps of 5 degrees around the axes of the box
+const STEP = 5;
+const turnModel = (axis, degrees) => engine.postMessage({ type: 'turn', axis, degrees });
+const sideways = degrees => turnModel([0, 1, 0], degrees), forwards = degrees => turnModel(view?.rightAxis() ?? [1, 0, 0], degrees);
+let grip = null;
+const handle = $('handle');
+handle.onpointerdown = e => {
+  handle.setPointerCapture(e.pointerId);
+  grip = { x: e.clientX, y: e.clientY, across: 0, down: 0 };
+  engine.postMessage({ type: 'hold', on: true });
+};
+handle.onpointermove = e => {
+  if (!grip) return;
+  const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
+  const across = Math.round(dx * 0.46 / STEP) * STEP, down = Math.round(dy * 0.46 / STEP) * STEP; // as fast as turning the view
+  if (across !== grip.across) sideways(across - grip.across);
+  if (down !== grip.down) forwards(down - grip.down);
+  Object.assign(grip, { across, down });
+  handle.style.translate = `${dx}px ${dy}px`;
+  $('say').textContent = `Turned ${Math.abs(across)}° ${across < 0 ? 'left' : 'right'}, tilted ${Math.abs(down)}° ${down < 0 ? 'up' : 'down'}`;
+};
+handle.onpointerup = handle.onpointercancel = () => {
+  if (!grip) return;
+  grip = null;
+  handle.style.translate = '';
+  $('say').textContent = '';
+  engine.postMessage({ type: 'hold', on: false });
+};
+handle.onkeydown = e => {
+  const move = { ArrowLeft: () => sideways(-STEP), ArrowRight: () => sideways(STEP), ArrowUp: () => forwards(-STEP), ArrowDown: () => forwards(STEP) }[e.key];
+  if (move) { e.preventDefault(); move(); }
+};
+for (const [name, turn] of [['Turn', sideways], ['Tilt', d => forwards(d)], ['Roll', d => turnModel([0, 0, 1], -d)]]) {
+  $('steps').append(name, ...[-90, -STEP, STEP, 90].map(d => {
+    const b = document.createElement('button');
+    b.className = 'quiet';
+    b.textContent = `${d > 0 ? '+' : '\u2212'}${Math.abs(d)}°`;
+    b.setAttribute('aria-label', `${name} ${d} degrees`);
+    b.onclick = () => turn(d);
+    return b;
+  }));
+}
+$('upright').onclick = () => engine.postMessage({ type: 'reset' });
 window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
 window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
 window.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); openFile(e.dataTransfer.files[0]); });
@@ -196,18 +257,23 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 
 // sending
 let live = false, startedAt = 0, run = 0, box = 'the box';
+const ANDROID = /Android/.test(navigator.userAgent);
+$('android').hidden = !ANDROID;
+if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('command').textContent}`;
 const post = path => fetch(SERVER + path, { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': run } });
 const LIVE_NOTE = 'The box never answers, so look at it to check. If others send too, it switches after 1800 frames (1 minute).';
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
 function idle() {
   $('note').classList.remove('bad');
-  status(PUBLIC ? 'Sending to the real box needs a small helper on your computer' : `Ready to send to ${box}`);
+  status(PUBLIC ? 'Your own device can send this to the real box' : `Ready to send to ${box}`);
   $('note').textContent = `Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
 }
 async function start() {
   $('send').disabled = true;
+  const asking = setTimeout(() => status(PUBLIC ? 'Looking for server.py on this device. If the browser asks, press "Allow".' : 'Connecting to the box'), 700);
   try {
     const r = await post('/start');
+    clearTimeout(asking);
     if (!r.ok) throw new Error(r.status === 409 ? `Not started: ${await r.text()}.` : `${box} cannot be reached: ${await r.text()}.`);
     ({ run, box } = await r.json());
     live = true;
@@ -216,7 +282,8 @@ async function start() {
     $('send').classList.add('live');
     pushSettings();
   } catch (e) {
-    if (e instanceof TypeError && PUBLIC) $('helper').showModal();
+    clearTimeout(asking);
+    if (e instanceof TypeError && PUBLIC) { idle(); $('helper').showModal(); }
     else status(e instanceof TypeError ? 'server.py is not running. Start it and try again.' : e.message, true);
   }
   $('send').disabled = false;
@@ -240,6 +307,11 @@ function showSent(count, other) {
   const left = limit ? `, stops in ${Math.ceil(limit - s)} s` : '';
   status(`Sending to ${box}: ${count} frames, ${Math.round(count * PACKET_MB)} MB${left}`);
 }
+$('copy').onclick = async () => {
+  await navigator.clipboard.writeText($('command').textContent);
+  $('copy').textContent = 'Copied';
+  setTimeout(() => { $('copy').textContent = 'Copy the line'; }, 2000);
+};
 $('send').onclick = () => (live ? stop() : start());
 
 showSettings();

@@ -6,7 +6,7 @@ const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
 
 const colour = [1, 0.3, 0.1], options = {}; // both change while a pattern runs
-const state = { fps: 30, speed: 1, brightness: 0.8, sending: false, server: '', model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
+const state = { fps: 30, speed: 1, paused: false, brightness: 0.8, sending: false, server: '', model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
 let program = null, t = 0, next = 0, inFlight = 0, listening = 0, number = 0;
 
 const table = new Uint8Array(1025);
@@ -61,7 +61,10 @@ function compile(code, quiet) {
 
 function modelProgram(vol) {
   const model = makeModel(vol);
-  return { tip: model.tip, render(time, dt, set = state.model) {
+  let time = 0; // the speed slider belongs to the patterns, a model has its own
+  return { model, render(_, __, set = state.model) {
+    const dt = 1 / state.fps;
+    time += dt;
     const out = new Uint8Array(LEDS * 3);
     model.draw(set, dt, (i, level, y, r, g, b) => {
       const c = set.paint === 'file' && vol.colour ? [r * level, g * level, b * level]
@@ -129,7 +132,7 @@ function tick() {
   const now = performance.now(), step = 1000 / state.fps;
   if (program) {
     try {
-      const dt = state.speed / state.fps;
+      const dt = state.paused ? 0 : state.speed / state.fps; // a pause keeps showing and sending the same picture
       t += dt;
       const data = render(program, t, dt);
       if (state.sending) send(data.slice());
@@ -151,9 +154,13 @@ onmessage = ({ data: m }) => {
     if ('brightness' in m.values) buildTable();
     program?.game?.watch();
   } else if (m.type === 'key') {
-    program?.key?.(m.name);
-  } else if (m.type === 'tip') {
-    program?.tip?.(m.way);
+    if (!state.paused) program?.key?.(m.name);
+  } else if (m.type === 'turn') {
+    program?.model?.turn(m.axis, m.degrees);
+  } else if (m.type === 'hold') {
+    program?.model?.hold(m.on);
+  } else if (m.type === 'reset') {
+    program?.model?.reset();
   } else if (m.type === 'model') {
     listening++;
     program = modelProgram(m.vol);

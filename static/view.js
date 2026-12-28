@@ -137,9 +137,10 @@ export function createView(canvas, labels) {
     gl.bindVertexArray(ledVao);
     gl.useProgram(glow.p); gl.uniformMatrix4fv(glow.m, false, m); gl.uniform1f(glow.px, px); gl.uniform1f(glow.size, 1.9);
     gl.drawArrays(gl.POINTS, 0, LEDS);
-    for (const { el, p } of labels) {
+    for (const { el, p, margin = -Infinity } of labels) { // with a margin it never leaves the picture
       const [X, Y, Z] = at(...p), v = [0, 1, 3].map(r => m[r] * X + m[4 + r] * Y + m[8 + r] * Z + m[12 + r]);
-      el.style.transform = `translate(${(v[0] / v[2] + 1) / 2 * canvas.clientWidth}px, ${(1 - v[1] / v[2]) / 2 * canvas.clientHeight}px) translate(-50%, -50%)`;
+      const inside = (share, size) => Math.max(margin, Math.min(size - margin, share * size));
+      el.style.transform = `translate(${inside((v[0] / v[2] + 1) / 2, canvas.clientWidth)}px, ${inside((1 - v[1] / v[2]) / 2, canvas.clientHeight)}px) translate(-50%, -50%)`;
     }
   }
 
@@ -173,6 +174,11 @@ export function createView(canvas, labels) {
       for (let i = 0; i < data.length; i += 21) for (let k = 0; k < 3; k++) sum[k] += data[i + k];
       room = sum.map(s => Math.min(1, Math.sqrt(s / (data.length / 21) / 255)));
       dirty = true;
+    },
+    // the box axis that points most to the right on the screen
+    rightAxis() {
+      const c = Math.cos(cam.yaw), s = -Math.sin(cam.yaw);
+      return Math.abs(c) >= Math.abs(s) ? [Math.sign(c), 0, 0] : [0, 0, Math.sign(s)];
     },
     frontView() { Object.assign(cam, front); dirty = true; },
   };

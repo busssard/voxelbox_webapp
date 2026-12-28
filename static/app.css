@@ -53,8 +53,13 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; cursor: pointer; }
 #modelInfo.bad { color: var(--stop); }
 .samples { color: var(--soft); font-size: 15px; margin-top: 2px; }
 .samples button { background: none; padding: 2px 3px; text-decoration: underline; text-underline-offset: 3px; color: var(--text); }
-.tips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#say { position: absolute; left: 20px; right: 20px; bottom: 14px; text-align: center; font-size: 19px; font-weight: 600; pointer-events: none; text-shadow: 0 1px 6px var(--hall); }
+.hint { color: var(--soft); font-size: 15px; }
+#steps { display: grid; grid-template-columns: 1fr repeat(4, auto); gap: 6px; align-items: center; margin-top: 10px; }
+#steps button { padding: 5px 9px; font-variant-numeric: tabular-nums; }
+#handle { position: absolute; left: 0; top: 0; width: 46px; height: 46px; padding: 9px; border-radius: 50%; background: var(--truss); cursor: grab; touch-action: none; }
+#handle:active { cursor: grabbing; }
+#handle svg { display: block; fill: #241d00; }
+#say { position: absolute; left: 20px; right: 20px; bottom: 14px; text-align: center; font-size: 19px; font-weight: 600; pointer-events: none; text-shadow: 0 1px 6px var(--hall); text-wrap: balance; }
 body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 32px; font-weight: 700;
   background: rgb(19 17 42 / .85); box-shadow: inset 0 0 0 6px var(--truss); }
 [hidden] { display: none !important; }
@@ -88,12 +93,28 @@ textarea { width: 100%; height: 300px; margin-top: 10px; padding: 12px; resize: 
   .send > div { order: 3; flex-basis: 100%; }
 }
 
-#pad { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: grid; gap: 6px; grid-template: 'a up b' 56px 'left down right' 56px / 56px 56px 56px; }
-#pad:not([hidden]) ~ #say { bottom: auto; top: 62px; font-size: 17px; }
-#pad button { background: rgb(52 48 92 / .8); font-size: 20px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-#pad button:active { background: var(--truss); color: #241d00; }
-#pad [data-key=up] { grid-area: up; } #pad [data-key=down] { grid-area: down; rotate: 180deg; }
-#pad [data-key=left] { grid-area: left; rotate: -90deg; } #pad [data-key=right] { grid-area: right; rotate: 90deg; }
+/* A game gets its own row for the keys below the picture, so they never cover it */
+.game { --key: clamp(48px, 6.5dvh, 56px); --row: calc(2 * var(--key) + 26px); }
+.game canvas#view, .game #labels { inset: calc((100% - var(--row)) * -.1) 0 auto; height: calc((100% - var(--row)) * 1.1); }
+.paused canvas#view { opacity: .7; }
+.paused #say { color: var(--truss); }
+#pad { position: absolute; right: 20px; bottom: 10px; display: grid; gap: 6px; grid-template: 'pause up .' var(--key) 'left down right' var(--key) / var(--key) var(--key) var(--key); }
+#pad:not([hidden]) ~ #say { right: calc(3 * var(--key) + 52px); bottom: 0; height: var(--row); display: grid; align-content: center; }
+#pad button { padding: 0; font-size: 20px; color: #fff; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .3); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+/* the colours of the lights around the head of the snake */
+#pad [data-key=up] { grid-area: up; background: #1a33cc; }
+#pad [data-key=down] { grid-area: down; rotate: 180deg; background: #00bfcc; color: #13112a; }
+#pad [data-key=left] { grid-area: left; rotate: -90deg; background: #990000; }
+#pad [data-key=right] { grid-area: right; rotate: 90deg; background: #008000; }
+#pad #pause { grid-area: pause; background: var(--raised); font-size: 14px; font-weight: 600; }
+#pad button:active, .paused #pad #pause { background: var(--truss); color: #241d00; }
+@media (max-width: 820px) {
+  .game { --key: 56px; }
+  .game main { grid-template-rows: calc(58dvh + var(--row)) auto; }
+  .game canvas#view, .game #labels { inset: 0 0 var(--row); height: calc(100% - var(--row)); }
+  #pad { right: auto; left: 50%; transform: translateX(-50%); }
+  #pad:not([hidden]) ~ #say { right: 20px; bottom: auto; top: 62px; height: auto; font-size: 17px; }
+}
 
 dialog { margin: auto; max-width: 480px; padding: 26px; border: 0; border-radius: 10px; background: var(--panel); color: var(--text); }
 dialog::backdrop { background: rgb(19 17 42 / .8); }
@@ -102,3 +123,4 @@ dialog ol { padding-left: 22px; margin: 14px 0; display: grid; gap: 8px; }
 dialog a { color: var(--truss); }
 dialog code { font: 14px ui-monospace, 'DejaVu Sans Mono', monospace; background: var(--hall); padding: 2px 6px; border-radius: 4px; }
 dialog form { margin-top: 18px; text-align: right; }
+#command { display: block; margin: 8px 0; padding: 10px; overflow-wrap: anywhere; user-select: all; }

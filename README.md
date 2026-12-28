@@ -11,13 +11,13 @@ It needs Python 3.9 or newer and a browser with WebGL2, nothing to install. The 
 
 ## Public page
 
-Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp/ (`.github/workflows/pages.yml`), after the tests pass. Simulating, Snake and 3D files work there without installing anything. A website cannot send UDP, so sending to the box goes through `server.py` on the visitor's own computer, which accepts only its own page and this public page.
+Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp/ (`.github/workflows/pages.yml`), after the tests pass. Simulating, Snake and 3D files work there without installing anything. A website cannot send UDP, so sending to the box goes through `server.py` on the visitor's own computer, which accepts only its own page and this public page. Chrome and Firefox ask the visitor for permission once. On Android the same line runs in Termux (not tested on a real phone yet). iPhones and iPads cannot send.
 
 ## What it does
 
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
-* **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
-* **Snake**: the arrow keys turn relative to the head. Red light is its left, green its right, blue its up. Tick "Fly through walls to the opposite side" to play without walls, also during a game.
+* **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
+* **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game.
 * **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 

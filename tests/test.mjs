@@ -60,6 +60,22 @@ for (const p of PATTERNS.filter(p => p.code)) {
   for (let i = 0; i < 20; i++) game.step(); check('wall ends the game', game.get().over);
   game.key('up'); check('any arrow restarts', !game.get().over);
 
+  // the four lights, in all 24 ways the snake can fly and lean
+  const four = (h, f, u) => { // left, right, up, down
+    const r = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
+    return [[r, -1, [0.6, 0, 0]], [r, 1, [0, 0.5, 0]], [u, 1, [0.1, 0.2, 0.8]], [u, -1, [0, 0.75, 0.8]]].every(([way, n, c]) =>
+      String(game.get().lit.get(h.reduce((sum, v, i) => sum + (v + way[i] * n + 20) % 20 * 20 ** i, 0))) === String(c));
+  };
+  const ways = [0, 1, 2].flatMap(a => [1, -1].map(n => [0, 1, 2].map(i => (i === a ? n : 0))));
+  const poses = ways.flatMap(f => ways.filter(u => !u.some((v, i) => v && f[i])).map(u => [f, u]));
+  const lights = h => poses.filter(([f, u]) => { game.put([h], f, u); game.frame(0, 0); return four(h, f, u); }).length;
+  check('red left, green right, blue up, cyan down', lights([10, 10, 10]) === 24, 'in 24 ways to fly');
+  options.wrap = true;
+  check('all four go through the walls', lights([0, 0, 0]) === 24 && lights([19, 19, 19]) === 24, 'from two corners, in 24 ways to fly');
+  options.wrap = false;
+  game.put([[10, 19, 10]], [0, 0, 1], [0, -1, 0]); game.frame(0, 0);
+  check('with walls the down light stops there', game.get().lit.has(10 + 18 * 20 + 4000) && !game.get().lit.has(10 + 4000));
+
   // without walls
   const line = (a, way, from) => [0, 1, 2, 3].map(n => { const p = [10, 10, 10]; p[a] = from - n * way; return p; });
   const axis = (a, v) => [0, 1, 2].map(i => (i === a ? v : 0));
@@ -95,6 +111,22 @@ for (const p of PATTERNS.filter(p => p.code)) {
   set({ options: { wrap: false } }); await frames(10);
   check('walls are back at once', said().some(t => /Game over/.test(t)) && !said().some(t => t.startsWith('0 eaten.')), said().join(' | '));
   set({ speed: 1 });
+
+  // pause: the picture stands still but keeps coming, and turns pressed meanwhile are forgotten
+  set({ speed: 10, options: { wrap: true } }); tell({ type: 'code', code, restart: true }); await frames(3);
+  const same = (a, b) => a.every((v, i) => v === b[i]), track = d => [...d].map((v, i) => (i % 3 === 0 && v > 150 && v === d[i + 1] && v === d[i + 2] ? i / 3 : -1)).filter(i => i >= 0); // the white head
+  set({ paused: true });
+  const still = await frames(8);
+  for (const name of ['up', 'up', 'left']) tell({ type: 'key', name });
+  const later = await frames(8);
+  check('pause stands still', still.slice(1).every(f => same(f.data, still[1].data)) && same(later.at(-1).data, still[1].data) && track(still[1].data).length === 1, '16 frames');
+  set({ paused: false });
+  const [from, to] = [track(still[1].data)[0], track((await frames(5)).at(-1).data)[0]];
+  check('goes on straight after a pause', to !== from && to % 400 === from % 400, 'three turns pressed during the pause');
+  tell({ type: 'key', name: 'right' });
+  const [turned] = track((await frames(5)).at(-1).data);
+  check('steers again after a pause', turned % 20 !== to % 20);
+  set({ speed: 1, options: { wrap: false } });
 
   // an edited copy from before the option existed
   options.wrap = true; inbox.length = 0;
@@ -150,6 +182,30 @@ for (const [name, buf] of Object.entries(files)) {
 for (const [name, buf] of [['a.usdz', new ArrayBuffer(9)], ['cut.stl', stlBin.buffer.slice(0, 300)], ['x.glb', new ArrayBuffer(40)], ['empty.obj', bytes('# nothing')]]) {
   let msg = ''; try { voxelise(await parseModel(name, buf)); } catch (e) { msg = e.message; }
   check('refuses ' + name, /[A-Z].*\.$/.test(msg) || msg.startsWith('.'), msg);
+}
+
+// turning a model: 5 degree steps, seen from the front
+{
+  const vol = voxelise(await parseModel('binary.stl', files['binary.stl'])), look = { size: 1, spin: 0, look: 'solid' };
+  const m = makeModel(vol), seen = p => { const t = m.transform(1), k = Math.hypot(t[0], t[3], t[6]); return [0, 1, 2].map(i => +((t[i] * p[0] + t[3 + i] * p[1] + t[6 + i] * p[2]) / k).toFixed(6) + 0); };
+  const front = [0, -1, 0]; // this STL has z up, so its front side points to minus y
+  check('model starts with its front to you', String(seen(front)) === '0,0,1', seen(front));
+  for (let i = 0; i < 18; i++) m.turn([0, 1, 0], 5);
+  check('18 steps to the right turn the front to the right', String(seen(front)) === '1,0,0', seen(front));
+  m.reset(); for (let i = 0; i < 18; i++) m.turn([1, 0, 0], 5);
+  check('18 steps down tilt the front down', String(seen(front)) === '0,-1,0', seen(front));
+  m.reset(); for (let i = 0; i < 72; i++) m.turn([1, 0, 0], 5);
+  check('72 steps are a full circle', String(seen(front)) === '0,0,1' && String(seen([1, 0, 0])) === '1,0,0');
+  m.reset(); m.draw({ ...look, spin: 10 }, 1.3, () => {}); const before = seen(front); m.hold(true); m.draw({ ...look, spin: 10 }, 1, () => {});
+  check('no spinning while held', String(seen(front)) === String(before) && before[0] !== 0, before);
+  m.turn([1, 0, 0], 90); check('tilts towards you even after spinning', Math.abs(seen(front)[1] + before[2]) < 1e-5 && Math.abs(seen(front)[0] - before[0]) < 1e-5, seen(front));
+  let out = 0;
+  for (const [a, b] of [[5, 0], [40, 35], [90, 45], [15, 85]]) {
+    m.reset(); m.turn([0, 1, 0], a); m.turn([1, 0, 0], b); m.hold(false);
+    for (let i = 0; i < 40; i++) m.draw(look, 0.1, () => {});
+    for (let i = 0; i < 24; i++) { m.draw({ ...look, spin: 60 }, 1 / 24, () => {}); const s = m.transform(1), k = 1 / Math.hypot(s[0], s[3], s[6]); for (const x of [-30, 30]) for (const y of [-30, 30]) for (const z of [-30, 30]) if (Math.max(...seen([x, y, z]).map(Math.abs)) * k > 10.2) out++; }
+  }
+  check('stays inside the box at any angle', out === 0, `${out} corners outside`);
 }
 
 // real models against an independent method: count how often a ray from each LED crosses the surface (as trimesh.contains does)
