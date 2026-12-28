@@ -6,6 +6,7 @@
 
 A browser cannot send UDP, so the page posts each frame here and this passes it on.
 Scripts that send to 127.0.0.1:5005 show up live in the page, which can pass them on too.
+This file also works alone, as the helper for the public page on GitHub Pages.
 """
 import argparse
 import errno
@@ -22,6 +23,7 @@ from urllib.parse import parse_qs, urlparse
 
 FRAME_BYTES = 20 * 20 * 20 * 3
 STATIC = Path(__file__).resolve().parent / "static"
+PUBLIC_PAGE = "https://busssard.github.io/voxelbox_webapp/"
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("font/woff2", ".woff2")
 
@@ -134,6 +136,7 @@ class Handler(BaseHTTPRequestHandler):
     disable_nagle_algorithm = True
     box = incoming = None
     hosts = ()
+    origin = ""  # the one other website that may use this server
 
     def log_message(self, *args):
         pass
@@ -145,11 +148,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         if seq is not None:
             self.send_header("X-Seq", str(seq))
+        if self.from_public_page():
+            self.send_header("Access-Control-Allow-Origin", self.origin)
+            self.send_header("Access-Control-Expose-Headers", "X-Seq")
+            self.send_header("Vary", "Origin")
+            if self.command == "OPTIONS":
+                self.send_header("Access-Control-Allow-Headers", "X-VoxelBox, X-Run, X-Number, Content-Type")
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+                self.send_header("Access-Control-Max-Age", "7200")
         self.end_headers()
         self.wfile.write(body)
 
     def allowed(self):  # only this page may use the server, not other websites
         return self.headers.get("Host") in self.hosts
+
+    def from_public_page(self):
+        return self.headers.get("Origin") == self.origin
+
+    def do_OPTIONS(self):  # browsers ask first before another website may post here
+        self.reply(200 if self.allowed() and self.from_public_page() else 403)
 
     def do_GET(self):
         if not self.allowed():
@@ -157,7 +174,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         name = url.path.lstrip("/")
         if name == "info":  # the page reloads itself when version changes
-            version = max(f.stat().st_mtime for f in STATIC.glob("*.*"))
+            version = max(f.stat().st_mtime for f in STATIC.glob("*.*")) if STATIC.is_dir() else 0
             return self.reply(200, json.dumps({"box": f"{self.box.host}:{self.box.port}", "version": version,
                                                "script_error": self.incoming.error}).encode(), "application/json")
         if name == "incoming":
@@ -188,7 +205,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(404)
         except OSError as e:
             return self.reply(409 if e.errno == errno.EBUSY else 502, (e.strerror or str(e)).encode())
-        self.reply(200, json.dumps({"run": run, "sent": self.box.sent, "other": self.box.other}).encode(), "application/json")
+        self.reply(200, json.dumps({"run": run, "sent": self.box.sent, "other": self.box.other,
+                                    "box": f"{self.box.host}:{self.box.port}"}).encode(), "application/json")
 
 
 def main():
@@ -196,16 +214,18 @@ def main():
     p.add_argument("--box", default="voxelbox.coderdojo.red:5005", help="host:port of the real box")
     p.add_argument("--port", type=int, default=8020, help="port of this page")
     p.add_argument("--script-port", type=int, default=5005, help="local UDP port for scripts")
+    p.add_argument("--public-page", default=PUBLIC_PAGE, help="website that may send through this helper")
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
     a = p.parse_args()
     host, _, port = a.box.partition(":")
     Handler.box = Box(host, int(port or 5005))
     Handler.incoming = Incoming(a.script_port)
+    Handler.origin = "/".join(a.public_page.split("/")[:3])
     Handler.hosts = (f"127.0.0.1:{a.port}", f"localhost:{a.port}")
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     server.daemon_threads = True
-    url = f"http://127.0.0.1:{a.port}"
-    print(f"VoxelBox studio on {url}, box is {host}:{port or 5005}. Ctrl+C to quit.", flush=True)
+    url = f"http://127.0.0.1:{a.port}" if STATIC.is_dir() else a.public_page
+    print(f"VoxelBox studio on {url}, box is {host}:{port or 5005}. Keep this open, Ctrl+C to quit.", flush=True)
     if Handler.incoming.error:
         print("Scripts cannot be shown:", Handler.incoming.error, flush=True)
     if not a.no_open:

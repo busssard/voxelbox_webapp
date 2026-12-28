@@ -3,6 +3,8 @@ import { createView } from './view.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
+// On GitHub Pages, sending goes through server.py on the visitor's own computer.
+const PUBLIC = location.protocol === 'https:', SERVER = PUBLIC ? 'http://127.0.0.1:8020' : '';
 const PACKET_MB = 24000 * 1.03 / 1e6; // a frame plus its network headers
 const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -36,7 +38,7 @@ function startEngine() {
 }
 function pushSettings() {
   engine.postMessage({ type: 'set', values: { fps: FPS, speed: settings.speed, brightness: settings.brightness, colour: rgb(settings.colour), sending: live,
-    model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run } });
+    model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run, server: SERVER } });
 }
 function onEngine({ data: m }) {
   if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); }
@@ -80,6 +82,7 @@ function choose(restart) {
   $('brightnessRow').hidden = p.id === 'script';
   $('reset').hidden = code === p.code;
   game = /\bfunction key\(/.test(code);
+  $('pad').hidden = !game || !matchMedia('(pointer: coarse)').matches;
   $('say').textContent = '';
   showSettings();
   store.set('settings', settings);
@@ -88,7 +91,7 @@ function choose(restart) {
   if (p.id === 'model') { if (vol) engine.postMessage({ type: 'model', vol }); else openSample('heart'); }
   else if (p.id === 'script') {
     engine.postMessage({ type: 'script' });
-    $('say').textContent = scriptError || 'Waiting for a script. Let it send to 127.0.0.1, port 5005.';
+    $('say').textContent = scriptError || `Waiting for a script. Let it send to 127.0.0.1, port 5005${PUBLIC ? ', with server.py running' : ''}.`;
   } else engine.postMessage({ type: 'code', code, restart });
 }
 
@@ -100,6 +103,8 @@ window.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();
   engine.postMessage({ type: 'key', name });
 }, true);
+
+for (const b of $('pad').children) b.onpointerdown = e => { e.preventDefault(); engine.postMessage({ type: 'key', name: b.dataset.key }); };
 
 // 3D models and scans
 let vol = null, loader = null;
@@ -168,12 +173,12 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 
 // sending
 let live = false, startedAt = 0, run = 0, box = 'the box';
-const post = path => fetch(path, { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': run } });
+const post = path => fetch(SERVER + path, { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': run } });
 const LIVE_NOTE = 'The box never answers, so look at it to check. If others send too, it switches after 1800 frames (1 minute).';
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
 function idle() {
   $('note').classList.remove('bad');
-  status(`Ready to send to ${box}`);
+  status(PUBLIC ? 'Sending to the real box needs a small helper on your computer' : `Ready to send to ${box}`);
   $('note').textContent = `Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
 }
 async function start() {
@@ -181,14 +186,15 @@ async function start() {
   try {
     const r = await post('/start');
     if (!r.ok) throw new Error(r.status === 409 ? `Not started: ${await r.text()}.` : `${box} cannot be reached: ${await r.text()}.`);
-    run = (await r.json()).run;
+    ({ run, box } = await r.json());
     live = true;
     startedAt = performance.now();
     $('send').textContent = 'Stop sending';
     $('send').classList.add('live');
     pushSettings();
   } catch (e) {
-    status(e instanceof TypeError ? 'server.py is not running. Start it and try again.' : e.message, true);
+    if (e instanceof TypeError && PUBLIC) $('helper').showModal();
+    else status(e instanceof TypeError ? 'server.py is not running. Start it and try again.' : e.message, true);
   }
   $('send').disabled = false;
 }
@@ -229,4 +235,4 @@ async function checkServer() { // reload when the app's own files change
   } catch { /* the server restarts, try again */ }
   setTimeout(checkServer, 2000);
 }
-checkServer();
+if (!PUBLIC) checkServer(); // a public page must not knock on the visitor's computer unasked

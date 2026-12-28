@@ -6,7 +6,7 @@ const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
 
 const colour = [1, 0.3, 0.1];
-const state = { fps: 30, speed: 1, brightness: 0.8, sending: false, model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
+const state = { fps: 30, speed: 1, brightness: 0.8, sending: false, server: '', model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
 let program = null, t = 0, next = 0, inFlight = 0, listening = 0, number = 0;
 
 const table = new Uint8Array(1025);
@@ -52,7 +52,7 @@ function scriptProgram() {
   (async () => {
     while (id === listening) {
       try {
-        const r = await fetch('/incoming?after=' + seq), data = new Uint8Array(await r.arrayBuffer());
+        const r = await fetch(state.server + '/incoming?after=' + seq), data = new Uint8Array(await r.arrayBuffer());
         if (id !== listening) return;
         if (data.length) { if (!frame) postMessage({ type: 'say', text: '' }); frame = data; }
         seq = +r.headers.get('X-Seq');
@@ -89,7 +89,7 @@ async function send(data) {
   if (inFlight > 3) return; // never build up a queue, a late frame is worthless
   inFlight++;
   try {
-    const r = await fetch('/frame', { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': state.run, 'X-Number': ++number }, body: data });
+    const r = await fetch(state.server + '/frame', { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': state.run, 'X-Number': ++number }, body: data });
     const text = await r.text();
     if (state.sending) postMessage(r.ok ? { type: 'sent', ...JSON.parse(text) } : { type: 'sendError', text });
   } catch {
