@@ -74,6 +74,7 @@ function onEngine({ data: m }) {
   else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
   else if (m.type === 'queue') { if (live) hear(told = m.status); }
   else if (m.type === 'again') { if (live) status(`The connection to the box broke${m.text ? `, it says "${m.text}"` : ''}. Connecting again.`, true); }
+  else if (m.type === 'sendError' && performance.now() - renewed < 1500) return; // a picture that was on its way over the old connection
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);
 }
 clearInterval(stuckTimer);
@@ -451,10 +452,29 @@ function turn() { // in plain words, once the box has us in its list
 }
 // a halo around the picture: big while the box shows us, thin while we wait, calm if the box does not say
 let title = document.title;
+let renewed = -1e4; // when the connection was made new
+let listed = false, missed = 0, tries = 0; // listed: the box had us in its queue. missed: since when it does not any more. tries to come back
+function lost() { // the box answers, but we are not in its queue any more. True once that is certain
+  if (!live || !says || says.position) { if (live && says?.position) { listed = true; tries = 0; } missed = 0; return false; }
+  if (!listed || starting) return false; // never seen there: in mobile networks that can happen although the picture arrives
+  const now = performance.now();
+  missed ||= now;
+  if (now - missed > 2000 + tries * 5000) {
+    if (tries++ < 3) again();
+    else setTimeout(() => stop('Sending stopped: the box no longer has you in its queue. Press "Send to the box" to join it again.'));
+  }
+  return now - missed > 1200; // one missing answer is nothing
+}
+async function again() { // a new connection, so that the box takes us as somebody new
+  renewed = performance.now();
+  if (direct) return engine.postMessage({ type: 'box', on: true });
+  const r = await post('/start').catch(() => null);
+  if (r?.ok && live) { ({ run } = await r.json()); pushSettings(); }
+}
 function onAir() {
-  const air = !live ? '' : says?.position && !says.text ? says.state : 'sending', time = says?.seconds;
+  const gone = lost(), air = !live ? '' : gone ? 'lost' : says?.position && !says.text ? says.state : 'sending', time = says?.seconds;
   if (document.body.dataset.air !== air) document.body.dataset.air = air;
-  const text = air === 'active' ? `On the box now${time === undefined ? '' : `, ${time} s left`}` : air === 'waiting' ? `Number ${says.position} in the queue${time === undefined ? '' : `, your turn in ${time} s`}` : '';
+  const text = air === 'active' ? `On the box now${time === undefined ? '' : `, ${time} s left`}` : air === 'waiting' ? `Number ${says.position} in the queue${time === undefined ? '' : `, your turn in ${time} s`}` : gone ? 'Not on the box any more, trying to come back' : '';
   if ($('air').textContent !== text) $('air').textContent = text;
   $('air').hidden = !text;
   document.title = text ? `${text} | ${title}` : title;
@@ -498,6 +518,7 @@ async function start() {
     live = true;
     told = null;
     onAir();
+    listed = false; missed = tries = 0;
     startedAt = counted = performance.now();
     onBox = 0;
     $('send').textContent = 'Stop sending';
@@ -539,9 +560,10 @@ function showSent(count, other) {
   if (limit && onBox >= limit) return stop();
   const left = !limit ? '' : waiting ? `, stops after ${Math.ceil(limit - onBox)} s on the box` : `, stops in ${Math.ceil(limit - onBox)} s`;
   const sending = `Sending to ${box}: ${count} frames, ${Math.round(count * PACKET_MB)} MB${left}`;
-  status(turn() || sending);
+  const gone = document.body.dataset.air === 'lost';
+  status(gone ? 'The box no longer has you in its queue. Trying to come back.' : turn() || sending, gone);
   $('note').textContent = other ? 'Another program on this computer sends to the box too. That makes it flicker, so stop one of them.'
-    : dark() + (!says ? LIVE_NOTE : turn() ? sending + '.' : s < 3 ? 'Waiting until the box shows you in its list.' : NOT_LISTED);
+    : dark() + (!says ? LIVE_NOTE : turn() ? sending + '.' : gone ? 'Your pictures are not shown right now.' : s < 3 ? 'Waiting until the box shows you in its list.' : NOT_LISTED);
   $('note').classList.toggle('bad', other);
 }
 $('copy').onclick = async () => {
