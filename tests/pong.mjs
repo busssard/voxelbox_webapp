@@ -11,6 +11,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 const until = async (test, ms = 4000) => { const end = Date.now() + ms; while (!test() && Date.now() < end) await wait(10); return Boolean(test()); };
 const { PATTERNS } = await import(dir + '/patterns.js');
 const { createPairing, readCall, isSdp } = await import(dir + '/pair.js');
+const { createGroup } = await import(dir + '/group.js');
 const { readFast, readSay, goesOn, limiter, STUN, WIN } = await import(dir + '/peer.js');
 const { connect, sign, readEvent, newSecret, drafts, seal, unseal } = await import(dir + '/online.js');
 const { schnorr, etc } = await import(dir + '/secp256k1.js');
@@ -259,6 +260,72 @@ function world(keys, { delay = [0.05, 0.4], loss = 0, twice = 0.2 } = {}) {
   for (let i = 0; i < 60; i++) { const w = world([1, 2, 3, 4], { loss: 0.2 }); await w.run(60); twice += w.all.some(p => p.games.length > 1); half += w.pairs().some(g => g.length !== 2); none += !w.pairs().some(g => g.length === 2); }
   check('one of five messages lost: still nobody is in two games', !twice && !none, `60 times, in ${half} of them one side thought it had a game and the time limit of the direct connection has to end it`);
 }
+// a group of four: the same network, and direct connections that open a little later, or never between some pairs
+function groups(keys, { delay = [0.05, 0.3], loss = 0, twice = 0.1, apart = () => false } = {}) {
+  let now = 0; const queue = [], players = new Map(), lines = new Map(), between = ([a, b]) => a + random() * (b - a), later = (s, run) => queue.push({ at: now + s, run });
+  const post = (to, run) => { if (random() < loss) return; later(between(delay), run); if (random() < twice) later(between(delay) + 0.2, run); }, pair = (a, b, game) => [a, b].sort().join() + game;
+  const w = {
+    get now() { return now; }, get all() { return [...players.values()]; }, log: [],
+    join(me) {
+      const p = { me, open: true, playing: null, unreachable: 0, games: new Map() };
+      const cut = key => { const game = p.games.get(key); p.games.delete(key); const line = pair(me, key, game); if (lines.get(line) !== 'cut') { lines.set(line, 'cut'); later(0.1, () => { const o = players.get(key); if (o?.open && o.games.get(me) === game) o.group.closed(me); }); } };
+      players.set(me, p); p.cut = cut;
+      p.group = createGroup({
+        me, now, random, newGame: gameId, drop: cut, changed: why => { p.unreachable += why === 'unreachable'; },
+        look: n => { for (const o of players.values()) if (o !== p) post(o, () => o.open && o.group.looks(me, n >= 0, Math.max(0, n))); },
+        call: (to, m) => { w.log.push([me, to, m.type]); const o = players.get(to); if (o) post(o, () => o.open && o.group.heard(me, JSON.parse(JSON.stringify(m)))); },
+        describe: (key, offer) => new Promise(done => later(between([0.1, 1]), () => done(SDP(offer && 'active')))),
+        agree: (key, game) => {
+          p.games.set(key, game); const line = pair(me, key, game);
+          if (!lines.has(line)) return lines.set(line, 'half'); if (lines.get(line) !== 'half' || apart(me, key)) return;
+          lines.set(line, 'open'); for (const [x, y] of [[p, key], [players.get(key), me]]) later(between([0.1, 0.4]), () => { if (lines.get(line) === 'open' && x.open) x.group.opened(y); });
+        },
+      });
+      return p;
+    },
+    close(p) { p.open = false; for (const key of [...p.games.keys()]) p.cut(key); },
+    async run(seconds, stop = () => false) {
+      for (const end = now + seconds; now < end && !stop();) {
+        now += 0.05;
+        for (const q of queue.filter(q => q.at <= now)) { queue.splice(queue.indexOf(q), 1); q.run(); }
+        for (let i = 0; i < 4; i++) await null;
+        for (const p of players.values()) if (p.open && !p.playing) p.group.tick(now);
+        for (const p of players.values()) if (p.open && !p.playing && p.group.found === 3) w.start(p); // full, so the page begins
+      }
+    },
+    start(p) { const all = p.group.guests; p.playing = { host: p.me, all: [p.me, ...all] }; p.group.start(); for (const key of all) { const o = players.get(key); later(0.05, () => { if (o.open && o.group.host === p.me) { o.playing = p.playing; o.group.start(); } }); } },
+    games() { const by = new Map(); for (const p of players.values()) if (p.playing) by.set(p.playing.host, [...(by.get(p.playing.host) ?? []), p.me]); return [...by.values()].map(g => g.length); },
+  };
+  keys.forEach(k => w.join(name(k)));
+  return w;
+}
+{
+  const keys = n => Array.from({ length: n }, (_, k) => k + 1).sort(() => random() - 0.5);
+  for (const [n, want, times] of [[4, 1, 40], [5, 1, 25], [8, 2, 20], [11, 2, 10]]) {
+    let bad = 0; const took = [];
+    for (let i = 0; i < times; i++) { const w = groups(keys(n)); await w.run(90, () => w.games().filter(g => g === 4).length === want); took.push(w.now); await w.run(3); bad += w.games().length !== want || w.games().some(g => g !== 4); }
+    took.sort((a, b) => a - b); check(`${n} look for a game of four: ${want === 1 ? 'one game' : want + ' games'}, nobody in two`, !bad, `${times} times, usually after ${took[times >> 1].toFixed(1)} s, at most ${took.at(-1).toFixed(1)} s`);
+  }
+  let w = groups([1, 2, 3]); await w.run(8); const three = w.all.find(p => p.group.found === 2);
+  check('three are gathered and wait for the fourth', three && w.all.filter(p => p.group.host === three.me).length === 2);
+  w.join(name(9)); const t = w.now; await w.run(15, () => w.games()[0] === 4); check('and begin when it comes', w.games().join() === '4', `after ${(w.now - t).toFixed(1)} s`);
+  w = groups([1, 2, 3]); await w.run(8); const gone = w.all.find(p => p.group.host); w.close(gone); await w.run(1); const left = Math.max(...w.all.filter(p => p.open).map(p => p.group.found)); w.join(name(8)); w.join(name(9)); await w.run(20, () => w.games()[0] === 4);
+  check('a guest leaves an almost full group: it goes on with the next ones', left === 1 && w.games().join() === '4');
+  w = groups([1, 2, 3]); await w.run(8); w.close(w.all.find(p => p.group.found === 2)); w.join(name(8)); w.join(name(9)); await w.run(25, () => w.games()[0] === 4);
+  check('the host leaves an almost full group: the others gather again', w.games().join() === '4');
+  let bad = 0, met = 0; for (let i = 0; i < 25; i++) { // two and two find each other apart, then hear of each other
+    const v = groups([1, 2]); await v.run(5); v.join(name(3)); v.join(name(4)); await v.run(30, () => v.games()[0] === 4); bad += v.games().join() !== '4'; met += v.now;
+  } check('two groups melt into one', !bad, `25 times, ${(met / 25 - 5).toFixed(1)} s on average`);
+  w = groups([1, 2, 3, 4], { apart: (a, b) => a === name(3) || b === name(3) }); await w.run(40); const far = w.all[2];
+  check('one of four cannot be reached directly: it is told, the other three stay together', far.unreachable > 0 && w.all.filter(p => p !== far).map(p => p.group.found).sort().join() === '0,0,2', `told ${far.unreachable} times in 40 s`);
+  w.join(name(5)); await w.run(20, () => w.games()[0] === 4); check('and take a fifth one instead', w.games().join() === '4' && !far.playing);
+  let two = 0, none = 0; for (let i = 0; i < 25; i++) { const v = groups([1, 2, 3, 4, 5], { loss: 0.2 }); await v.run(90, () => v.games()[0] === 4); none += v.games()[0] !== 4; two += v.all.filter(p => p.playing).length > 4; } check('with one of five messages lost', !none && !two, '25 times');
+  let lost = 0, held = 0; for (let i = 0; i < 40; i++) { // people come and go at any moment
+    const v = groups([1, 2, 3, 4, 5, 6]); for (let k = 0; k < 6; k++) { await v.run(random() * 4); const open = v.all.filter(p => p.open && !p.playing); if (open.length) { const p = open[Math.floor(random() * open.length)]; if (random() < 0.5) v.close(p); else p.group.stop(), p.open = false; } v.join(name(20 + k)); }
+    await v.run(60, () => v.all.filter(p => p.open && !p.playing).length < 4); await v.run(2); lost += v.all.filter(p => p.open && !p.playing).length >= 4; held += v.games().some(g => g > 4);
+  } check('people come and go at any moment: in the end fewer than four are still looking', !lost && !held, '40 times');
+  w = groups([1, 2, 3]); await w.run(8); const h = w.all.find(p => p.group.found === 2); w.start(h); await w.run(1); w.join(name(0)); await w.run(12); check('a group of three can begin, whoever comes later stays free', w.games().join() === '3' && !w.all.at(-1).playing && !w.all.at(-1).group.host);
+}
 { // two pick the same third
   const sent = [], none = () => {}, [a, b, c] = [1, 2, 9].map(name), one = gameId(), two = gameId();
   const p = createPairing({ me: c, look: none, call: (to, m) => sent.push([to, m.type]), describe: async () => SDP('active'), found: none, gone: none, newGame: gameId }), last = () => sent.splice(0).map(s => s[1]).join();
@@ -315,9 +382,9 @@ const second = () => Math.floor(Date.now() / 1000), key = s => etc.bytesToHex(sc
   const way = 'a=candidate:4108316890 1 udp 2113937151 2001:0db8:85a3:0000:0000:8a2e:0370:7334 50526 typ srflx raddr 2001:0db8:85a3:0000:0000:8a2e:0370:7335 rport 50526 generation 0 network-id 1 network-cost 999\r\n', long = SDP() + way.repeat(10) + `a=x-${'x'.repeat(400)}\r\n`, size = (await seal(ann, key(bob), { type: 'answer', game: gameId(), sdp: long })).length;
   check('a description with ten long addresses fits', isSdp(long) && size <= 4000, `${long.length} characters become ${size}`);
   const call = (to, text, at = now) => sign(ann, drafts.call(to, text, at)), look = over => sign(ann, { ...drafts.look(true, now), ...over }), good = await call(key(bob), sealed);
-  check('right events are read', (await readEvent(good))?.to === key(bob) && (await readEvent(await look()))?.looking === true);
+  check('right events are read', (await readEvent(good))?.to === key(bob) && (await readEvent(await look()))?.looking === true && (await readEvent(await sign(ann, drafts.lookFour(2, now))))?.found === 2 && (await readEvent(await sign(ann, drafts.lookFour(-1, now))))?.looking === false);
   const wrong = { 'changed message': { ...good, content: changed }, 'sent on to someone else': { ...good, tags: [['d', 'voxelbox-pong-call'], ['p', key(eve)]] }, 'another sender': { ...good, pubkey: key(eve) }, 'too old': await call(key(bob), sealed, now - 120), 'from the future': await look({ created_at: now + 120 }), 'to nobody': await sign(ann, { ...drafts.call('', sealed, now), tags: [['d', 'voxelbox-pong-call']] }),
-    'too long': await call(key(bob), 'A'.repeat(4001)), 'looking as text': await look({ content: '{"looking":"yes"}' }), 'long look': await look({ content: `{"looking":true,"x":"${'x'.repeat(300)}"}` }), 'as a score': await look({ kind: 38512 }) };
+    'too long': await call(key(bob), 'A'.repeat(4001)), 'looking as text': await look({ content: '{"looking":"yes"}' }), 'five in a group of four': await sign(ann, { ...drafts.lookFour(2, now), content: '{"looking":true,"found":4}' }), 'group without a number': await sign(ann, { ...drafts.lookFour(2, now), content: '{"looking":true}' }), 'long look': await look({ content: `{"looking":true,"x":"${'x'.repeat(300)}"}` }), 'as a score': await look({ kind: 38512 }) };
   const read = []; for (const k in wrong) if (await readEvent(wrong[k]) !== null) read.push(k);
   check('refuses wrong events', !read.length, read.join(', ') || Object.keys(wrong).join(', '));
 }
