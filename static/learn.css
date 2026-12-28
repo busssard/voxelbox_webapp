@@ -10,7 +10,7 @@
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; scroll-padding-top: 24px; }
-body { background: var(--hall); color: var(--text); font: 19px/1.6 BabelSans, sans-serif; overflow-wrap: break-word; }
+body { background: var(--hall); color: var(--text); font: 20px/1.6 BabelSans, sans-serif; overflow-wrap: break-word; }
 a { color: var(--sun); text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; border-radius: 2px; }
 img, svg { display: block; max-width: 100%; height: auto; }
@@ -18,7 +18,7 @@ img, svg { display: block; max-width: 100%; height: auto; }
 header { position: relative; overflow: hidden; padding: 32px 24px 150px; text-align: center; background: linear-gradient(180deg, #16062f, #3a1272 60%, #7a1a6e 82%, #0e0425 82%); }
 header > * { position: relative; z-index: 1; margin-inline: auto; }
 .logo { display: block; width: 210px; filter: drop-shadow(0 0 10px rgb(255 41 117 / .55)); }
-h1 { margin-top: 34px; font-size: clamp(46px, 9vw, 92px); line-height: 1.05; }
+h1 { width: fit-content; margin-top: 34px; font-size: clamp(46px, 9vw, 92px); line-height: 1.05; }
 header p { max-width: 34em; margin-top: 14px; font-size: 21px; line-height: 1.5; text-wrap: balance; }
 /* a wireframe floor that runs to the horizon */
 .ground { position: absolute; z-index: 0; left: -60%; right: -60%; top: 82%; height: 420px; transform: perspective(260px) rotateX(62deg); transform-origin: top;
@@ -71,8 +71,6 @@ figcaption { color: var(--soft); font-size: 17px; }
 
 .show { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); align-items: center; overflow: hidden; }
 .show pre { border: 0; background: none; }
-.show.wide { grid-template-columns: minmax(0, 1fr); }
-.show.wide img { width: 100%; aspect-ratio: 2; object-fit: cover; }
 pre { padding: 16px 18px; overflow: auto; font: 14.5px/1.65 var(--mono); }
 pre code { font-size: inherit; }
 .open { display: inline-block; padding: 10px 20px; border-radius: 3px; background: var(--sunset); color: #1f0330; font-weight: 700; text-decoration: none; box-shadow: 0 0 22px rgb(255 79 139 / .4); }
@@ -125,8 +123,7 @@ summary { margin-top: 10px; color: var(--soft); cursor: pointer; }
   #finder, .show, .task { border: 1px solid #999; background: none; }
   .live .view img { visibility: visible; }
   .view { width: 10cm; }
-  .show, .show.wide { grid-template-columns: 5.5cm minmax(0, 1fr); }
-  .show.wide img { aspect-ratio: auto; }
+  .show { grid-template-columns: 5.5cm minmax(0, 1fr); }
   pre { font-size: 8.5pt; white-space: pre-wrap; padding: 6pt 10pt; }
   :not(pre) > code { background: #eee; }
   .c-comment { color: #555; } .c-text { color: #0a6b1c; } .c-number { color: #005a7a; } .c-word { color: #a0004f; } .c-call { color: #6b3fa0; }

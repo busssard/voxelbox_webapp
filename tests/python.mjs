@@ -1,5 +1,6 @@
 // node tests/python.mjs. Runs every Python example in the browser's Python and as a saved file in normal Python, and compares.
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -73,6 +74,14 @@ check('and Python goes on after that', (await compilePython(V + '    return 4, 5
 const odd = (await compilePython(V + '    return 300, -5, 1.9\n'))(0);
 check('odd colours are tamed', String(odd.slice(0, 3)) === '255,0,1', odd.slice(0, 3));
 const said = []; await compilePython('print("hello")\n' + EXAMPLES[0].code, t => said.push(t)); check('print works', said.join('') === 'hello', said);
+
+// the learning page: every example with its code, answer, link and picture, and only messages that the app really shows
+const read = name => readFileSync(dir + '/' + name, 'utf8'), page = read('learn.html');
+for (const { id } of EXAMPLES) check('learning page: ' + id, ['id="', 'data-code="', 'data-answer="'].every(a => page.includes(a + id + '"')) && page.includes(`"./?example=${id}"`) && page.includes(`src="learn/${id}.jpg"`) && existsSync(`${dir}/learn/${id}.jpg`));
+for (const [, kind, id] of page.matchAll(/data-(code|answer)="(\w+)"/g)) if (!EXAMPLES.some(e => e.id === id && e[kind])) check(`learning page: unknown ${kind} ${id}`, false);
+const app = read('python.js') + read('app.js');
+for (const [, text] of page.matchAll(/<dt>(.*?)<\/dt>/g)) check('learning page: message "' + text + '"', text.split(/^This line|"\w+"|\b150\b/).every(part => app.includes(part.trim())));
+check('learning page: no broken links inside', [...page.matchAll(/href="#(\w+)"/g)].every(m => page.includes(`<section id="${m[1]}"`)));
 
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);
