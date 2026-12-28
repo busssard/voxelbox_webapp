@@ -2,6 +2,7 @@ import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
 import { createPong } from './pong.js';
+import { createCamera } from './camera.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
@@ -50,7 +51,7 @@ function pushSettings() {
 }
 function onEngine({ data: m }) {
   if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
-  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); }
+  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); if (current().id === 'camera') camera.note('box', m.ms); }
   else if (m.type === 'tell') pong.tell(m.data);
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
@@ -89,7 +90,9 @@ function choose(restart) {
   const code = !p.code ? '' : pong.playing ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   if ($('code').value !== code) $('code').value = code;
-  $('modelBox').hidden = $('handle').hidden = p.id !== 'model';
+  $('handle').hidden = p.id !== 'model';
+  $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint
+  document.body.classList.toggle('camera', p.id === 'camera');
   $('speedRow').hidden = $('editor').hidden = !p.code || pong.playing;
   $('pause').hidden = pong.playing;
   for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
@@ -107,7 +110,9 @@ function choose(restart) {
   store.set('settings', settings);
   running = true;
   lastFrame = performance.now();
+  camera.show(p.id === 'camera');
   if (p.id === 'model') { if (vol) engine.postMessage({ type: 'model', vol }); else openSample('heart'); }
+  else if (p.id === 'camera') engine.postMessage({ type: 'camera' });
   else if (p.id === 'script') {
     engine.postMessage({ type: 'script' });
     $('say').textContent = scriptError || `Waiting for a script. Let it send to 127.0.0.1, port 5005${PUBLIC ? ', with server.py running' : ''}.`;
@@ -178,6 +183,13 @@ async function openSample(name) { loadModel(name + '.stl', await (await fetch(`s
 $('open').onclick = () => $('file').click();
 $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 for (const b of document.querySelectorAll('[data-sample]')) b.onclick = () => openSample(b.dataset.sample);
+
+// camera
+const camera = createCamera($, {
+  size: () => settings.size,
+  say: text => { said = text; $('say').textContent = text; },
+  show: (relief, glide) => engine.postMessage({ type: 'relief', relief, glide }),
+});
 
 // turning the model, in steps of 5 degrees around the axes of the box
 const STEP = 5;
@@ -261,10 +273,11 @@ function showSettings() {
   $('brightnessOut').value = `${Math.round(settings.brightness * 100)} %`;
   $('sizeOut').value = `${Math.round(settings.size * 100)} %`;
   $('spinOut').value = settings.spin || 'still';
-  const p = current(), filePaint = settings.paint === 'file' && vol?.colour;
-  $('paint').options[0].disabled = !vol?.colour;
+  const p = current(), film = p.id === 'camera', coloured = film || vol?.colour, filePaint = settings.paint === 'file' && coloured;
+  $('paint').options[0].disabled = !coloured;
+  $('paint').options[0].textContent = `Colours from the ${film ? 'camera' : 'file'}`;
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
-  $('colourRow').hidden = p.id === 'model' ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
+  $('colourRow').hidden = p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }
 for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint']) {
   $(key).value = settings[key];

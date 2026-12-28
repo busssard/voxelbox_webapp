@@ -8,6 +8,7 @@
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
+  { id: 'camera', name: 'Camera' },
   { id: 'sphere', name: 'Pulsing sphere', code: `// The radius swings between 2.5 and 9.5 LEDs.
 function voxel(x, y, z, t) {
   const d = dist(x, y, z, 9.5, 9.5, 9.5);

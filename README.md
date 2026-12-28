@@ -20,6 +20,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
 * **Pong** in 3D for two players on two computers or phones, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
 * **Text**: type a text of up to 60 characters and it appears in the box at once. It runs around the four sides like a news ticker (readable from every side), across the front, or comes letter by letter from the back to the front. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
+* **Camera**: your face in the cube, live and in relief, like a mirror. See [below](#camera).
 * **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 
@@ -40,6 +41,18 @@ A preset can have its own settings in `options`. The code reads for example `opt
 | `'choice'` | list to choose from | `choices`, pairs of value and name | `{ id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'Across the front']], default: 'around' }` |
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
+
+## Camera
+
+Press "Start camera" and look into it. The page follows the largest face in the picture and builds a relief from it: the nose comes forward, and when you turn, tilt or nod, the head in the cube does the same, mirrored. Eyes, brows and mouth are drawn larger and with more contrast than they are, uneven light on the face is evened out, and hair and outline come from the picture. Skin keeps its own colour and brightness: only the exposure of the room is corrected, measured on the whole picture. Without a face the cube fades to dark.
+
+* **Pictures stay on the device.** They go from the camera to a worker of the same page and are gone after that. Nothing is saved, nobody is recognised or compared, and only the colours of the 8000 LEDs go to the cube, when you press send. No other website is asked while it runs.
+* **Loaded only after "Start camera"**: about 8 MB the first time (16 MB unpacked), then from the browser's storage.
+* **How it works**: MediaPipe Face Landmarker finds 478 points in 3D (`static/face-worker.js`), the selfie segmenter finds the hair, and `static/face.js` makes a colour and a depth for each of the 20 x 20 LEDs of the front. `static/relief.js` shows it and glides between two pictures.
+* **Speed**, measured in Chromium on a laptop (Core i7-12700H with its Intel graphics, camera at 640 x 480): 30 updates per second. One picture takes 17 ms for the points, 5 ms to cut out the head, 9 ms for the hair (only every second picture), 1 ms for the relief, and less than 1 ms each for the box and the drawing. With all processor cores busy with other work it was 15 updates per second, and the cube glides between them. Start 0.8 s without the download. Type `cameraTimes` in the browser's console to see the numbers of your own device
+* **What does not work**: the face has to be near, at least about an eighth of the width of the picture (1 m in front of the test camera). Turned by 70 degrees or nodding by 45 it is lost. A tab in the background gets no camera pictures, so the cube goes dark there. Tested with a drawn face in Chromium only, not yet with a real camera, on a phone, in Firefox or in Safari.
+
+The files are not in the repo. The workflow downloads them in fixed versions, checks their SHA-256 and publishes them with the page. The local page takes them from there too, or from its own copy after `node scripts/get-camera-files.mjs`. The list is `static/camera-files.js`. MediaPipe stays at version 0.10.35, because from 1.0.0 on it reports its use to Google.
 
 ## Players, queue and leaderboard
 
@@ -116,6 +129,7 @@ OK                                            OK
 
 ```shell
 node tests/test.mjs    # patterns, Snake, text, 3D files
+node tests/camera.mjs  # from a face to the LEDs
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relays on this computer only
@@ -123,4 +137,4 @@ node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relay
 
 ## Sources
 
-Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)).
+Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Camera: [MediaPipe](https://github.com/google-ai-edge/mediapipe) 0.10.35 with its models Face Landmarker (float16, version 1) and Selfie Segmenter (float16, version 1), unchanged, Apache 2.0 (`camera/mediapipe-LICENSE.txt` on the page), and its canonical face model in `tests/face.json`. Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).
