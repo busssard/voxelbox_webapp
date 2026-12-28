@@ -109,9 +109,11 @@ function drawLetters(text) {
 
 function compile(code, quiet, set = options) {
   const game = gameReport();
-  // score, digits and letters are handed in one level further out, so that code with its own variables of these names still runs
-  const make = new Function('score', 'digits', 'letters', `return function (hsv, dist, colour, say, options) { ${code}
-;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null }; }`)(game.score, digits, letters);
+  const tell = data => { if (game.live) postMessage({ type: 'tell', data }); }; // to the other player
+  // score, digits, letters and tell are handed in one level further out, so that code with its own variables of these names still runs
+  const make = new Function('score', 'digits', 'letters', 'tell', `return function (hsv, dist, colour, say, options) { ${code}
+;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null,
+  release: typeof release === 'function' ? release : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, tell);
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, set);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live
@@ -216,6 +218,10 @@ onmessage = ({ data: m }) => {
     program?.game?.watch();
   } else if (m.type === 'key') {
     if (!state.paused) program?.key?.(m.name);
+  } else if (m.type === 'release') { // also during a pause, or the key would be stuck after it
+    program?.release?.(m.name);
+  } else if (m.type === 'hear') {
+    program?.hear?.(m.data);
   } else if (m.type === 'turn') {
     program?.model?.turn(m.axis, m.degrees);
   } else if (m.type === 'hold') {

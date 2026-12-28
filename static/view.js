@@ -1,5 +1,7 @@
 // Draws the box with plain WebGL2: hanging LED strands, rods on top, a truss on each side.
 // Same axes as the simulator in the VoxelBox repo: x to the right, y down, z away from you.
+import { createLandscape } from './landscape.js';
+
 const N = 20, LEDS = N * N * N, FOV = Math.PI / 4.6;
 
 const LED_VS = `#version 300 es
@@ -71,7 +73,7 @@ export function createView(canvas, labels) {
 
   const lines = [];
   const add = (a, b, c) => lines.push(...a, ...c, ...b, ...c);
-  const strand = [0.42, 0.40, 0.62, 0.09], rod = [0.55, 0.53, 0.75, 0.5], truss = [0.62, 0.60, 0.80, 0.42];
+  const strand = [0.55, 0.40, 0.95, 0.10], rod = [0.18, 0.89, 0.92, 0.45], truss = [1.0, 0.18, 0.62, 0.5];
   for (let z = 0; z < N; z++) {
     add(at(-0.7, -1, z), at(19.7, -1, z), rod);
     for (let x = 0; x < N; x++) add(at(x, -1, z), at(x, 19.6, z), strand);
@@ -95,11 +97,13 @@ export function createView(canvas, labels) {
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
 
   const front = { yaw: 0.32, pitch: 0.16, dist: 45 };
-  const cam = { ...front };
-  let dirty = true, room = [0, 0, 0];
+  let home = front;
+  const cam = { ...home };
+  const landscape = createLandscape(gl, program, line, buffer), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let dirty = true, room = [0, 0, 0], moved = 0, last = 0;
 
   function matrix(aspect) {
-    const f = 1 / Math.tan(FOV / 2), near = 1, far = 200;
+    const f = 1 / Math.tan(FOV / 2), near = 1, far = 420;
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     const d = cam.dist * Math.max(1, 1.25 / aspect); // step back on narrow screens
     const view = [[cy, 0, -sy, 0], [-sy * sp, cp, -cy * sp, 0], [sy * cp, sp, cy * cp, -d]]; // rows
@@ -119,8 +123,11 @@ export function createView(canvas, labels) {
     dirty = false;
     const m = matrix(w / h), px = h / 2 / Math.tan(FOV / 2);
     gl.viewport(0, 0, w, h);
-    gl.clearColor(0.075 + room[0] * 0.16, 0.067 + room[1] * 0.16, 0.145 + room[2] * 0.16, 1); // the box lights the room
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const now = performance.now(), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2);
+    if (!calm.matches) moved += Math.min(100, now - last) * 0.0012;
+    last = now;
+    landscape(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     gl.bindVertexArray(ledVao);
     gl.useProgram(core.p); gl.uniformMatrix4fv(core.m, false, m); gl.uniform1f(core.px, px); gl.uniform1f(core.size, 0.36);
@@ -180,6 +187,7 @@ export function createView(canvas, labels) {
       const c = Math.cos(cam.yaw), s = -Math.sin(cam.yaw);
       return Math.abs(c) >= Math.abs(s) ? [Math.sign(c), 0, 0] : [0, 0, Math.sign(s)];
     },
-    frontView() { Object.assign(cam, front); dirty = true; },
+    frontView() { Object.assign(cam, home); dirty = true; },
+    lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist
   };
 }
