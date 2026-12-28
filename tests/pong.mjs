@@ -21,7 +21,7 @@ const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483
 const { code } = PATTERNS.find(p => p.id === 'pong'), DT = 1 / 30, clock = { now: 0 }, spoken = [];
 const maths = Object.create(Math, { random: { value: random } });
 const digits = text => [...String(text)].flatMap((c, i) => [i * 7, i * 7 + 1].map(x => [x, 5 + c.charCodeAt(0) % 10])); // a stand in, the real ones are checked in test.mjs
-const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, hear, fly, pads, ball, FAST, MOVE,
+const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, aim, hear, fly, pads, ball, FAST, MOVE,
   get: () => ({ points, phase, lit, side, role, off, auto, lead }), enter };`);
 const make = (tell = () => {}) => build((x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), text => spoken.push(text), digits, tell, { now: () => clock.now }, maths);
 const put = (g, p, v) => { g.enter('play'); g.ball.p.splice(0, 3, ...p); g.ball.v.splice(0, 3, ...v); };
@@ -80,6 +80,20 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
   const face = () => { g.frame(0, 0); const at = left(), z = [Math.min(...at.map(a => a[1])), Math.max(...at.map(a => a[1]))]; const bright = [...g.get().lit].reduce((a, b) => (Math.max(...b[1]) > Math.max(...a[1]) ? b : a)); return Math.floor(bright[0] / 400) === z[0] ? 'front' : 'back'; };
   g.hear({ role: 'host' }); const host = face(); g.hear({ role: 'guest' }); const guest = face(); g.hear({ cube: true }); const box = face();
   check('numbers face the own side, and the front when they go to the box', host === 'front' && guest === 'back' && box === 'front');
+}
+{ // two players on one device
+  const told = [], g = make(m => told.push(m)), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); }, xs = () => g.pads.map(p => p.x), ys = () => g.pads.map(p => p.y);
+  g.hear({ role: 'both' }); run(1);
+  g.key('right', 1); g.key('up', 2); run(5); const [a, b] = [xs(), ys()]; g.release('right', 1); run(5); const c = [xs(), ys()];
+  check('both steer at the same time, each the own paddle', a[0] > 11 && a[1] === 9.5 && b[0] === 9.5 && b[1] < 7 && c[0][0] === a[0] && c[1][1] < b[1]);
+  g.release('up', 2); g.key('right', 2); run(5); check('right is right for the one behind the box too', xs()[1] < 9.5); g.release('right', 2);
+  g.aim({ x: 0, y: 1 }, 1); g.aim({ x: 0, y: 0 }, 2); const from = xs()[0]; run(1); const step = from - xs()[0]; run(60);
+  check('positions from 0 to 1, seen by each player', String([xs(), ys()]) === '2.5,16.5,16.5,2.5' && step > 0 && step <= g.MOVE * 1.5 * DT + 1e-9, `at most ${(step / DT).toFixed(0)} LEDs per second`);
+  g.aim({ y: 0.5 }, 1); run(60); check('one of the two is enough, and nonsense is ignored', String(g.pads[0].x + ',' + g.pads[0].y) === '2.5,9.5' && (g.aim({ x: 7, y: NaN }, 1), run(10), g.pads[0].x === 2.5));
+  g.key('right', 1); run(3); check('a key takes over from a position', g.pads[0].x > 2.5); g.release('right', 1);
+  check('the page hears where the paddles are', ['0.00,0.50', '0.00,0.00'].every((want, i) => { g.aim({ x: 0, y: i ? 0 : 0.5 }, i + 1); run(60); return told.at(-1).aims[i].x.toFixed(2) + ',' + told.at(-1).aims[i].y.toFixed(2) === want; }));
+  g.enter('over'); g.key('left', 2); run(1); const early = g.get().phase; run(60); g.key('left', 2); const held = g.get().phase; g.release('left', 2); g.key('left', 2);
+  check('a new game begins with a new key press, not with one from the last ball', early === 'over' && held === 'over' && g.get().phase === 'count');
 }
 { // against the computer on the box: a real game from the start, with numbers for everybody around it
   const g = make(), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); }, readable = () => { // from the front or from the back: the brightest layer is the one to read

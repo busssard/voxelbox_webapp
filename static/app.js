@@ -117,15 +117,29 @@ function choose(restart) {
 
 // games
 let game = false, paused = false, said = '', scriptError = '';
-const held = new Set(); // keys that are down
-const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
-function press(name) {
-  if (name !== 'pause') { held.add(name); return engine.postMessage({ type: 'key', name }); } // the engine drops it during a pause
-  if (pong.playing) return; // the opponent does not stand still
-  setPause(!paused);
-  pushSettings();
+
+// The one way in for all controls: keys, touch, and other devices, for example a MIDI controller.
+//   input(1, 'left', true)      player 1 presses left, and input(1, 'left', false) lets go. Also right, up and down, always as this player sees the box
+//   input(2, { x: 0.3, y: 1 })  the paddle of player 2 goes to this position: x from 0 left to 1 right, y from 0 top to 1 bottom, one of them is enough
+//   input(1, 'pause')           pause, or go on
+// Player 2 counts only while two people play on this device. Games without paddles ignore positions, games without release only see the press.
+function input(player, what, down = true) {
+  if (!game || (player !== 1 && !pong.local)) return;
+  board.touch();
+  if (typeof what === 'object') engine.postMessage({ type: 'aim', player, x: what.x, y: what.y });
+  else if (what !== 'pause') engine.postMessage({ type: down ? 'key' : 'release', player, name: what }); // the engine drops a key during a pause
+  else if (down && !pong.playing) { // an opponent somewhere else does not stand still
+    setPause(!paused);
+    pushSettings();
+  }
 }
-function letGo(names) { for (const name of names) if (held.delete(name)) engine.postMessage({ type: 'release', name }); }
+const held = new Map(); // keys that are down, on the keyboard or on the page, and what they stand for
+function press(key, player, name) { if (name !== 'pause') held.set(key, [player, name]); input(player, name); }
+function letGo(key) {
+  const [player, name] = held.get(key) ?? [];
+  if (held.delete(key) && ![...held.values()].some(h => h[0] === player && h[1] === name)) input(player, name, false); // unless another key for the same is still down
+}
+const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
 function setPause(on) {
   paused = on;
   document.body.classList.toggle('paused', on);
@@ -133,19 +147,19 @@ function setPause(on) {
   $('say').textContent = on ? 'Paused. Press P or "Go on" to keep playing.' : said;
 }
 window.addEventListener('keydown', e => {
-  const name = KEYS[e.key?.toLowerCase()];
+  const key = e.key?.toLowerCase(), name = KEYS[key];
   if (!name || !game || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
   e.preventDefault(); e.stopPropagation();
-  if (name !== 'pause' || !e.repeat) press(name);
+  if (name !== 'pause' || !e.repeat) press(e.code, pong.local && key.startsWith('arrow') ? 2 : 1, name);
 }, true);
-window.addEventListener('keyup', e => { const name = KEYS[e.key?.toLowerCase()]; if (name) letGo([name]); }, true);
-window.addEventListener('blur', () => letGo([...held])); // the end of a key press goes to the other window
+window.addEventListener('keyup', e => letGo(e.code), true);
+window.addEventListener('blur', () => [...held.keys()].forEach(letGo)); // the end of a key press goes to the other window
 for (const b of $('pad').children) {
   const name = b.dataset.key;
   let down = 0;
-  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; press(name); b.setPointerCapture(e.pointerId); } }; // at once, not when let go
-  b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => letGo([name]);
-  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { press(name); setTimeout(() => letGo([name]), 150); } }; // Enter, Space and screen readers
+  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; press(b, 1, name); b.setPointerCapture(e.pointerId); } }; // at once, not when let go
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => letGo(b);
+  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { press(b, 1, name); setTimeout(() => letGo(b), 150); } }; // Enter, Space and screen readers
   b.oncontextmenu = e => e.preventDefault(); // a long touch
 }
 $('pause').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
