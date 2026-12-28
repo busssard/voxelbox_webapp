@@ -9,9 +9,9 @@ let failed = 0;
 const check = (name, ok, info = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, info); if (!ok) failed++; };
 
 const TIMES = [0, 0.7, 3.3];
-for (const { id, code } of EXAMPLES) {
+for (const { id, code } of EXAMPLES.flatMap(({ id, code, answer }) => [{ id, code }, { id: id + ', answer', code: answer }])) {
   const picture = await compilePython(code), mine = TIMES.map(t => Uint8Array.from(picture(t))), a = [];
-  for (let i = 0; i < 12; i++) { const t0 = performance.now(); picture(i / 10); a.push(performance.now() - t0); }
+  for (let i = 0; i < 12; i++) { const t0 = process.cpuUsage(); picture(i / 10); const { user, system } = process.cpuUsage(t0); a.push((user + system) / 1000); }
   const lit = mine.map(f => { let n = 0; for (let i = 0; i < 24000; i += 3) n += f[i] || f[i + 1] || f[i + 2] ? 1 : 0; return n; }), ms = Math.min(...a);
   let same = 'random, not compared';
   if (!/random|randint/.test(code)) {

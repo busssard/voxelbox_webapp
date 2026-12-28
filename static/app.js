@@ -86,11 +86,6 @@ for (const p of PATTERNS) {
   b.setAttribute('role', 'radio');
   const c = document.createElement('canvas');
   c.width = c.height = 20;
-  if (p.lang) { // a prompt >_ in LEDs
-    const g = c.getContext('2d');
-    g.fillStyle = '#ffc933';
-    for (const r of [[3, 5, 2, 2], [5, 7, 2, 2], [7, 9, 2, 2], [5, 11, 2, 2], [3, 13, 2, 2], [11, 14, 6, 2]]) g.fillRect(...r);
-  }
   b.append(c, p.name);
   b.onclick = () => { settings.pattern = p.id; choose(true); };
   $('patterns').append(b);

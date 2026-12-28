@@ -49,6 +49,11 @@ export function codeWindow(area, hint) {
     area.setRangeText(text, from, to, 'end');
     area.dispatchEvent(new Event('input'));
   }
+  function follow() { // after Enter the browser leaves a new line out of sight
+    const line = parseFloat(getComputedStyle(box).lineHeight), top = 12 + (area.value.slice(0, area.selectionEnd).split('\n').length - 1) * line;
+    box.scrollTop = Math.max(box.scrollTop, top + 2 * line - box.clientHeight);
+    box.scrollLeft = 0;
+  }
   function nextIndent(before) { // the spaces after Enter: further in after a colon or bracket, back out after return
     const spaces = /^ */.exec(before)[0], code = before.replace(lang === 'python' ? /#.*$/ : /\/\/.*$/, '').trimEnd();
     if (/[:{([]$/.test(code)) return spaces + ' '.repeat(width());
@@ -85,6 +90,7 @@ export function codeWindow(area, hint) {
     else if (e.key === 'Backspace' && plain && gap) { text = ''; from = at - ((before.length - 1) % width() + 1); } // one step back out
     else if (e.key === '}' && gap && lang === 'js') { text = '}'; from = at - Math.min(width(), before.length); }
     if (text !== null) { e.preventDefault(); type(text, from, end); }
+    if (e.key === 'Enter') follow();
     if (e.key !== 'Shift') leaving = false;
   });
   area.addEventListener('keyup', e => { if (e.key === 'Tab') hint.hidden = false; }); // came here by keyboard, or tries to leave

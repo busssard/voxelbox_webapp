@@ -207,7 +207,10 @@ onmessage = ({ data: m }) => {
       program = p;
       if (m.restart) t = 0;
       postMessage({ type: 'codeOk' });
-    }, e => { if (id === editing) postMessage({ type: 'codeError', text: e.message, line: e.line }); }); // the last good version keeps running
+    }, e => {
+      if (id !== editing) return;
+      postMessage({ type: 'codeError', text: 'line' in e ? e.message : 'Python could not be loaded. Check your connection, then change something to try again.', line: e.line }); // the last good version keeps running
+    });
   } else if (m.type === 'code') {
     pythonOff();
     try {

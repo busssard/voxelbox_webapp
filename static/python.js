@@ -15,8 +15,9 @@ def rainbow(h, light=1):
     down = full - up
     return ((full, up, 0), (down, full, 0), (0, full, up), (0, down, full), (up, 0, full), (full, 0, down))[i]
 `;
-const LOOP = `from uctypes import addressof as _address
-_leds = bytearray(24000)
+const LOOP = `from array import array
+from uctypes import addressof as _address
+_leds = array('f', bytearray(96000))
 def _picture(t):
     b = _leds
     f = voxel
@@ -28,10 +29,7 @@ def _picture(t):
             for x in range(20):
                 c = f(x, y, z, t)
                 if c:
-                    r, g, v = c
-                    b[i] = 0 if r < 0 else 255 if r > 255 else int(r)
-                    b[i + 1] = 0 if g < 0 else 255 if g > 255 else int(g)
-                    b[i + 2] = 0 if v < 0 else 255 if v > 255 else int(v)
+                    b[i], b[i + 1], b[i + 2] = c
                 else:
                     b[i] = b[i + 1] = b[i + 2] = 0
                 i += 3
@@ -102,7 +100,7 @@ export function explain(message, code = '') { // the last lines of a Python erro
 }
 
 // A list that grows for ever may take this much, more could take the browser down with it.
-const { grow } = WebAssembly.Memory.prototype, MOST = 200 * 1024 * 1024;
+const { grow } = WebAssembly.Memory.prototype, MOST = 100 * 1024 * 1024;
 WebAssembly.Memory.prototype.grow = function (pages) {
   if (this.buffer.byteLength + pages * 65536 > MOST) throw new RangeError('too much memory');
   return grow.call(this, pages);
@@ -131,7 +129,7 @@ async function startPython() {
 export async function compilePython(code, print = () => {}) {
   const { py, first, next } = await (python ??= startPython().catch(e => { python = null; throw e; }));
   const exec = text => { py.globals.set('_code', text); py.runPython('exec(compile(_code, "program", "exec"), _space)'); };
-  const leds = at => py._module.HEAPU8.subarray(at, at + 24000); // 24000 colour values from 0 to 255
+  const leds = at => Uint8Array.from(new Float32Array(py._module.HEAPU8.buffer, at, 24000), v => Math.max(0, Math.min(255, v))); // 24000 colour values, tamed to 0 to 255
   const attempt = (f, forget) => {
     try { return f(); } catch (e) {
       forget.forEach(name => py.globals.set(name, null)); // a program that filled the memory must not keep it
