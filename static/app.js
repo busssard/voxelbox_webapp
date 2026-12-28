@@ -1,6 +1,8 @@
 import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
+import { codeWindow } from './editor.js';
+import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
 import { createCamera } from './camera.js';
 
@@ -15,8 +17,11 @@ const store = {
 };
 const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', options: {}, ...store.get('settings', {}) };
 if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
+const SCRIPT = PATTERNS.find(p => p.lang);
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
-const codeOf = p => store.get('code:' + p.id, p.code);
+const mine = () => store.get('code:mine', []); // programs of the visitor, the newest first
+const originOf = p => (p.lang && [...EXAMPLES, ...mine()].find(e => e.id === settings.example)?.code) || p.code; // what "Undo my changes" goes back to
+const codeOf = p => store.get('code:' + p.id, originOf(p));
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
 const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view }); // Pong against someone else
@@ -34,12 +39,12 @@ try { view = createView($('view'), [...labels, { el: $('handle'), p: [9.5, 20, -
 $('front').onclick = () => view?.frontView();
 
 // engine
-let engine, lastFrame = 0, stuckTimer, answer = null; // answer: who waits for the connection to the box
+let engine, awake = false, lastFrame = 0, stuckTimer, answer = null; // answer: who waits for the connection to the box
 function startEngine() {
   engine?.terminate();
   engine = new Worker('engine.js', { type: 'module' });
   engine.onmessage = onEngine;
-  lastFrame = performance.now();
+  awake = false;
   board.report(null);
   pushSettings();
   answer?.({ error: true });
@@ -52,13 +57,15 @@ function pushSettings() {
   board.sync({ snake: p.id === 'snake', edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
 }
 function onEngine({ data: m }) {
+  awake = true;
   if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
-  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); if (current().id === 'camera') camera.note('box', m.ms); }
+  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); watchPace(m.ms); if (current().id === 'camera') camera.note('box', m.ms); }
   else if (m.type === 'tell') pong.tell(m.data);
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
-  else if (m.type === 'codeOk') codeStatus('');
-  else if (m.type === 'codeError') codeStatus(m.text, true);
+  else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
+  else if (m.type === 'print') codeStatus({ said: m.text });
+  else if (m.type === 'codeError') codeStatus({ fault: m });
   else if (m.type === 'sent') { if (live) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
   else if (m.type === 'again') { if (live) status(`The connection to the box broke${m.text ? `, it says "${m.text}"` : ''}. Connecting again.`, true); }
@@ -66,11 +73,11 @@ function onEngine({ data: m }) {
 }
 clearInterval(stuckTimer);
 stuckTimer = setInterval(() => { // an endless loop in someone's code must not freeze the page
-  if (document.hidden) { lastFrame = performance.now(); return; }
+  if (document.hidden || !awake) { lastFrame = performance.now(); return; } // a slow connection is not a slow program
   if (performance.now() - lastFrame < 3000 || !running) return;
   running = false;
   startEngine();
-  codeStatus('This code takes too long or never ends, so it was stopped. Change it to try again.', true);
+  codeStatus({ fault: { text: 'This code never ends or takes far too long, so it was stopped. Look at your "while" loops, then change something to try again.' } });
 }, 500);
 
 // patterns
@@ -93,15 +100,22 @@ function choose(restart) {
   pong.sync(p.id === 'pong');
   const code = !p.code ? '' : pong.playing ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
-  if ($('code').value !== code) $('code').value = code;
+  clearTimeout(typing);
+  editor.set(code, p.lang ?? 'js');
+  if (restart) codeStatus({ fault: null, slow: false, said: '' }); else if (p.lang) codeStatus({ said: '' });
+  $('pythonTools').hidden = $('pythonMore').hidden = !p.lang;
+  $('editor').classList.toggle('plain', Boolean(p.lang));
+  if (p.lang) $('editor').open = true;
+  const place = p.lang ? $('patterns') : $('board'); // someone who writes a program wants the window near the top
+  if ($('editor').previousElementSibling !== place) place.after($('editor'));
+  document.body.classList.toggle('coding', Boolean(p.lang));
   $('handle').hidden = p.id !== 'model';
   $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint
   document.body.classList.toggle('camera', p.id === 'camera');
   $('speedRow').hidden = $('editor').hidden = !p.code || pong.playing;
   $('pause').hidden = pong.playing;
   for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
-  $('brightnessRow').hidden = p.id === 'script';
-  $('reset').hidden = code === p.code;
+  $('reset').hidden = code === originOf(p);
   game = /\bfunction key\(/.test(code);
   $('pad').hidden = !game;
   document.body.classList.toggle('game', game);
@@ -117,10 +131,8 @@ function choose(restart) {
   camera.show(p.id === 'camera');
   if (p.id === 'model') { if (vol) engine.postMessage({ type: 'model', vol }); else openSample('heart'); }
   else if (p.id === 'camera') engine.postMessage({ type: 'camera' });
-  else if (p.id === 'script') {
-    engine.postMessage({ type: 'script' });
-    $('say').textContent = scriptError || `Waiting for a script. Let it send to 127.0.0.1, port 5005${PUBLIC ? ', with server.py running' : ''}.`;
-  } else engine.postMessage({ type: 'code', code, restart });
+  else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
+  else engine.postMessage({ type: 'code', code, restart });
   if (live) pong.sends(true); // the new program does not know yet
 }
 
@@ -241,16 +253,74 @@ $('upright').onclick = () => engine.postMessage({ type: 'reset' });
 window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
 window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
 window.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); openFile(e.dataTransfer.files[0]); });
-let typing;
-$('code').oninput = () => {
-  clearTimeout(typing);
-  typing = setTimeout(() => { store.set('code:' + settings.pattern, $('code').value); choose(false); }, 350);
+let typing, listen = !PUBLIC; // a public page asks before it talks to the visitor's computer
+const editor = codeWindow($('code'), $('codeKeys'));
+function keep(code) { // own work is never lost: before other code comes into the window, it goes on the list
+  const list = mine();
+  if (!code.trim() || [...PATTERNS, ...EXAMPLES, ...list].some(e => e.code === code)) return;
+  list.unshift({ id: 'mine' + Date.now(), code });
+  while (list.length) try { return store.set('code:mine', list); } catch { list.pop(); } // the browser's storage is full
+}
+function useExample(id) {
+  const to = [...EXAMPLES, ...mine()].find(e => e.id === id);
+  if (!to) return;
+  keep(codeOf(SCRIPT));
+  if (settings.pattern === 'script') editor.replace(to.code);
+  store.set('code:script', to.code);
+  Object.assign(settings, { pattern: 'script', example: id });
+  choose(true);
+}
+function listExamples() {
+  const group = (label, list) => { const g = document.createElement('optgroup'); g.label = label; g.append(...list); return g; };
+  const own = mine().map(({ id, code }) => {
+    const when = new Date(+id.slice(4)).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return new Option(`${when}, ${(/^\s*#+ *(.+)/m.exec(code)?.[1] ?? 'without a comment').slice(0, 30)}`, id);
+  });
+  $('example').replaceChildren(new Option('Examples', ''), ...(own.length ? [group('My own programs', own), group('Examples', EXAMPLES.map(e => new Option(e.name, e.id)))] : EXAMPLES.map(e => new Option(e.name, e.id))));
+}
+listExamples();
+$('example').onchange = e => { const { value } = e.target; if (value) useExample(value); listExamples(); };
+$('save').onclick = async () => {
+  const { asFile } = await import('./python.js'), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([asFile($('code').value)], { type: 'text/x-python' }));
+  a.download = 'my_visual.py';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); // some browsers read it a little later
 };
-$('reset').onclick = () => { localStorage.removeItem('code:' + settings.pattern); choose(true); };
-function codeStatus(text, bad = false) {
-  $('codeStatus').textContent = text || 'Changes show up as you type.';
-  $('codeStatus').classList.toggle('bad', bad);
-  if (bad) $('editor').open = true;
+$('listen').hidden = !PUBLIC;
+$('listen').onclick = () => { listen = true; $('listen').textContent = 'Watching for your script'; choose(false); };
+$('code').oninput = () => {
+  store.set('code:' + settings.pattern, $('code').value); // at once, so that nothing gets lost
+  if (about.fault) about.fault = { text: about.fault.text }; // its line may have moved
+  clearTimeout(typing);
+  typing = setTimeout(() => choose(false), 350);
+};
+$('reset').onclick = () => {
+  const p = current();
+  if (p.lang) keep(codeOf(p));
+  editor.replace(originOf(p));
+  localStorage.removeItem('code:' + p.id);
+  choose(true);
+  listExamples();
+};
+// one line below the code: what is wrong, else that it is slow, else what the program prints
+let pythonReady = false, pace = 0;
+const about = { fault: null, slow: false, said: '' };
+function codeStatus(news) {
+  Object.assign(about, news);
+  const { fault, slow, said } = about;
+  editor.mark(fault?.line ?? 0);
+  $('codeStatus').textContent = fault?.text || (current().lang && !pythonReady ? 'Starting Python'
+    : slow ? `One picture takes about ${Math.round(pace / 10) * 10} ms. After 100 ms without a picture the real box goes on to the next person. Work out as much as you can once in frame(), not 8000 times in voxel().`
+      : said ? `Your program says: ${said}` : 'Changes show up as you type.');
+  $('codeStatus').classList.toggle('bad', Boolean(fault));
+  $('codeStatus').classList.toggle('slow', slow && !fault);
+  if (fault) $('editor').open = true;
+}
+function watchPace(ms) {
+  pace += (ms - pace) * 0.15;
+  const slow = pace > (about.slow ? 80 : 100);
+  if (slow !== about.slow) codeStatus({ slow });
 }
 
 // settings
@@ -281,7 +351,7 @@ function showSettings() {
   $('paint').options[0].disabled = !coloured;
   $('paint').options[0].textContent = `Colours from the ${film ? 'camera' : 'file'}`;
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
-  $('colourRow').hidden = p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
+  $('colourRow').hidden = p.lang ? true : p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }
 for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint']) {
   $(key).value = settings[key];
@@ -409,8 +479,11 @@ $('send').onclick = () => (live ? stop() : start());
 
 showSettings();
 startEngine();
-engine.postMessage({ type: 'thumbs', list: PATTERNS.filter(p => p.code).map(p => ({ id: p.id, code: p.code, ...p.thumb, options: { ...optionsOf(p), ...p.thumb?.options } })) });
-choose(true);
+engine.postMessage({ type: 'thumbs', list: PATTERNS.filter(p => p.code && !p.lang).map(p => ({ id: p.id, code: p.code, ...p.thumb, options: { ...optionsOf(p), ...p.thumb?.options } })) });
+window.name = 'voxelbox'; // links on the learning page come back to this tab
+const link = new URL(location), wanted = link.searchParams.get('example');
+if (wanted !== null) { link.searchParams.delete('example'); history.replaceState(null, '', link); }
+if (EXAMPLES.some(e => e.id === wanted)) useExample(wanted); else choose(true);
 idle();
 let version;
 async function checkServer() { // reload when the app's own files change
