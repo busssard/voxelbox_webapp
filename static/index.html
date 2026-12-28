@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>VoxelBox</title>
 <meta name="description" content="Make animations for the VoxelBox, a cube of 8000 LEDs, and see them live in 3D.">
+<script src="skins.js"></script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="code.css">
+<link rel="stylesheet" href="sandbox.css">
 </head>
 <body>
 <main>
@@ -24,20 +26,51 @@
     </button>
     <div id="pad" role="group" aria-label="Game keys" hidden>
       <button data-key="pause" id="pause" aria-keyshortcuts="P">Pause</button>
+      <button data-key="pour" id="pour" aria-keyshortcuts="Space" hidden>Pour</button>
       <button data-key="up" aria-label="Turn up" aria-keyshortcuts="ArrowUp W">▲</button>
       <button data-key="left" aria-label="Turn left" aria-keyshortcuts="ArrowLeft A">▲</button>
       <button data-key="down" aria-label="Turn down" aria-keyshortcuts="ArrowDown S">▲</button>
       <button data-key="right" aria-label="Turn right" aria-keyshortcuts="ArrowRight D">▲</button>
     </div>
+    <div id="halves" hidden><p id="half1"></p><p id="half2"></p></div>
     <p id="say" role="status"></p>
   </div>
+  <section class="bar" id="sandbox" aria-label="Materials and tools" hidden>
+    <div id="palette" role="radiogroup" aria-label="What to pour"></div>
+    <div class="tools">
+      <div class="tools">
+        <span id="brush" role="radiogroup" aria-label="Size of the brush">
+          <button data-size="1" role="radio" aria-checked="false" aria-label="1 cell wide"></button>
+          <button data-size="3" role="radio" aria-checked="true" aria-label="3 cells wide"></button>
+          <button data-size="5" role="radio" aria-checked="false" aria-label="5 cells wide"></button>
+        </span>
+        <button id="tapTool" class="quiet" aria-pressed="false">Leave a tap open</button>
+        <button id="closeTaps" class="quiet" data-order="closeTaps" hidden>Close all taps</button>
+        <button class="quiet" data-order="shake">Shake</button>
+        <button class="quiet" data-order="turn">Turn over</button>
+        <button id="tilt" class="quiet" aria-pressed="false" hidden>Tilt the device</button>
+        <button id="hold" class="quiet">Pause</button>
+        <button id="oneStep" class="quiet" data-order="step" hidden>One step</button>
+        <button id="showKeys" class="quiet" aria-pressed="false">Keys</button>
+      </div>
+      <div class="tools" role="group" aria-label="Start again with">
+        <button class="quiet" data-world="volcano">Volcano</button>
+        <button class="quiet" data-world="garden">Rainy garden</button>
+        <button class="quiet" data-world="hourglass">Hourglass</button>
+        <button class="quiet" data-order="empty">Empty the box</button>
+      </div>
+    </div>
+  </section>
   <section class="bar" id="duel" aria-label="Play against someone" hidden>
-    <button id="duelGo">Look for an opponent</button>
+    <div class="choices">
+      <button id="duelGo">Look for an opponent</button>
+      <button id="duelAgain" class="quiet" hidden>Play again</button>
+      <button id="duelLocal" class="quiet">Two players on this device</button>
+    </div>
     <div>
       <p id="duelStatus" role="status"></p>
       <p id="duelNote"></p>
     </div>
-    <button id="duelAgain" class="quiet" hidden>Play again</button>
   </section>
   <section class="bar send" aria-label="Send to the box">
     <button id="send">Send to the box</button>
@@ -56,6 +89,7 @@
 </main>
 <aside>
   <h1><img src="logo.svg" alt="VoxelBox"></h1>
+  <label id="skinRow">Skin <select id="skin"></select></label>
   <div id="patterns" role="radiogroup" aria-label="Pattern"></div>
   <div id="cameraBox" class="settings" hidden>
     <button id="cameraGo" class="quiet wide">Start camera</button>
@@ -87,6 +121,25 @@
     <label id="brightnessRow">Brightness <output id="brightnessOut"></output><input id="brightness" type="range" min="0.1" max="1" step="0.01"></label>
     <label id="colourRow">Colour <input id="colour" type="color"></label>
   </div>
+  <details id="midi">
+    <summary>MIDI controller</summary>
+    <div class="settings">
+      <p class="hint">Play and change the settings with the keys, pads, knobs and faders of a MIDI device.</p>
+      <button id="midiGo" class="quiet wide">Connect a MIDI device</button>
+      <p id="midiState" role="status" hidden></p>
+      <div id="midiBody" class="settings" hidden>
+        <ul id="midiDevices" aria-label="Connected devices"></ul>
+        <p id="midiLast"><span id="midiName"></span><span id="midiDoes"></span></p>
+        <div id="midiAssign">
+          <label for="midiAction">Assign a control</label>
+          <select id="midiAction"></select>
+          <p id="midiNews" role="status"></p>
+          <button id="midiStop" class="quiet" hidden>Cancel</button>
+        </div>
+        <button id="midiOff">Disconnect</button>
+      </div>
+    </div>
+  </details>
   <section id="board" aria-labelledby="boardTitle">
     <h2 id="boardTitle">Other people</h2>
     <div id="boardBody" hidden>

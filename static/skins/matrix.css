@@ -1,0 +1,45 @@
+/* Matrix: a green terminal. One colour, square corners, and whatever is chosen is shown the other way round. */
+@font-face { font-family: VT323; src: url(../fonts/VT323.woff2); size-adjust: 125%; }
+:root[data-skin=matrix] {
+  --font: VT323, monospace; --round: 0;
+  --hall: #010a04; --panel: #02120a; --raised: #0b3a1d; --text: #b9f8c8; --soft: #74cf8e;
+  --truss: #e6ffec; --stop: #ff9d8c; --line: #2a9d52; --pink: #4be07e; --violet: #2a9d52;
+  --sunset: linear-gradient(#4be07e 0 0); --neon: linear-gradient(var(--line) 0 0); --title: linear-gradient(#4be07e 0 0);
+  --ink: #00180a; --box: #03200f; --box-over: #0b3a1d; --field: #010a04; --tile: linear-gradient(#010a04 0 0);
+  --bar: #02120a; --side: repeating-linear-gradient(#02120a 0 2px, #020e08 2px 4px);
+
+  h1 { max-width: 290px; background: linear-gradient(#d9ffe3, #4be07e 45%, #1c7c3d); mask: url(../logo.svg) center / 100% no-repeat; }
+  h1 img { opacity: 0; }
+  aside { border-left: 3px double var(--line); }
+  main > .bar { border-top: 3px double var(--line); }
+  main > .bar ~ .bar { border-top: 0; background: var(--bar); }
+
+  /* buttons stand in brackets */
+  .quiet { border-color: transparent; background: var(--fill, var(--box)); color: var(--pink); }
+  .quiet::before { content: '[ '; content: '[ ' / ''; }
+  .quiet::after { content: ' ]'; content: ' ]' / ''; }
+  .quiet:hover, #patterns button[aria-checked=true] { background: var(--pink); color: var(--ink); box-shadow: none; }
+  #patterns button:hover:not([aria-checked=true]) { background: var(--raised); }
+  #send, #duelGo:not(.quiet) { box-shadow: none; }
+  #send.live { background: #e6ffec; color: var(--ink); outline: 1.5px solid var(--pink); outline-offset: 3px; }
+  #status::after { content: '\2588'; content: '\2588' / ''; margin-left: 4px; color: var(--pink); }
+  #status.bad::after { color: var(--stop); }
+
+  #patterns canvas { outline: 1px solid var(--line); }
+  #patterns [data-id=model] canvas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52' fill='none' stroke='%234be07e' stroke-width='2'%3E%3Cpath d='M8 18h26v26H8zM18 8h26v26M8 18L18 8M34 18L44 8M34 44l10-10'/%3E%3C/svg%3E"); }
+  #patterns [data-id=script] canvas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52'%3E%3Cpath d='M10 14h4v4h4v4h4v4h-4v4h-4v4h-4v-4h4v-4h4v-4h-4v-4h-4zM26 34h14v4H26z' fill='%234be07e'/%3E%3C/svg%3E"); }
+
+  input[type=range]::-webkit-slider-runnable-track { height: 2px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 9px); }
+  input[type=range]::-moz-range-track { height: 2px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 9px); }
+  input[type=range]::-webkit-slider-thumb { width: 10px; height: 20px; margin-top: -9px; border-radius: 0; box-shadow: none; }
+  input[type=range]::-moz-range-thumb { width: 10px; height: 20px; border-radius: 0; box-shadow: none; }
+  input[type=checkbox]:checked { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 5l10 10M15 5L5 15' stroke='%234be07e' stroke-width='2.5'/%3E%3C/svg%3E") center / 18px var(--field); }
+  #handle { background: #ffe45e; box-shadow: none; } /* the text calls it the yellow handle */
+  .pong #pad [data-key] { background: var(--raised); }
+
+  #board .me { background: var(--raised); }
+  textarea, dialog code, .codewindow { font-family: var(--font); }
+  dialog { border: 3px double var(--line); background: var(--panel); box-shadow: none; }
+  dialog::backdrop { background: rgb(1 10 4 / .85); }
+  body.drop::after { background: rgb(1 10 4 / .88); }
+}
