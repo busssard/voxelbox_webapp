@@ -43,7 +43,8 @@ main > .bar ~ .bar { border-top: 0; background: #150631; }
 #duel { padding-bottom: 0; flex-wrap: wrap; gap: 8px 20px; }
 #duel > div { flex: 1 1 300px; }
 #duel > .choices { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 8px; }
-#duelGo, #duelAgain, #duelLocal { padding: 12px 16px; }
+#duelGo, .choices .quiet { padding: 12px 16px; }
+.choices label { align-self: center; color: var(--soft); }
 #duelGo:not(.quiet) { font-size: 16px; }
 #duelStatus { font-weight: 600; font-variant-numeric: tabular-nums; }
 #duelNote { color: var(--soft); font-size: 15px; }

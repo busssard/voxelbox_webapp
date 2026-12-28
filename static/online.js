@@ -6,7 +6,7 @@
 export const RELAYS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://offchain.pub', 'wss://relay.nostr.net', 'wss://nostr.bitcoiner.social'];
 export const MAX_SCORE = 2665; // the box has 8000 LEDs, the snake starts with 4 and grows by 3
 const APP = 'voxelbox-snake', BOARDS = ['walls', 'open'];
-const LOOK = 'voxelbox-pong', CALL = 'voxelbox-pong-call'; // someone looks for an opponent, and a sealed message from one player to another
+const LOOK = 'voxelbox-pong', FOUR = 'voxelbox-pong-four', CALL = 'voxelbox-pong-call'; // someone looks for an opponent, or for a game of four, and a sealed message from one player to another
 const SCORE = 38512; // not in the official registry of kinds; a relay keeps one per player and board, the newest
 const HERE = 27078; // ephemeral, relays pass it on and forget it: whether someone plays, and since when they send to the box
 const SINCE = 1796083200; // December 2026, there was no leaderboard before
@@ -45,6 +45,7 @@ export const drafts = { // the only four things this page ever sends
   here: (playing, sending, at, box) => ({ created_at: at, kind: HERE, tags: [['d', APP]], // sending: when it started, in seconds, or 0. box: length of the real queue, if known
     content: JSON.stringify({ playing, sending: sending && Math.min(at, Math.max(sending, at - LONGEST)), ...(isCount(box) ? { box } : {}) }) }),
   look: (looking, at) => ({ created_at: at, kind: HERE, tags: [['d', LOOK]], content: JSON.stringify({ looking }) }),
+  lookFour: (found, at) => ({ created_at: at, kind: HERE, tags: [['d', FOUR]], content: JSON.stringify({ looking: found >= 0, found: Math.max(0, found) }) }), // found: how many are with this player already
   call: (to, sealed, at) => ({ created_at: at, kind: HERE, tags: [['d', CALL], ['p', to]], content: sealed }),
 };
 
@@ -88,6 +89,9 @@ export async function readEvent(e, now = seconds()) {
   } else if (e.kind === HERE && about === LOOK) {
     if (Math.abs(now - e.created_at) > STALE || typeof c?.looking !== 'boolean') return null;
     got = { player: e.pubkey, looking: c.looking, at: e.created_at };
+  } else if (e.kind === HERE && about === FOUR) {
+    if (Math.abs(now - e.created_at) > STALE || typeof c?.looking !== 'boolean' || ![0, 1, 2, 3].includes(c.found)) return null;
+    got = { player: e.pubkey, looking: c.looking, found: c.found, at: e.created_at };
   } else if (e.kind === HERE && about === CALL) {
     const to = e.tags.find(t => t[0] === 'p')?.[1];
     if (Math.abs(now - e.created_at) > STALE || !isHex(to, 64)) return null;
@@ -112,7 +116,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     link.left = BURST; link.at = Date.now();
     ws.onopen = () => {
       ws.send(JSON.stringify(['REQ', 'snake', ...BOARDS.map(b => ({ kinds: [SCORE], '#d': [`${APP}-${b}`], limit: 250 })),
-        { kinds: [HERE], '#d': [APP, LOOK], since: seconds() - HEARD, limit: 100 }]));
+        { kinds: [HERE], '#d': [APP, LOOK, FOUR], since: seconds() - HEARD, limit: 100 }]));
       listen(link);
     };
     ws.onclose = () => drop(link);
@@ -168,8 +172,9 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
       for (const [player, p] of lookers) if (p.at < seconds() - 2 * STALE) lookers.delete(player);
       if (lookers.get(got.player)?.at >= got.at || (lookers.size >= PLAYERS && !lookers.has(got.player))) return false;
       const until = got.looking ? (live ? seconds() : got.at) + LOOKING : 0;
-      lookers.set(got.player, { at: got.at, until });
-      if (!searches.has(got.player) && (!got.looking || until > seconds())) meeting?.looks(got.player, got.looking);
+      lookers.set(got.player, { at: got.at, until, found: got.found });
+      const same = Boolean(meeting?.four) === (got.found !== undefined); // the other one looks for the same kind of game
+      if (same && !searches.has(got.player) && (!got.looking || until > seconds())) meeting?.looks(got.player, got.looking, got.found);
       return true;
     }
     if (got.board) {
@@ -184,6 +189,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     heard.set(got.player, { ...got, until: (live ? seconds() : got.at) + HEARD }); // a player's clock may be a little off
     return true;
   }
+  const onLookout = kind => [...lookers].filter(([player, p]) => p.until > seconds() && !searches.has(player) && kind(p)).map(([, p]) => p);
   const present = () => [...heard.values()].filter(p => p.until > seconds() && p.player !== mine);
   const ranked = board => [...best[board].values()].sort((a, b) => b.score - a.score || a.at - b.at);
 
@@ -205,17 +211,19 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
       const list = present().filter(p => p.sending), before = list.filter(p => p.sending < since || (p.sending === since && p.player < mine));
       return { sending: list.length + (since ? 1 : 0), place: since ? before.length + 1 : 0 };
     },
-    looking: () => [...lookers].filter(([player, p]) => p.until > seconds() && !searches.has(player)).length,
+    looking: () => onLookout(p => p.found === undefined).length,
+    lookingFour: () => onLookout(p => p.found !== undefined).reduce((sum, p) => sum + 1 + p.found, 0), // with those who are in a group already
     // Looking for an opponent, with a new key every time: it does not lead to the name on the leaderboard, and an old invitation reaches nobody.
     // looks(player, looking) is called when someone else starts, goes on or stops looking, heard(player, message) for a message to oneself.
-    async meet({ looks, heard }) {
+    // With four: true for a game of four, look(found) tells how many are there already, look(-1) that the search is over.
+    async meet({ looks, heard, four = false }) {
       const { etc, schnorr } = await lib(), own = newSecret(), me = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(own)));
-      const mine = meeting = { me, secret: own, looks, heard };
+      const mine = meeting = { me, secret: own, looks, heard, four };
       searches.add(me);
       links.forEach(listen);
       return {
         me,
-        look: async on => (await send(at => drafts.look(on, at), own)).go(),
+        look: async on => (await send(at => (four ? drafts.lookFour : drafts.look)(on, at), own)).go(),
         call: async (to, message) => { const sealed = await seal(own, to, message); (await send(at => drafts.call(to, sealed, at), own)).go(); },
         leave() {
           if (meeting !== mine) return;

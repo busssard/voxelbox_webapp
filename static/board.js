@@ -17,7 +17,7 @@ export function createBoard($, store) {
   const unsent = () => [shown, 'walls', 'open'].find(open);
 
   function update() {
-    $('board').hidden = !on || !now.snake && !$('boardPong').textContent; // only where there is something to show
+    $('board').hidden = !on || !now.snake && !$('boardPong').textContent && !$('boardFour').textContent; // only where there is something to show
     $('boardOn').hidden = on; $('boardOff').hidden = !on; $('boardBody').hidden = !on; $('boardSnake').hidden = !now.snake;
     put('boardTitle', on && now.snake ? `Leaderboard ${TITLES[shown]}` : 'Other people');
     $('queue').hidden = !link && !told;
@@ -26,8 +26,9 @@ export function createBoard($, store) {
     put('queueCount', ready ? String(real ?? counted.sending) : '?');
     put('queuePlace', !ready ? 'in the queue, connecting' : real === undefined ? `sending from this page${place ? `, you are number ${place}` : ''}` : place ? `in the queue, you are number ${place}` : 'in the queue');
     if (!link) return;
-    const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), looking = link.looking();
+    const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), looking = link.looking(), four = link.lookingFour();
     put('boardPong', state !== 'ready' || !looking ? '' : `${looking === 1 ? '1 person is' : `${looking} people are`} looking for an opponent in Pong`);
+    put('boardFour', state !== 'ready' || !four ? '' : `${four === 1 ? '1 person is' : `${four} people are`} looking for a game of four in Pong`);
     put('boardPlayers', state !== 'ready' ? '' : !playing ? 'Nobody else is playing right now'
       : playing === 1 ? `1 other person is playing${onBox ? ', on the real box' : ''}`
         : `${playing} others are playing${onBox ? `, ${onBox === 1 ? 'one' : onBox} of them on the real box` : ''}`);
