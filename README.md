@@ -27,6 +27,23 @@ Every design goes into `static/patterns.js`: one entry with `id`, `name` and `co
 
 A preset can have its own checkboxes: `options: [{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }]`. The code reads `options.wrap` whenever it needs it, so a tick works at once and nothing restarts. The page remembers it, and shows the checkbox only while the code uses the option.
 
+## Leaderboard and players
+
+Below the settings of Snake, a button shows the leaderboard and who is playing right now. There is no server of our own behind it: the page uses several public [Nostr](https://github.com/nostr-protocol/nips) relays at the same time, which are free servers run by other people. If one fails, the others are enough.
+
+* **Nothing connects before the button is pressed.** After that the relays see the visitor's IP address and the address of this page. The choice is remembered and can be switched off again.
+* **Public:** the name and score, once "Publish my score" is pressed, and while playing a sign of life every 20 seconds that says whether the game also runs on the real box. Relays keep scores, perhaps for years, and nobody can promise that they delete them. Signs of life are only passed on, whoever is silent for 45 seconds is no longer shown.
+* **Identity:** a random key in the browser's storage. Whoever clears it starts as a new player.
+* **Two boards**, with and without walls. A game counts as without walls if the option was on at any moment. Games below normal speed, and games with changed Snake code, do not count.
+* **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665, then the box is full), a sensible date and a clean name. It is a board among friends, not proof.
+* Relays return the newest entries, not the best. Each is asked for the last 250 per board, so with many more players old good scores can drop out.
+
+The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 30078 (scores) and 27078 (signs of life) without login. Since September 2026 the rules for kind 30078 ([NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)) recommend that relays show it only to its author. The relays in the list did not do that in December 2026. If they start to, the board stays empty; then change the constant `SCORE` to another free number from 30000 to 39999, which starts a new board.
+
+`static/online.js` is the only file that knows about relays, `static/board.js` is the panel. Another service only has to offer the same `connect()`.
+
+A game takes part by calling `score(points, over)`: `score(0)` at the start, `score(points)` when it changes, `score(points, true)` at the end. The board itself is only for Snake.
+
 ## Good to know
 
 * One frame is one UDP packet of 24000 bytes, byte offset `(x + y*20 + z*400)*3`. 30 frames per second use about 44 MB per minute.
@@ -38,9 +55,10 @@ A preset can have its own checkboxes: `options: [{ id: 'wrap', label: 'Fly throu
 ## Tests
 
 ```shell
-node tests/test.mjs
+node tests/test.mjs    # patterns, Snake, 3D files
+node tests/online.mjs  # leaderboard and players, with relays on this computer only
 ```
 
 ## Sources
 
-Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Font: Familjen Grotesk, SIL Open Font License (`static/font-LICENSE.txt`).
+Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Font: Familjen Grotesk, SIL Open Font License (`static/font-LICENSE.txt`). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).
