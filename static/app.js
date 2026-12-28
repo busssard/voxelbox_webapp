@@ -1,5 +1,6 @@
 import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
+import { createBoard } from './board.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
@@ -15,6 +16,7 @@ if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
 const codeOf = p => store.get('code:' + p.id, p.code);
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
+const board = createBoard($, store); // leaderboard and players
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // preview
@@ -35,17 +37,21 @@ function startEngine() {
   engine = new Worker('engine.js', { type: 'module' });
   engine.onmessage = onEngine;
   lastFrame = performance.now();
+  board.report(null);
   pushSettings();
 }
 function pushSettings() {
   engine.postMessage({ type: 'set', values: { fps: FPS, speed: settings.speed, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live,
     model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run, server: SERVER } });
+  const p = current();
+  board.sync({ snake: p.id === 'snake', edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
 }
 function onEngine({ data: m }) {
   if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); }
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') $('say').textContent = m.text;
-  else if (m.type === 'codeOk') codeStatus('');
+  else if (m.type === 'score') board.report(m);
+  else if (m.type === 'codeOk') { codeStatus(''); board.report(null); }
   else if (m.type === 'codeError') codeStatus(m.text, true);
   else if (m.type === 'sent') showSent(m.sent, m.other);
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);

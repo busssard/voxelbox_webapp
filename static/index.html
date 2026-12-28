@@ -56,6 +56,27 @@
     <label id="colourRow">Colour <input id="colour" type="color"></label>
     <div id="options"></div>
   </div>
+  <section id="board" aria-labelledby="boardTitle" hidden>
+    <h2 id="boardTitle">Leaderboard</h2>
+    <div id="boardAsk">
+      <button id="boardOn" class="quiet wide">Show leaderboard and players</button>
+      <p>Your IP address, that you are playing, and the name and scores you publish then reach public servers run by others.</p>
+    </div>
+    <div id="boardBody" hidden>
+      <p id="boardPlayers" role="status" hidden></p>
+      <table aria-labelledby="boardTitle"><tbody id="boardList"></tbody></table>
+      <p id="boardState" role="status" hidden></p>
+      <form id="boardForm" hidden>
+        <p id="boardBest"></p>
+        <label>Name <input id="playerName" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
+        <button id="boardPublish" class="quiet wide">Publish my score</button>
+        <p>Published scores are public and may stay on those servers.</p>
+      </form>
+      <p id="boardResult" role="status" hidden></p>
+      <p id="boardRule" hidden></p>
+      <button id="boardOff">Switch off leaderboard and players</button>
+    </div>
+  </section>
   <details id="editor">
     <summary>Edit the code</summary>
     <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Pattern code"></textarea>
