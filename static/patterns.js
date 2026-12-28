@@ -1,4 +1,5 @@
 import { EXAMPLES } from './examples.js';
+import { ROCKS } from './rocks.js';
 
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
@@ -451,6 +452,7 @@ function voxel(x, y, z) { return world.voxel(x, y, z); }
 function hear(message) { world.hear(message); }
 function key(name) { world.key(name); }
 function release(name) { world.release(name); }` },
+  { id: 'rocks', name: 'Rock belt', view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
   { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'across', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
     { id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'On the front'], ['letters', 'Letter by letter']], default: 'around' },

@@ -106,7 +106,7 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 #cameraInfo.bad { color: var(--stop); }
 .camera .file { display: none; }
 #say { position: absolute; left: 20px; right: 20px; bottom: 14px; text-align: center; font-size: 19px; font-weight: 600; pointer-events: none; text-shadow: 0 1px 6px var(--hall); text-wrap: balance; }
-.pong #labels span { display: none; }
+.pong #labels span, .flight #labels span { display: none; }
 body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 32px; font-weight: 700;
   background: rgb(14 4 37 / .88); box-shadow: inset 0 0 0 6px var(--pink); }
 [hidden] { display: none !important; }
@@ -196,7 +196,7 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
 #pad [data-key=down] { grid-area: down; rotate: 180deg; background: #00bfcc; color: #13112a; }
 #pad [data-key=left] { grid-area: left; rotate: -90deg; background: #990000; }
 #pad [data-key=right] { grid-area: right; rotate: 90deg; background: #008000; }
-.pong #pad [data-key], .sandbox #pad [data-key]:not([id]) { background: linear-gradient(180deg, #5a25a0, #2a0f58); color: var(--text); touch-action: none; } /* held down, so no scrolling from here */
+.pong #pad [data-key], .flight #pad [data-key], .sandbox #pad [data-key]:not([id]) { background: linear-gradient(180deg, #5a25a0, #2a0f58); color: var(--text); touch-action: none; } /* held down, so no scrolling from here */
 
 #pad #pour { grid-area: pour; }
 #pad #pause { grid-area: pause; }
