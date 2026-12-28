@@ -6,7 +6,7 @@
 export const RELAYS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://offchain.pub', 'wss://relay.nostr.net', 'wss://nostr.bitcoiner.social'];
 export const MAX_SCORE = 2665; // the box has 8000 LEDs, the snake starts with 4 and grows by 3
 const APP = 'voxelbox-snake', BOARDS = ['walls', 'open'];
-const SCORE = 30078; // NIP-78: a relay keeps one per player and board, the newest
+const SCORE = 38512; // not in the official registry of kinds; a relay keeps one per player and board, the newest
 const HERE = 27078; // ephemeral, relays pass it on and forget it: whether someone plays, and since when they send to the box
 const SINCE = 1796083200; // December 2026, there was no leaderboard before
 const HEARD = 45, STALE = 60, AHEAD = 900, LONGEST = 86400; // seconds: shown without a sign of life, oldest such sign, clocks that run fast, longest time in the queue

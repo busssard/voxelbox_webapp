@@ -27,7 +27,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 // event ids: this one was computed with Python, hashlib.sha256(json.dumps([...], separators=(',', ':'), ensure_ascii=False).encode())
 {
-  const e = { pubkey: 'f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9', created_at: 1800000000, kind: 30078, tags: [['d', 'voxelbox-snake-walls']], content: '{"name":"Zoë \\"Z\\" 蛇","score":12}' };
+  const e = { pubkey: 'f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9', created_at: 1800000000, kind: 38512, tags: [['d', 'voxelbox-snake-walls']], content: '{"name":"Zoë \\"Z\\" 蛇","score":12}' };
   check('event id', await eventId(e) === '9967bfc3acd8a55a712188ae9dc4c6d695b4df2bfca1083ca563006c742e9d4f');
 }
 
@@ -81,7 +81,7 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
 
 // several relays at once
 {
-  const [a, b, c] = [await startRelay(), await startRelay(), await startRelay({ accept: e => e.kind !== 30078 })], dead = 'ws://127.0.0.1:9';
+  const [a, b, c] = [await startRelay(), await startRelay(), await startRelay({ accept: e => e.kind !== 38512 })], dead = 'ws://127.0.0.1:9';
   const later = (secret, name, score, s) => sign(secret, drafts.score('walls', name, score, t - 50 + s));
   a.pass(await later(bob, 'Bob', 5, 0)); b.pass(await later(bob, 'Bob', 9, 10)); b.pass(await later(cat, 'Cat', 7, 0));
   a.pass({ ...good, content: good.content.replace('12', '99') }); b.pass(await sign(cat, drafts.score('open', 'Cat', 30, t)));

@@ -39,7 +39,7 @@ A button below the settings shows who is playing Snake, the leaderboard, and how
 * **The queue** next to the send button counts people who use this page and pressed the button, whatever pattern they send, in the order they started. The box itself reports nothing, so people who send in another way are missing. The number is only a guide: the box plays one sender for 1800 frames (1 minute) and then goes on to the next, and nobody is kept from sending.
 * Relays return the newest entries, not the best. Each is asked for the last 250 per board, so with many more players old good scores can drop out.
 
-The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 30078 (scores) and 27078 (signs of life) without login. Since September 2026 the rules for kind 30078 ([NIP-78](https://github.com/nostr-protocol/nips/blob/master/78.md)) recommend that relays show it only to its author. The relays in the list did not do that in December 2026. If they start to, the board stays empty or the relay refuses the page; then change the constant `SCORE` to another free number from 30000 to 39999, which starts a new board.
+The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 38512 (scores) and 27078 (signs of life) without login. 38512 is a free number of our own, not in the [registry of kinds](https://github.com/nostr-protocol/registry-of-kinds) in December 2026. Changing the constant `SCORE` starts an empty board.
 
 `static/online.js` is the only file that knows about relays, `static/board.js` is the panel. Another service only has to offer the same `connect()`.
 
