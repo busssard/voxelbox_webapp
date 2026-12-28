@@ -7,7 +7,7 @@ const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, 
 
 const colour = [1, 0.3, 0.1], options = {}; // both change while a pattern runs
 const state = { fps: 30, speed: 1, paused: false, brightness: 0.8, sending: false, server: '', model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
-let program = null, t = 0, next = 0, inFlight = 0, listening = 0, number = 0;
+let program = null, t = 0, next = 0, inFlight = 0, number = 0;
 
 const table = new Uint8Array(1025);
 function buildTable() {
@@ -88,29 +88,36 @@ function modelProgram(vol) {
 
 const DARK = { render: () => new Uint8Array(LEDS * 3) };
 
-// Python from the code window. While a script on this computer sends, its frames are shown instead, exactly as they arrive.
-async function pythonProgram(code, listen, id) {
-  let frame = null, at = 0, told = 0, seq = 0;
-  const print = text => { if (id === listening && performance.now() - told > 250) { told = performance.now(); postMessage({ type: 'print', text: String(text).slice(0, 200) }); } };
+// Python from the code window
+let editing = 0;
+async function pythonProgram(code, id) {
+  let told = -1000;
+  const print = text => { if (id === editing && performance.now() - told > 250) { told = performance.now(); postMessage({ type: 'print', text: String(text).slice(0, 200) }); } };
   const { compilePython } = await import('./python.js'), picture = await compilePython(code, print);
-  if (listen) (async () => {
-    while (id === listening) {
-      try {
-        const r = await fetch(state.server + '/incoming?after=' + seq), data = new Uint8Array(await r.arrayBuffer());
-        if (id !== listening) return;
-        const next = +r.headers.get('X-Seq');
-        if (data.length && seq) { frame = data; at = performance.now(); } // the first answer may be an old frame
-        seq = next || seq || 1;
-      } catch { await new Promise(done => setTimeout(done, 1000)); }
-    }
-  })();
-  let outside = false;
-  return { render(time) {
-    const now = performance.now() - at < 1500 && frame;
-    if (outside !== Boolean(now)) { outside = Boolean(now); postMessage({ type: 'say', text: outside ? 'Showing the script that runs on your computer' : '' }); }
-    return now ? now.slice() : picture(time).map(v => table[v * 1024 / 255 | 0]);
-  } };
+  return { render: time => picture(time).map(v => table[v * 1024 / 255 | 0]) };
 }
+
+// While a script on this computer sends, its frames are shown instead, exactly as they arrive, whatever the code window says.
+const script = { ear: 0, on: false, shown: false, frame: null, at: 0 };
+async function hear() {
+  const id = ++script.ear;
+  let seq = 0;
+  script.on = true;
+  while (id === script.ear) {
+    try {
+      const r = await fetch(state.server + '/incoming?after=' + seq), data = new Uint8Array(await r.arrayBuffer());
+      if (id !== script.ear) return;
+      if (data.length && seq) { script.frame = data; script.at = performance.now(); } // the first answer may be an old frame
+      seq = +r.headers.get('X-Seq') || seq || 1;
+    } catch { await new Promise(done => setTimeout(done, 1000)); }
+  }
+}
+function fromScript() {
+  const now = script.on && script.frame && performance.now() - script.at < 1500;
+  if (script.shown !== Boolean(now)) { script.shown = Boolean(now); postMessage({ type: 'say', text: now ? 'Showing the script that runs on your computer' : '' }); }
+  return now && script.frame.slice();
+}
+function pythonOff() { editing++; script.ear++; script.on = script.shown = false; script.frame = null; }
 
 function render(p, time, dt) {
   if (p.render) return p.render(time, dt);
@@ -154,7 +161,7 @@ function tick() {
     try {
       const dt = state.paused ? 0 : state.speed / state.fps; // a pause keeps showing and sending the same picture
       t += dt;
-      const data = render(program, t, dt);
+      const data = fromScript() || render(program, t, dt);
       if (state.sending) send(data.slice());
       postMessage({ type: 'frame', data, ms: performance.now() - now }, [data.buffer]);
     } catch (e) {
@@ -182,20 +189,21 @@ onmessage = ({ data: m }) => {
   } else if (m.type === 'reset') {
     program?.model?.reset();
   } else if (m.type === 'model') {
-    listening++;
+    pythonOff();
     program = modelProgram(m.vol);
     postMessage({ type: 'thumb', id: 'model', flat: flatten(program.render(0, 0, { ...state.model, size: 1 })) });
   } else if (m.type === 'python') {
-    const id = ++listening;
-    program ??= DARK;
-    pythonProgram(m.code, m.listen, id).then(p => {
-      if (id !== listening) return;
+    script.shown = false; // the page forgets its message with every change
+    if (m.listen && !script.on) hear();
+    const id = ++editing;
+    pythonProgram(m.code, id).then(p => {
+      if (id !== editing) return; // there is newer code already
       program = p;
       if (m.restart) t = 0;
       postMessage({ type: 'codeOk' });
-    }, e => { if (id === listening) postMessage({ type: 'codeError', text: e.message, line: e.line }); }); // the last good version keeps running
+    }, e => { if (id === editing) postMessage({ type: 'codeError', text: e.message, line: e.line }); }); // the last good version keeps running
   } else if (m.type === 'code') {
-    listening++;
+    pythonOff();
     try {
       program = compile(m.code);
       program.game.live = true;
@@ -213,5 +221,6 @@ onmessage = ({ data: m }) => {
     }
   }
 };
+program = DARK;
 next = performance.now();
-tick();
+tick(); // the page now gets a picture all the time, also while something still loads
