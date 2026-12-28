@@ -29,8 +29,8 @@ function solid(game, o, deep, rows) { // one layer of a thing, 20 rows
       rows[y] |= bits(o.x + a - wide, o.x + a + wide);
     }
   } else if (deep > -1.2 && deep < 1.2 + (o.long || 0)) { // a wall does not turn, so every layer of it is looked at only once
-    const known = o.known ??= new Map(), k = o.long && deep > 0.5 ? Math.round(deep * 100) : Math.abs(deep) > 1.4 - NEARLY ? 'air' : 'wall';
-    if (!known.has(k)) known.set(k, Int32Array.from({ length: 20 }, (_, y) => { let m = 0; for (let x = 0; x < 20; x++) if (game.fill(o, x, y, deep) > NEARLY) m |= 1 << x; return m; }));
+    const known = o.known ??= new Map(), k = o.long && deep > 0.5 ? deep : 0;
+    if (!known.has(k)) known.set(k, Int32Array.from({ length: 20 }, (_, y) => { let m = 0; for (let x = 0; x < 20; x++) if (game.fill(o, x, y, k) > NEARLY) m |= 1 << x; return m; }));
     rows.set(known.get(k));
   }
 }
@@ -193,7 +193,8 @@ const LINEAR = 2.2, BRIGHT = 0.8; // as in engine.js
   const worst = { share: 0, seen: 0 }, hidden = [];
   for (let n = 1; n <= 4; n++) {
     const game = make(), low = new Float32Array(400).fill(9), high = new Float32Array(400).fill(-9), way = new Int8Array(400), turns = Array.from({ length: 400 }, () => []);
-    if (n % 2) game.start(true, n); else game.start(false, n); // half of them without anybody steering, so they crash
+    game.start(n % 2 === 1, n); // half of them without anybody steering, so they crash
+    if (n > 2) { game.set('things', []); game.set('wave', 11); game.launch(0); } // half of them at top speed
     for (let t = 0; t < 30; t += DT) {
       if (game.now.phase === 'over' && n === 1 && t > 25) game.key('up');
       const t0 = performance.now(); game.frame(t, DT); times.push(performance.now() - t0);

@@ -10,7 +10,7 @@ let failed = 0;
 const check = (name, ok, info = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, info); if (!ok) failed++; };
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const until = async (test, ms = 3000) => { const end = Date.now() + ms; while (!test() && Date.now() < end) await wait(10); return Boolean(test()); };
-const { connect, sign, eventId, readEvent, cleanName, newSecret, drafts, MAX_SCORE } = await import(dir + '/online.js');
+const { connect, sign, eventId, readEvent, cleanName, newSecret, drafts, MAX_SCORE, BOARDS } = await import(dir + '/online.js');
 const { schnorr, etc } = await import(dir + '/secp256k1.js');
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -78,6 +78,8 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   const told = await Promise.all([0, 200, undefined, 201, 'x'].map(async n => (await readEvent(await sign(ann, drafts.here(true, 0, t, n)))).box));
   check('the queue of the box is read from 0 to 200, and nothing else is sent', String(told) === '0,200,,,', String(told));
   const read = []; for (const [name, e] of Object.entries(wrong)) if (await readEvent(e).catch(() => 'threw') !== null) read.push(name);
+  const at = {}; for (const board of Object.keys(BOARDS)) for (const more of [0, 1]) at[board + more] = (await readEvent(await sign(ann, drafts.score(board, 'Ann', BOARDS[board].most + more, t))))?.board;
+  check('every board has its own highest score', Object.keys(BOARDS).every(b => at[b + 0] === b && !at[b + 1]) && new Set(Object.values(BOARDS).map(b => b.about)).size === 3, Object.entries(BOARDS).map(([b, { about, most }]) => `${b}: ${about}, up to ${most}`).join('; '));
   check('refuses wrong events', !read.length, read.length ? 'accepted: ' + read.join(', ') : Object.keys(wrong).join(', '));
   check('names', cleanName('  Ann \n Lee ') === 'Ann Lee' && cleanName('<b>Ann</b>') === 'bAnn/b' && cleanName('🐍'.repeat(20)) === '🐍'.repeat(16) && cleanName('a' + '\u0301'.repeat(30)).length < 4 && cleanName('\u200b\u202e') === '');
   const signs = ['a', 'é', 'e\u0301', '\u0301', '\u0327', ' ', '\n', '<', '\u200d', '🐍', '\ud800', '한', '\u1100', '\u1161', '蛇', '\u0338', '\u3000'];
@@ -91,12 +93,13 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   const [a, b, c] = [await startRelay(), await startRelay(), await startRelay({ accept: e => e.kind !== 38512 })], dead = 'ws://127.0.0.1:9';
   const later = (secret, name, score, s) => sign(secret, drafts.score('walls', name, score, t - 50 + s));
   a.pass(await later(bob, 'Bob', 5, 0)); b.pass(await later(bob, 'Bob', 9, 10)); b.pass(await later(cat, 'Cat', 7, 0));
-  a.pass({ ...good, content: good.content.replace('12', '99') }); b.pass(await sign(cat, drafts.score('open', 'Cat', 30, t)));
+  a.pass({ ...good, content: good.content.replace('12', '99') }); b.pass(await sign(cat, drafts.score('open', 'Cat', 30, t))); a.pass(await sign(cat, drafts.score('rocks', 'Cat', 3120, t)));
   a.pass(await sign(cat, drafts.here(true, now() - 5, t))); b.pass(await sign(bob, drafts.here(true, 0, t - 50)));
   const page = connect({ relays: [a.url, dead, b.url, c.url], secret: ann }), list = (p = page, board = 'walls') => p.top(board).map(r => r.name + r.score + (r.me ? '*' : '')).join(' ');
   check('starts as connecting', page.state === 'connecting');
   check('two relays are merged, best score per player, the forged one is ignored', await until(() => list() === 'Bob9 Cat7'), list());
   check('the board without walls is separate', await until(() => list(page, 'open') === 'Cat30'), list(page, 'open'));
+  check('and so is the one of Rock belt', await until(() => list(page, 'rocks') === 'Cat3120'), list(page, 'rocks'));
   check('ready although one relay is dead', page.state === 'ready');
   check('someone who played a moment ago shows at once, someone silent for 50 s does not', page.others().playing === 1 && page.others().onBox === 1, JSON.stringify(page.others()));
 
@@ -193,6 +196,16 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   check('saved Snake code without the call still runs', !old.includes('score(') && !reports().length && !inbox.some(m => m.type === 'codeError') && inbox.some(m => m.type === 'frame' && m.data.some(v => v)));
   run('let score = 0; const f = () => { score++; };\nfunction voxel() { f(); return [1, 0, 0]; } // the end'); await wait(50);
   check('saved code with its own variable called score still runs', !inbox.some(m => m.type === 'codeError') && inbox.some(m => m.type === 'frame' && m.data[0]));
+}
+{ // Rock belt in the real engine: only a flight that somebody began counts
+  const inbox = []; globalThis.postMessage = m => inbox.push(m);
+  const { code } = (await import(dir + '/patterns.js')).PATTERNS.find(p => p.id === 'rocks'), tell = m => globalThis.onmessage({ data: m }), reports = () => inbox.filter(m => m.type === 'score');
+  tell({ type: 'set', values: { speed: 3 } }); tell({ type: 'code', code, restart: true }); await wait(400);
+  check('the demo of Rock belt reports nothing', !reports().length && inbox.some(m => m.type === 'codeOk') && inbox.some(m => m.type === 'say' && /Press an arrow key/.test(m.text)));
+  tell({ type: 'key', name: 'up' }); await until(() => reports().at(-1)?.points > 2);
+  check('a key begins with 0 points, then they go up', reports()[0]?.points === 0 && !reports()[0].over && reports().at(-1).points > 2, reports().map(m => m.points).join(', '));
+  tell({ type: 'aim', player: 1, x: 0.5, y: 0.5 }); await until(() => reports().at(-1).over, 40000); // stays in the middle until it is hit three times
+  check('the end is reported once', reports().filter(m => m.over).length === 1 && reports().at(-1).points === Math.max(...reports().map(m => m.points)), JSON.stringify(reports().at(-1)));
 }
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

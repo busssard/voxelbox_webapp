@@ -1,25 +1,27 @@
-// Other people: the queue for the box in the corner of the picture, the players and the leaderboard of Snake, and who looks for an opponent in Pong. online.js talks to the servers.
+// Other people: the queue for the box in the corner of the picture, the players and the leaderboards of the games, and who looks for an opponent in Pong. online.js talks to the servers.
 // It connects when the page opens, unless the visitor switched it off.
-import { connect, cleanName, newSecret, MAX_SCORE } from './online.js';
+import { connect, cleanName, newSecret, BOARDS } from './online.js';
 
-const TITLES = { walls: 'with walls', open: 'without walls' };
+const GAMES = { snake: 'Snake', rocks: 'Rock belt' }; // presets with a leaderboard. Snake has two, the others one that is named like the preset
+const TITLES = { walls: ' with walls', open: ' without walls', rocks: '' }, UNITS = { walls: 'eaten', open: 'eaten', rocks: 'points' };
 const BEAT = 20000, CALM = 5000, AWAY = 60000, AGAIN = 30000; // ms: between signs of life, at least between two games, not playing any more after so long without a key, until a score is sent again
 
 export function createBoard($, store) {
   const best = store.get('online:best', {}); // per board: score is the own best, published what the others know
-  let on = store.get('online', true) !== false, now = { snake: false, edited: false, wrap: false, slow: false, live: false };
+  let on = store.get('online', true) !== false, now = { game: '', edited: false, wrap: false, slow: false, live: false };
   let link = null, timer = 0, soon = 0, checked = 0, game = null, shown = 'walls', since = 0, sent = { playing: false, since: 0, queue: undefined, at: 0 }; // since: when sending to the box began
   let told = null; // the queue as the box itself tells it, if server.py can ask it
-  let touched = 0, publishing = false, retry = 0, result = '', rows = '';
+  let late = false, touched = 0, publishing = false, retry = 0, result = '', rows = ''; // late: reports may still come from the preset before this one
 
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; $(id).hidden = !text; };
   const open = board => (best[board]?.score ?? 0) > (best[board]?.published ?? 0);
-  const unsent = () => [shown, 'walls', 'open'].find(open);
+  const unsent = () => [shown, ...Object.keys(BOARDS)].find(open);
+  const boardOf = wrap => (now.game === 'snake' ? (wrap ? 'open' : 'walls') : now.game);
 
   function update() {
-    $('board').hidden = !on || !now.snake && !$('boardPong').textContent && !$('boardFour').textContent; // only where there is something to show
-    $('boardOn').hidden = on; $('boardOff').hidden = !on; $('boardBody').hidden = !on; $('boardSnake').hidden = !now.snake;
-    put('boardTitle', on && now.snake ? `Leaderboard ${TITLES[shown]}` : 'Other people');
+    $('board').hidden = !on || !now.game && !$('boardPong').textContent && !$('boardFour').textContent; // only where there is something to show
+    $('boardOn').hidden = on; $('boardOff').hidden = !on; $('boardBody').hidden = !on; $('boardSnake').hidden = !now.game;
+    put('boardTitle', on && now.game ? `Leaderboard${TITLES[shown]}` : 'Other people');
     $('queue').hidden = !link && !told;
     const counted = link?.queue(since), real = told?.queue ?? link?.boxQueue(), ready = told || link?.state === 'ready'; // real: from the box, or counted among the visitors of this page
     const place = told ? now.live && told.position : real === undefined && counted?.place;
@@ -32,7 +34,7 @@ export function createBoard($, store) {
     put('boardPlayers', state !== 'ready' ? '' : !playing ? 'Nobody else is playing right now'
       : playing === 1 ? `1 other person is playing${onBox ? ', on the real box' : ''}`
         : `${playing} others are playing${onBox ? `, ${onBox === 1 ? 'one' : onBox} of them on the real box` : ''}`);
-    put('boardState', !now.snake ? '' : state === 'connecting' ? 'Connecting to the public servers' : state === 'unreachable' ? 'None of the servers can be reached right now, trying again'
+    put('boardState', !now.game ? '' : state === 'connecting' ? 'Connecting to the public servers' : state === 'unreachable' ? 'None of the servers can be reached right now, trying again'
       : top.length ? '' : 'No scores yet, be the first');
     if (rows !== (rows = JSON.stringify(top))) $('boardList').replaceChildren(...top.map((entry, i) => {
       const row = document.createElement('tr');
@@ -41,15 +43,15 @@ export function createBoard($, store) {
       if (entry.me) row.children[1].append(' (you)');
       return row;
     }));
-    put('boardBest', best[shown] ? `Your best ${TITLES[shown]}: ${best[shown].score} eaten` : '');
+    put('boardBest', best[shown] ? `Your best${TITLES[shown]}: ${best[shown].score} ${UNITS[shown]}` : '');
     put('boardResult', open(shown) || result ? result || 'Your score is sent as soon as a server can be reached.' : '');
-    put('boardRule', now.edited ? 'You changed the Snake code, so your games do not count here. Press "Undo my changes" below to take part again.'
+    put('boardRule', now.edited ? `You changed the ${GAMES[now.game]} code, so your games do not count here. Press "Undo my changes" below to take part again.`
       : now.slow || game?.slow ? 'Games below normal speed (1.00x) do not count here.' : '');
   }
 
   function pulse() { // tells the others when playing or sending starts or ends, and now and then in between
     checked = Date.now();
-    const playing = now.snake && Boolean(game && !game.over) && checked - touched < AWAY, quiet = checked - sent.at;
+    const playing = Boolean(now.game) && Boolean(game && !game.over) && checked - touched < AWAY, quiet = checked - sent.at;
     const queue = told?.queue; // every page that knows it passes it on, for visitors who cannot ask the box themselves
     if (link?.state === 'ready' && (since !== sent.since || (playing !== sent.playing ? quiet > CALM : (playing || since || told) && quiet > (queue === sent.queue ? BEAT : CALM)))) {
       sent = { playing, since, queue, at: checked };
@@ -111,8 +113,10 @@ export function createBoard($, store) {
     get link() { return link; },
     join() { store.set('online', on = true); follow(); return link; }, // for a button that needs the servers, also if they were switched off
     sync(values) { // settings that matter here
-      if (values.wrap !== now.wrap || values.snake !== now.snake) shown = values.wrap || (game && !game.over && game.used.wrap) ? 'open' : 'walls';
-      now = values;
+      const old = now;
+      now = { ...values, game: values.game in GAMES ? values.game : '' };
+      if (now.game !== old.game) late = true;
+      if (now.game && (late || now.wrap !== old.wrap)) shown = boardOf(now.wrap || (game && !game.over && game.used.wrap));
       since = now.live ? since || Math.floor(Date.now() / 1000) : 0;
       follow();
     },
@@ -123,9 +127,10 @@ export function createBoard($, store) {
     },
     frameSent() { if (Date.now() - checked > 1000) pulse(); }, // timers nearly stop in a hidden tab, sending does not
     report(m) { // from the running game, null when its program was replaced
+      if (!m) late = false; else if (late) return;
       game = m;
-      if (m) shown = m.used.wrap ? 'open' : 'walls';
-      const counts = m?.over && now.snake && !now.edited && !m.slow && Number.isInteger(m.points) && m.points <= MAX_SCORE;
+      if (m && now.game) shown = boardOf(m.used.wrap);
+      const counts = m?.over && now.game && !now.edited && !m.slow && Number.isInteger(m.points) && m.points <= BOARDS[shown].most;
       if (counts && m.points > (best[shown]?.score ?? 0)) {
         best[shown] = { ...best[shown], score: m.points };
         store.set('online:best', best);
