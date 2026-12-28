@@ -14,11 +14,13 @@
   <div class="stage">
     <canvas id="view" tabindex="0" aria-label="Preview of the box. Drag or use the arrow keys to turn it, scroll to zoom."></canvas>
     <div id="labels" aria-hidden="true"></div>
+    <div id="halo" aria-hidden="true"></div>
     <div id="pictures" hidden>
       <video id="mirror" aria-label="Your camera" muted playsinline></video>
       <canvas id="depthMap" role="img" aria-label="How near everything is: near is pink, far is cyan"></canvas>
     </div>
     <button id="front" class="quiet">Front view</button>
+    <p id="air" role="status" hidden></p>
     <p id="queue" role="status" hidden><strong id="queueCount"></strong> <span id="queuePlace"></span></p>
     <button id="handle" hidden aria-label="Turn the model. Drag it, or use the arrow keys, 5 degrees per step">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 4h-2v5h5V9l4 3-4 3v-2h-5v5h2l-3 4-3-4h2v-5H6v2l-4-3 4-3v2h5V6H9z"/></svg>

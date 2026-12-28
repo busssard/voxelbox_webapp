@@ -66,8 +66,9 @@ function onEngine({ data: m }) {
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
   else if (m.type === 'print') codeStatus({ said: m.text });
   else if (m.type === 'codeError') codeStatus({ fault: m });
-  else if (m.type === 'sent') { if (live) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
+  else if (m.type === 'sent') { if (live && !told) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
+  else if (m.type === 'queue') { if (live) hear(told = m.status); }
   else if (m.type === 'again') { if (live) status(`The connection to the box broke${m.text ? `, it says "${m.text}"` : ''}. Connecting again.`, true); }
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);
 }
@@ -372,11 +373,13 @@ if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('comm
 const post = path => fetch(SERVER + path, { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': run } });
 const LIVE_NOTE = 'The box does not say whether it is your turn, so look at it to check. If others send too, it takes turns.';
 const NOT_LISTED = 'The box does not show you in its list. In mobile networks that can happen although your picture arrives, so look at the box to check.';
+let told = null; // the same over the direct connection
 let says = null; // what the box says about the queue, see understand() in server.py. Nothing if it does not answer
 function hear(news) {
   const before = dark();
   says = news ?? null;
   board.box(says);
+  onAir();
   if (!live && dark() !== before) restNote();
 }
 function dark() { // layers of the box that are not connected
@@ -388,6 +391,16 @@ function turn() { // in plain words, once the box has us in its list
   if (says.text) return `The box says: ${says.text}`;
   const time = says.seconds === undefined ? '' : says.state === 'active' ? `, ${says.seconds} s left` : `, ${says.seconds} s to go`;
   return (says.state === 'active' ? 'The box is playing your picture' : `Waiting for your turn, number ${says.position}`) + time;
+}
+// a halo around the picture: big while the box shows us, thin while we wait, calm if the box does not say
+let title = document.title;
+function onAir() {
+  const air = !live ? '' : says?.position && !says.text ? says.state : 'sending', time = says?.seconds;
+  if (document.body.dataset.air !== air) document.body.dataset.air = air;
+  const text = air === 'active' ? `On the box now${time === undefined ? '' : `, ${time} s left`}` : air === 'waiting' ? `Number ${says.position} in the queue${time === undefined ? '' : `, your turn in ${time} s`}` : '';
+  if ($('air').textContent !== text) $('air').textContent = text;
+  $('air').hidden = !text;
+  document.title = text ? `${text} | ${title}` : title;
 }
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
 function restNote() {
@@ -426,6 +439,8 @@ async function start() {
       throw new Error(pong.blocked || 'Not started, your opponent did not answer. Try again.');
     }
     live = true;
+    told = null;
+    onAir();
     startedAt = counted = performance.now();
     onBox = 0;
     $('send').textContent = 'Stop sending';
@@ -445,9 +460,10 @@ async function start() {
 async function stop(error) {
   if (!live) return;
   live = false;
-  if (PUBLIC) hear(null); // the public page asks server.py only while it sends
+  if (PUBLIC) hear(told = null); // the public page asks server.py only while it sends
   pushSettings();
   pong.sends(false);
+  onAir();
   $('send').textContent = 'Send to the box';
   $('send').classList.remove('live');
   $('send').disabled = Boolean(pong.blocked);
