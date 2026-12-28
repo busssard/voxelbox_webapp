@@ -1,7 +1,7 @@
 // A drawing is a list of strokes. This file turns strokes into LEDs, and into the text of a link and back.
-// A stroke: { tool: 'brush' | 'eraser' | 'fill' | 'dots', size, colour, mirror, points, side, deep, twin }.
+// A stroke: { tool: 'brush' | 'eraser' | 'fill' | 'dots', size, colour, mirror, points, side, deep, thick, twin }.
 // Points are whole numbers, 8 steps per LED, and may lie up to 3 LEDs outside. A colour is 0xRRGGBB.
-// In space a stroke lies on a sheet: side says from where one looks at it, deep how many LEDs it is away, twin that it is mirrored in depth too.
+// In space a stroke lies on a sheet: side says from where one looks at it, deep how many LEDs it is away, thick through how many sheets the brush goes, twin that it is mirrored in depth too.
 // dots (only from links) has no points, but a list of [LED, colour].
 export const N = 20, ALL = N ** 3, NONE = -1, FINE = 8, OUT = 3, MOST = (N + 2 * OUT) * FINE, SIZES = [1, 2, 4];
 const STICKY = 0.18; // so far a line may leave its row of LEDs before it moves to the next one, or a shaky hand would make it jump to and fro
@@ -98,13 +98,17 @@ export const led = (side, deep, c) => {
 export const sheetOf = (grid, side = 0, deep = 0) => Int32Array.from({ length: N * N }, (_, c) => grid[led(side, deep, c)]);
 export const across = c => c + N - 1 - 2 * (c % N); // the same place on the other side of the middle
 
+// the sheets a stroke lies on
+export const depths = ({ deep = 0, thick = 1, twin }) => { const list = Array.from({ length: Math.min(thick, N - deep) }, (_, k) => deep + k); return [...new Set(twin ? list.flatMap(d => [d, N - 1 - d]) : list)]; };
+
 // adds strokes to a picture. cells and colours tell what changed, one LED after the other, so that it can be shown again
 export function paint(strokes, on = null) {
   const grid = on ? on.grid.slice() : new Int32Array(ALL).fill(NONE), cells = on ? on.cells.slice() : [], colours = on ? on.colours.slice() : [];
   const set = (i, colour) => { if (grid[i] !== colour) { grid[i] = colour; cells.push(i); colours.push(colour); } };
-  for (const { tool, size, colour, mirror, points, dots, side = 0, deep = 0, twin } of strokes) {
+  for (const stroke of strokes) {
+    const { tool, size, colour, mirror, points, dots, side = 0 } = stroke;
     if (tool === 'dots') { for (const [i, v] of dots) set(i, v); continue; }
-    const same = c => c, places = [deep, ...(twin && 2 * deep !== N - 1 ? [N - 1 - deep] : [])].flatMap(d => (mirror ? [same, across] : [same]).map(way => c => [d, way(c)]));
+    const same = c => c, places = depths(stroke).flatMap(d => (mirror ? [same, across] : [same]).map(way => c => [d, way(c)]));
     if (tool === 'fill') {
       const [x, y] = toLeds(points[0]).map(Math.floor);
       if (x < 0 || y < 0 || x >= N || y >= N) continue;
@@ -147,11 +151,11 @@ const VERSION = 1, TOOLS = ['brush', 'eraser', 'fill', 'dots'];
 export function pack({ look, strokes }) {
   const tints = new Map(), out = [], add = v => { while (v > 127) { out.push(v & 127 | 128); v = Math.floor(v / 128); } out.push(v); }, step = v => add(v < 0 ? -2 * v - 1 : 2 * v);
   const tint = c => { if (!tints.has(c)) tints.set(c, tints.size); return tints.get(c); };
-  let colour = -1, place = 0;
+  let colour = -1, place = 0, thick = 1;
   for (const s of strokes) {
-    const own = s.tool === 'brush' || s.tool === 'fill' ? tint(s.colour) : colour, at = (s.side ?? 0) * N + (s.deep ?? 0);
-    out.push(TOOLS.indexOf(s.tool) | Math.max(0, SIZES.indexOf(s.size)) << 2 | (s.mirror ? 16 : 0) | (s.twin ? 32 : 0) | (at !== place ? 64 : 0) | (own !== colour ? 128 : 0));
-    if (at !== place) out.push(place = at);
+    const own = s.tool === 'brush' || s.tool === 'fill' ? tint(s.colour) : colour, at = (s.side ?? 0) * N + (s.deep ?? 0), through = s.thick ?? 1, moved = at !== place || through !== thick;
+    out.push(TOOLS.indexOf(s.tool) | Math.max(0, SIZES.indexOf(s.size)) << 2 | (s.mirror ? 16 : 0) | (s.twin ? 32 : 0) | (moved ? 64 : 0) | (own !== colour ? 128 : 0));
+    if (moved) out.push(place = at, thick = through);
     if (own !== colour) add(colour = own);
     if (s.tool === 'dots') { // runs of one colour
       const runs = [];
@@ -186,13 +190,13 @@ export function unpack(text) {
     const count = read();
     must(count * 3 <= bytes.length - at);
     const tints = Array.from({ length: count }, () => byte() << 16 | byte() << 8 | byte()), strokes = [];
-    let colour = -1, place = 0;
+    let colour = -1, place = 0, thick = 1;
     while (at < bytes.length) {
       const head = byte(), s = { tool: TOOLS[head & 3], size: SIZES[head >> 2 & 3], mirror: Boolean(head & 16), twin: Boolean(head & 32) };
-      if (head & 64) place = byte();
+      if (head & 64) { place = byte(); thick = byte(); }
       if (head & 128) colour = read();
-      must(s.size && place < 3 * N && (space || (!place && !s.twin)) && colour < count);
-      Object.assign(s, { side: Math.floor(place / N), deep: place % N });
+      must(s.size && place < 3 * N && thick >= 1 && thick <= THICK && (space || (!place && thick === 1 && !s.twin)) && colour < count);
+      Object.assign(s, { side: Math.floor(place / N), deep: place % N, thick });
       if (s.tool === 'dots') {
         s.dots = [];
         let i = 0;

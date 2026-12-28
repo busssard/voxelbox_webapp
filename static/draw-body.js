@@ -39,7 +39,7 @@ export function balloon(sheet) {
 export function makeBody() {
   let look = { way: 'turn', spin: 0, thick: 3 }, cells = [], colours = [], sheet = null, held = false;
   let angle = 0, rest = 0, time = 0, focus = 0, size = 1, done = 0, picture = null, wide = 0; // rest: seconds since the last stroke. done: how much of the drawing is in grid
-  const grid = new Int32Array(ALL).fill(NONE);
+  const grid = new Int32Array(ALL).fill(NONE), sum = new Float32Array(ALL * 4);
 
   function show(count) { // the first strokes of the drawing, or all
     if (count < done) { grid.fill(NONE); done = 0; }
@@ -69,7 +69,7 @@ export function makeBody() {
         if (!m.calm) { rest = 0; time = 0; }
       }
       if (m.look) { if (m.look.way !== look.way) angle = focus = 0; look = m.look; }
-      if ('sheet' in m) { if (sheet && m.sheet) rest = 0; sheet = m.sheet; }
+      if ('sheet' in m) { if (m.sheet) rest = 0; sheet = m.sheet; }
       if ('held' in m) { held = m.held; rest = 0; }
       picture = null;
     },
@@ -85,7 +85,7 @@ export function makeBody() {
       show(count);
       if (!picture) ready();
       // while somebody draws, the picture faces the front, so that every line can be seen as it grows
-      const still = rest < 1.2 || !look.spin;
+      const still = rest < (look.way === 'space' ? 3 : 1.2) || !look.spin;
       if (still && look.way !== 'wheel') angle = glide(angle, Math.round(angle / 2 / Math.PI) * 2 * Math.PI, dt, 9);
       else angle += dt * look.spin / 60 * 2 * Math.PI;
       ({ turn, wheel, space })[look.way](dt, put);
@@ -125,19 +125,18 @@ export function makeBody() {
     }
   }
 
-  const sum = new Float32Array(ALL * 4);
   function space(dt, put) {
     const busy = sheet && rest < 3;
     focus = glide(focus, busy ? 1 : 0, dt, 6);
     size = glide(size, look.spin && !busy && wide > N / 2 ? N / 2 / wide : 1, dt, 3); // corners would leave the box while it turns
-    if (focus > 0.02) for (let c = 0; c < N * N; c++) { // the sheet of glass: a thin frame
-      const x = c % N, y = Math.floor(c / N), i = led(sheet.side, sheet.deep, c);
-      if ((!(x % (N - 1)) || !(y % (N - 1))) && grid[i] === NONE) put(i, 0, 0.12 * focus, 0.14 * focus);
+    if (focus > 0.02 && sheet) for (const d of sheet.frames) for (let c = 0; c < N * N; c++) { // the sheet of glass: a thin frame
+      const x = c % N, y = Math.floor(c / N), i = led(sheet.side, d, c);
+      if ((!(x % (N - 1)) || !(y % (N - 1))) && grid[i] === NONE) put(i, 0, 0.32 * focus, 0.36 * focus);
     }
     const c = Math.cos(angle), s = Math.sin(angle), exact = Math.abs(s) < 0.002 && c > 0 && size > 0.995;
-    const mine = i => !sheet || [Math.floor(i / 400), Math.floor(i / N) % N, N - 1 - i % N][sheet.side] === sheet.deep;
+    const mine = i => !sheet || sheet.deeps.includes([Math.floor(i / 400), Math.floor(i / N) % N, N - 1 - i % N][sheet.side]);
     if (exact) {
-      for (const i of picture) { const v = grid[i], k = mine(i) ? 1 : 1 - 0.85 * focus; put(i, k * LINEAR[v >> 16], k * LINEAR[v >> 8 & 255], k * LINEAR[v & 255]); }
+      for (const i of picture) { const v = grid[i], k = mine(i) ? 1 : 1 - 0.72 * focus; put(i, k * LINEAR[v >> 16], k * LINEAR[v >> 8 & 255], k * LINEAR[v & 255]); }
       return;
     }
     sum.fill(0); // every dot is shared among the eight LEDs around its new place

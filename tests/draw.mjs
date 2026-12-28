@@ -7,7 +7,7 @@ const check = (name, ok, info = '') => { console.log(ok ? 'ok  ' : 'FAIL', name,
 let seed = 11;
 const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const many = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n)), ring = (x, y, r, from = 0, to = 1) => many(60, t => { const a = 2 * Math.PI * (from + (to - from) * t); return [x + r * Math.cos(a), y + r * Math.sin(a)]; });
-const PINK = 0xff3296, GOLD = 0xffd000, plain = { tool: 'brush', size: 1, colour: PINK, mirror: false, twin: false, side: 0, deep: 0 };
+const PINK = 0xff3296, GOLD = 0xffd000, plain = { tool: 'brush', size: 1, colour: PINK, mirror: false, twin: false, side: 0, deep: 0, thick: 1 };
 const stroke = (line, more = {}) => ({ ...plain, points: simplify(line.map(([x, y]) => toPoint(x, y))), ...more }), fill = (x, y, more = {}) => stroke([[x, y]], { tool: 'fill', colour: GOLD, ...more });
 const lit = grid => [...grid].flatMap((c, i) => (c === NONE ? [] : [i])), look = (more = {}) => ({ way: 'turn', spin: 0, thick: 3, puff: false, again: false, ...more });
 const cell = (x, y) => x + y * N;
@@ -114,6 +114,22 @@ const heart = many(60, t => { const a = t * 2 * Math.PI; return [10 + 8 * Math.s
   check('and takes the colour of its outline, not of the eyes', face[cell(10, 13)] === PINK && face[cell(6, 7)] === GOLD);
   check('a line becomes a tube', balloon(paint([stroke([[2, 10], [18, 10]])]).grid.slice(0, 400)).deep.every(d => !d || d === 0.5));
 }
+{ // painting in space
+  const on = (side, deep, more) => lit(paint([stroke([[4, 6]], { side, deep, ...more })]).grid).map(i => [i % N, Math.floor(i / N) % N, Math.floor(i / 400)]);
+  check('the three sheets lie where they should', String([on(0, 5), on(1, 5), on(2, 5)]) === String([[4, 6, 5], [4, 5, 13], [14, 6, 4]]), 'from the front, from above, from the right');
+  check('mirrored in depth, and through several layers', String(on(0, 2, { twin: true })) === String([[4, 6, 2], [4, 6, 17]]) && on(0, 18, { thick: 5 }).length === 2 && on(1, 9, { thick: 3, twin: true, mirror: true }).length === 8);
+  const ball = [stroke(ring(10, 10, 6), { deep: 4, thick: 3 }), fill(10, 10, { deep: 4, thick: 3 })];
+  check('fill works on every layer the brush goes through', [4, 5, 6].every(z => paint(ball).grid[led(0, z, cell(9, 9))] === GOLD) && paint(ball).grid[led(0, 7, cell(9, 9))] === NONE);
+  const corner = [stroke([[1, 1], [1, 18]], { deep: 0 }), stroke([[10, 3], [10, 17]], { deep: 9, size: 2, colour: GOLD })], { grid } = paint(corner), sheet = { side: 0, frames: [9], deeps: [9] };
+  const { b, show } = body(corner, look({ way: 'space' }), { sheet }), work = show(40), done = show(120), edge = led(0, 9, 7);
+  check('while painting: a frame around the layer, the others are darker', work[edge] > 0.1 && work[led(0, 9, cell(9, 9))] > 0.99 && work[led(0, 0, cell(1, 9))] < 0.35);
+  check('a moment later the painting stands there exactly as painted', done.every((v, i) => (v > 0.99) === (grid[i] !== NONE) && (v > 0.99 || !v)));
+  const round = body(corner, look({ way: 'space', spin: 20 }), { sheet });
+  round.show(200);
+  let least = 99, most = 0;
+  for (let i = 0; i < 90; i++) { const sum = round.show().reduce((a, v) => a + v, 0); least = Math.min(least, sum); most = Math.max(most, sum); }
+  check('turning, the corners stay in the box and nothing gets lost', least > 0.7 * lit(grid).length * 0.35 && most < 1.6 * lit(grid).length, `light between ${least.toFixed(0)} and ${most.toFixed(0)}, standing still ${lit(grid).length}`);
+}
 { // shown again as it was drawn
   const strokes = [stroke([[2, 4], [18, 4]]), stroke([[2, 15], [18, 15]])], { b, show } = body(strokes, look({ again: true })), rows = light => [4, 15].map(y => [...light].filter((v, i) => v > 0.5 && Math.floor(i / N) % N === y).length);
   const whole = rows(show()), seen = Array.from({ length: 150 }, () => rows(show()));
@@ -143,7 +159,7 @@ const heart = many(60, t => { const a = t * 2 * Math.PI; return [10 + 8 * Math.s
 const text = d => JSON.stringify(d, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 const same = (a, b) => String(paint(a.strokes).grid) === String(paint(b.strokes).grid);
 const some = (space = false) => ({ look: look({ way: space ? 'space' : ['turn', 'wheel'][chance() * 2 | 0], spin: chance() * 61 | 0, thick: 1 + chance() * 10 | 0, puff: chance() < 0.5, again: chance() < 0.5 }), strokes: Array.from({ length: 1 + chance() * 12 | 0 }, () => {
-  const o = { size: D.SIZES[chance() * 3 | 0], colour: chance() * 0x1000000 | 0, mirror: chance() < 0.5, ...(space && { side: chance() * 3 | 0, deep: chance() * 20 | 0, twin: chance() < 0.5 }) }, tool = ['brush', 'eraser', 'fill'][chance() * 3 | 0], x = chance() * 26 - 3, y = chance() * 26 - 3;
+  const o = { size: D.SIZES[chance() * 3 | 0], colour: chance() * 0x1000000 | 0, mirror: chance() < 0.5, ...(space && { side: chance() * 3 | 0, deep: chance() * 20 | 0, thick: 1 + chance() * 10 | 0, twin: chance() < 0.5 }) }, tool = ['brush', 'eraser', 'fill'][chance() * 3 | 0], x = chance() * 26 - 3, y = chance() * 26 - 3;
   if (tool === 'eraser') delete o.colour;
   return stroke(tool === 'fill' ? [[x, y]] : many(1 + chance() * 40 | 0, t => [x + 9 * Math.sin(t * 5 + y), y + 9 * Math.sin(t * 7 + x)]), { ...plain, tool, ...o, ...(tool === 'eraser' && { colour: undefined }) });
 }) });
@@ -163,7 +179,7 @@ const some = (space = false) => ({ look: look({ way: space ? 'space' : ['turn', 
   const raw = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''), head = [1, 0, 12, 3, 1, 255, 0, 0];
   const cases = { version: [2, 0, 12, 3, 0], way: [1, 3, 12, 3, 0], options: [1, 16, 12, 3, 0], 'turns per minute': [1, 0, 61, 3, 0], thickness: [1, 0, 12, 0, 0], 'thickness 11': [1, 0, 12, 11, 0], 'more colours than bytes': [1, 0, 12, 3, 255, 127], 'an unused colour': head,
     'a colour that is not there': [...head, 128, 1, 1, 9, 9], 'point outside': [...head, 128, 0, 1, MOST + 1, 9], 'step outside': [...head, 128, 0, 2, 0, 0, 1, 1], 'a billion points': [...head, 128, 0, 255, 255, 127, 9, 9], 'no points': [...head, 128, 0, 0],
-    'brush size': [...head, 128 | 12, 0, 1, 9, 9], 'layer in a flat drawing': [...head, 128 | 64, 5, 0, 1, 9, 9], 'mirrored in depth, but flat': [...head, 128 | 32, 0, 1, 9, 9], 'dots beyond the picture': [...head, 3, 1, 0, 145, 3, 0], 'an endless run': [...head, 3, 1, 0, 255, 255, 127, 0], 'a long number for a short one': [...head, 128, 128, 0, 1, 9, 9] };
+    'brush size': [...head, 128 | 12, 0, 1, 9, 9], 'layer in a flat drawing': [...head, 128 | 64, 5, 1, 0, 1, 9, 9], 'two layers in a flat drawing': [...head, 128 | 64, 0, 2, 0, 1, 9, 9], 'layer 60': [1, 2, ...head.slice(2), 128 | 64, 60, 1, 0, 1, 9, 9], 'no layers': [1, 2, ...head.slice(2), 128 | 64, 5, 0, 0, 1, 9, 9], '11 layers': [1, 2, ...head.slice(2), 128 | 64, 5, 11, 0, 1, 9, 9], 'mirrored in depth, but flat': [...head, 128 | 32, 0, 1, 9, 9], 'dots beyond the picture': [...head, 3, 1, 0, 145, 3, 0], 'an endless run': [...head, 3, 1, 0, 255, 255, 127, 0], 'a long number for a short one': [...head, 128, 128, 0, 1, 9, 9] };
   const through = Object.entries(cases).filter(([, bytes]) => unpack(raw(bytes))).map(([name]) => name);
   check(`${Object.keys(cases).length} kinds of forged links are refused`, !through.length && unpack(raw([...head, 128, 0, 1, 9, 9])) !== null, through.join());
   let passed = 0, broken = 0;
@@ -174,11 +190,11 @@ const some = (space = false) => ({ look: look({ way: space ? 'space' : ['turn', 
     try { paint(d.strokes); if (d.strokes.some(s => s.points?.some(p => p.some(v => !Number.isInteger(v) || v < 0 || v > MOST)))) broken++; } catch { broken++; }
   }
   check('6000 links with one wrong letter do no harm', !broken, `${passed} were still a drawing`);
-  // the most work that fits into a link: long lines to and fro with the largest brush, and fills
-  const zigzag = [...head, 128 | 8 | 16, 0], n = 260, wild = [zigzag, [n & 127 | 128, n >> 7, 0, 0], ...Array.from({ length: n - 1 }, (_, i) => (i % 2 ? [159, 3, 159, 3] : [160, 3, 160, 3]))].flat(), text = raw(wild);
+  // the most work that fits into a link: long lines to and fro with the largest brush, mirrored, through 10 layers
+  const zigzag = [1, 2, ...head.slice(2), 128 | 64 | 32 | 16 | 8, 0, 10, 0], n = 260, wild = [zigzag, [n & 127 | 128, n >> 7, 0, 0], ...Array.from({ length: n - 1 }, (_, i) => (i % 2 ? [159, 3, 159, 3] : [160, 3, 160, 3]))].flat(), text = raw(wild);
   const t0 = performance.now(), d = unpack(text), t1 = performance.now();
   paint(d.strokes);
-  check('the heaviest link we could think of is worked out quickly', text.length < LINK && performance.now() - t0 < 400, `${text.length} characters, read in ${(t1 - t0).toFixed(1)} ms, painted in ${(performance.now() - t1).toFixed(0)} ms`);
+  check('the heaviest link we could think of is worked out quickly', text.length < LINK && performance.now() - t0 < 2000, `${text.length} characters, read in ${(t1 - t0).toFixed(1)} ms, painted in ${(performance.now() - t1).toFixed(0)} ms`);
 }
 
 // time per picture, through the engine as on the page
@@ -190,10 +206,10 @@ const some = (space = false) => ({ look: look({ way: space ? 'space' : ['turn', 
   const tell = data => globalThis.onmessage({ data }), frames = async n => { inbox.length = 0; while (inbox.filter(m => m.type === 'frame').length < n) await new Promise(r => setTimeout(r, 5)); return inbox.filter(m => m.type === 'frame'); };
   const strokes = [stroke(heart, { size: 2 }), fill(10, 10), stroke(ring(10, 9, 3), { colour: 0x2a5cff })], { cells, colours } = paint(strokes);
   tell({ type: 'set', values: { brightness: 1 } });
-  for (const [name, way] of [['turning', look({ spin: 20, thick: 10 })], ['balloon', look({ spin: 20, puff: true })], ['balloon, drawn again', look({ spin: 20, puff: true, again: true })], ["potter's wheel", look({ way: 'wheel', spin: 20 })]]) {
+  for (const [name, way] of [['turning', look({ spin: 20, thick: 10 })], ['balloon', look({ spin: 20, puff: true })], ['balloon, drawn again', look({ spin: 20, puff: true, again: true })], ["potter's wheel", look({ way: 'wheel', spin: 20 })], ['a full box in space', look({ way: 'space', spin: 20 })]]) {
     tell({ type: 'draw' });
-    tell({ type: 'hear', data: { look: way, keep: 0, cells, colours } });
-    const list = await frames(way.again ? 110 : 60), ms = list.map(m => m.ms).sort((a, b) => a - b);
+    tell({ type: 'hear', data: { look: way, keep: 0, cells, colours, ...(way.way === 'space' && { cells: Array.from({ length: ALL }, (_, i) => i), colours: Array(ALL).fill(PINK) }) } });
+    const list = await frames(way.again || way.way === 'space' ? 130 : 60), ms = list.map(m => m.ms).sort((a, b) => a - b);
     check(`time per picture, ${name}`, !inbox.some(m => m.type === 'codeError') && list.at(-1).data.some(v => v) && ms[ms.length >> 1] < 10, `${ms[ms.length >> 1].toFixed(2)} ms, the slowest ${ms.at(-1).toFixed(2)} ms`);
   }
   const t0 = performance.now();
