@@ -1,0 +1,153 @@
+// Runs in a worker: computes frames at a fixed rate, shows them, and sends them if asked.
+// A worker keeps its pace when the tab is in the background.
+import { makeModel } from './model.js';
+
+const N = 20, LEDS = N * N * N;
+const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
+
+const colour = [1, 0.3, 0.1];
+const state = { fps: 30, speed: 1, brightness: 0.8, sending: false, model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
+let program = null, t = 0, next = 0, inFlight = 0, listening = 0, number = 0;
+
+const table = new Uint8Array(1025);
+function buildTable() {
+  for (let i = 0; i <= 1024; i++) table[i] = Math.round(255 * Math.pow((i / 1024) * state.brightness, GAMMA));
+}
+buildTable();
+
+function hsv(h, s, v) {
+  h = (((h % 1) + 1) % 1) * 6;
+  v = Math.min(1, Math.max(0, v));
+  const i = Math.floor(h), f = h - i, p = v * (1 - s), q = v * (1 - s * f), u = v * (1 - s * (1 - f));
+  return [[v, u, p], [q, v, p], [p, v, u], [p, q, v], [u, p, v], [v, p, q]][i % 6];
+}
+const dist = (x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c);
+
+function compile(code, quiet) {
+  const make = new Function('hsv', 'dist', 'colour', 'say', `${code}
+;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null };`);
+  const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); });
+  if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
+  render(p, 0, 1 / 30); // fails here rather than while it is live
+  return p;
+}
+
+function modelProgram(vol) {
+  const model = makeModel(vol);
+  return { tip: model.tip, render(time, dt, set = state.model) {
+    const out = new Uint8Array(LEDS * 3);
+    model.draw(set, dt, (i, level, y, r, g, b) => {
+      const c = set.paint === 'file' && vol.colour ? [r * level, g * level, b * level]
+        : set.paint === 'one' ? colour.map(v => v * level) : hsv(y / 22 + time / 12, 1, level);
+      for (let k = 0; k < 3; k++) out[i * 3 + k] = table[Math.min(1024, c[k] * 1024) | 0];
+    });
+    return out;
+  } };
+}
+
+// frames from a script on this computer, shown exactly as they arrive
+function scriptProgram() {
+  const id = ++listening;
+  let frame = null, seq = 0;
+  (async () => {
+    while (id === listening) {
+      try {
+        const r = await fetch('/incoming?after=' + seq), data = new Uint8Array(await r.arrayBuffer());
+        if (id !== listening) return;
+        if (data.length) { if (!frame) postMessage({ type: 'say', text: '' }); frame = data; }
+        seq = +r.headers.get('X-Seq');
+      } catch { await new Promise(done => setTimeout(done, 1000)); }
+    }
+  })();
+  return { render: () => (frame ? frame.slice() : new Uint8Array(LEDS * 3)) };
+}
+
+function render(p, time, dt) {
+  if (p.render) return p.render(time, dt);
+  const out = new Uint8Array(LEDS * 3);
+  p.frame?.(time, dt);
+  let o = 0;
+  for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, o += 3) {
+    const c = p.voxel(x, y, z, time);
+    if (!c) continue;
+    for (let k = 0; k < 3; k++) out[o + k] = table[Math.min(1024, Math.max(0, c[k] * 1024)) | 0];
+  }
+  return out;
+}
+
+function flatten(img) { // small picture: the brightest LED along the depth
+  const flat = new Uint8ClampedArray(N * N * 4);
+  for (let i = 0; i < LEDS; i++) for (let k = 0; k < 3; k++) {
+    const j = (i % 400) * 4 + k;
+    flat[j] = Math.max(flat[j], 255 * Math.pow(img[i * 3 + k] / 255, 1 / GAMMA));
+  }
+  for (let i = 3; i < flat.length; i += 4) flat[i] = 255;
+  return flat;
+}
+
+async function send(data) {
+  if (inFlight > 3) return; // never build up a queue, a late frame is worthless
+  inFlight++;
+  try {
+    const r = await fetch('/frame', { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': state.run, 'X-Number': ++number }, body: data });
+    const text = await r.text();
+    if (state.sending) postMessage(r.ok ? { type: 'sent', ...JSON.parse(text) } : { type: 'sendError', text });
+  } catch {
+    if (state.sending) postMessage({ type: 'sendError', text: 'server.py is not running any more' });
+  }
+  inFlight--;
+}
+
+function tick() {
+  const now = performance.now(), step = 1000 / state.fps;
+  if (program) {
+    try {
+      const dt = state.speed / state.fps;
+      t += dt;
+      const data = render(program, t, dt);
+      if (state.sending) send(data.slice());
+      postMessage({ type: 'frame', data, ms: performance.now() - now }, [data.buffer]);
+    } catch (e) {
+      program = null;
+      postMessage({ type: 'codeError', text: e.message });
+    }
+  }
+  next = now - next > 250 ? now + step : next + step;
+  setTimeout(tick, Math.max(0, next - performance.now()));
+}
+
+onmessage = ({ data: m }) => {
+  if (m.type === 'set') {
+    Object.assign(state, m.values);
+    if (m.values.colour) m.values.colour.forEach((c, i) => { colour[i] = c; });
+    if ('brightness' in m.values) buildTable();
+  } else if (m.type === 'key') {
+    program?.key?.(m.name);
+  } else if (m.type === 'tip') {
+    program?.tip?.(m.way);
+  } else if (m.type === 'model') {
+    listening++;
+    program = modelProgram(m.vol);
+    postMessage({ type: 'thumb', id: 'model', flat: flatten(program.render(0, 0, { ...state.model, size: 1 })) });
+  } else if (m.type === 'script') {
+    program = scriptProgram();
+  } else if (m.type === 'code') {
+    listening++;
+    try {
+      program = compile(m.code);
+      if (m.restart) t = 0;
+      postMessage({ type: 'codeOk' });
+    } catch (e) {
+      postMessage({ type: 'codeError', text: e.message }); // the last good version keeps running
+    }
+  } else if (m.type === 'thumbs') {
+    for (const { id, code } of m.list) {
+      const p = compile(code, true);
+      let img;
+      for (let i = 0; i < 40; i++) img = render(p, 1 + i / 30, 1 / 30);
+      postMessage({ type: 'thumb', id, flat: flatten(img) });
+    }
+  }
+};
+next = performance.now();
+tick();

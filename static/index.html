@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoxelBox studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <div class="stage">
+    <canvas id="view" tabindex="0" aria-label="Preview of the box. Drag or use the arrow keys to turn it, scroll to zoom."></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <button id="front" class="quiet">Front view</button>
+    <p id="say" role="status"></p>
+  </div>
+  <section class="send" aria-label="Send to the box">
+    <button id="send">Send to the box</button>
+    <div>
+      <p id="status" role="status"></p>
+      <p id="note"></p>
+    </div>
+    <label>Stop after
+      <select id="stopAfter">
+        <option value="60">1 minute</option>
+        <option value="300">5 minutes</option>
+        <option value="0">I press stop</option>
+      </select>
+    </label>
+  </section>
+</main>
+<aside>
+  <h1>VoxelBox studio</h1>
+  <div id="patterns" role="radiogroup" aria-label="Pattern"></div>
+  <div id="modelBox" class="settings">
+    <div>
+      <button id="open" class="quiet wide">Open a 3D file</button>
+      <input id="file" type="file" accept=".stl,.obj,.ply,.glb" hidden>
+      <p id="modelInfo" role="status"></p>
+      <p class="samples">Or try <button data-sample="heart">Heart</button> <button data-sample="rocket">Rocket</button> <button data-sample="fairydust">Fairydust</button></p>
+    </div>
+    <label>Size <output id="sizeOut"></output><input id="size" type="range" min="0.4" max="2" step="0.05"></label>
+    <label>Turns per minute <output id="spinOut"></output><input id="spin" type="range" min="0" max="30" step="1"></label>
+    <label>Look <select id="look"><option value="solid">Solid</option><option value="shell">Surface only</option></select></label>
+    <label>Paint <select id="paint"><option value="file">Colours from the file</option><option value="rainbow">Rainbow</option><option value="one">One colour</option></select></label>
+    <div class="tips"><button class="quiet" data-tip="forward">Tip forward</button><button class="quiet" data-tip="side">Tip sideways</button></div>
+  </div>
+  <div class="settings">
+    <label id="speedRow">Speed <output id="speedOut"></output><input id="speed" type="range" min="0" max="3" step="0.05"></label>
+    <label id="brightnessRow">Brightness <output id="brightnessOut"></output><input id="brightness" type="range" min="0.1" max="1" step="0.01"></label>
+    <label id="colourRow">Colour <input id="colour" type="color"></label>
+  </div>
+  <details id="editor">
+    <summary>Edit the code</summary>
+    <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Pattern code"></textarea>
+    <div class="codebar"><p id="codeStatus" role="status"></p><button id="reset" class="quiet">Undo my changes</button></div>
+  </details>
+</aside>
+<script type="module" src="app.js"></script>
+</body>
+</html>
