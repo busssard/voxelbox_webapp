@@ -106,7 +106,7 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 **Good to know**
 
 * A fader that stands somewhere else than the setting on the page does not jump there, it glides there in a third of a second. The paddles of Pong go straight to their place, one and a half times as fast as with keys.
-* Tested in Chromium with a simulated device, not yet with a real one and not in Firefox.
+* Tested in Chromium with a simulated device. A real nanoKONTROL2 was found and opened there, but nobody has moved its controls yet. Not tested in Firefox.
 * However many messages arrive, everything changes at most once per picture.
 * Knobs that turn without an end and send steps instead of places do not work, and the fine half of 14 bit controls is ignored. The page sends nothing to the device, so its lights stay as they are.
 * While two people play Pong the buttons for patterns do nothing, so nobody ends the game by accident.
