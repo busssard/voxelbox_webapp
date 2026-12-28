@@ -79,9 +79,6 @@
   </div>
   <section id="board" aria-labelledby="boardTitle">
     <h2 id="boardTitle">Other people</h2>
-    <div id="boardAsk">
-      <button id="boardOn" class="quiet wide">Switch on queue, players and leaderboard</button>
-    </div>
     <div id="boardBody" hidden>
       <p id="boardState" role="status" hidden></p>
       <p id="boardPong" role="status" hidden></p>
@@ -95,14 +92,18 @@
         </form>
         <p id="boardRule" hidden></p>
       </div>
-      <p class="hint">Your name, your best scores, your IP address and whether you play or send reach public servers run by others. Scores may stay there.</p>
-      <button id="boardOff">Switch this off</button>
     </div>
   </section>
   <details id="editor">
     <summary>Edit the code</summary>
     <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Pattern code"></textarea>
     <div class="codebar"><p id="codeStatus" role="status"></p><button id="reset" class="quiet">Undo my changes</button></div>
+  </details>
+  <details id="privacy">
+    <summary>Privacy</summary>
+    <p class="hint">Your name, your best scores, your IP address and whether you play or send reach public servers run by others. Scores may stay there.</p>
+    <button id="boardOff">Switch off queue, players and leaderboard</button>
+    <button id="boardOn">Switch on queue, players and leaderboard</button>
   </details>
 </aside>
 <dialog id="helper">
