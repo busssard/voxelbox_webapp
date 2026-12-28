@@ -23,7 +23,8 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors or five gliders. When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
-* **Pong** in 3D for two players on two computers or phones, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
+* **Pong** in 3D for two players on two computers or phones, for four, one on each side of the box, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
+* **Rock belt**: fly through space and dodge what comes out of the depth. Arrow keys, W A S D or the keys below the picture move the ship, held down. It plays by itself until somebody presses a key. See [below](#rock-belt).
 * **Sandbox**: pour sand, water, lava, seeds and more into a world of 20 x 20 x 20 cells and watch what they do to each other. See [Sandbox](#sandbox).
 * **Text**: type a text of up to 60 characters and it appears in the box at once. **All at once** (the standard): the whole text stands still in front, in up to three rows and as large as possible, and gets smaller as it gets longer. About 15 letters fit. A longer text turns page by page over the front and the right side, and the page says so. A word with more than about 5 letters is cut, at a hyphen or a capital if it has one. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. If a word is too long for one side, the text runs like a news ticker. **Across the front**: runs from right to left. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs, for "All at once" that is the largest size allowed. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Camera**: your face in the cube, live and in relief, like a mirror. Or everything that is near the camera, cut out by its distance. See [below](#camera).
@@ -70,6 +71,16 @@ Bays looked for rules that have a glider and do not grow forever ([Candidates fo
 
 A world that is still busy after 600 generations also has to go. There are never more than 6 generations per second, whatever the speed slider says, so that nothing flashes more than 3 times per second. To try your own rule, change the numbers in `RULES` in the code.
 
+## Rock belt
+
+The front of the cube is your window. Rocks, walls with a gap, tunnels that bend, a turning bar and a slow giant come towards you, faster and closer together with every wave. Every ring is 10 points, 5 LEDs of flight are 1. Three hits and the ship is lost, five rings repair one. After a hit nothing can touch you for 2 seconds. The three light blue pairs at the bottom are the shield.
+
+**How to read the depth.** Things are dark blue far away, then red, and orange in front of you. A beam from the nose shows where you are heading, up to the first thing in the way. 0.8 seconds before something arrives, its outline appears around the ship. The colours stay apart for colour blind people, and `tests/rocks.mjs` measures that.
+
+**Always a way through.** The way depends only on a random number at the start. The test flies 2000 waves up to the highest speed, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.25 seconds, can still get past it. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more.
+
+The code is `static/rocks.js`. A preset can also take positions instead of keys, from a knob for example: `aim({ x, y })` with values from 0 to 1. `view: { yaw, pitch, dist }` next to its `code` is the place of the camera.
+
 ## Python in the page
 
 The tile "Live from a script" has a code window with Python, made for people from 13 on. The page [Code the cube](https://busssard.github.io/voxelbox_webapp/learn.html) (`static/learn.html`) teaches it step by step, from one lamp to snow. It is linked in the tile and can be printed.
@@ -97,7 +108,7 @@ Press "Start camera". There are two ways to use it, and next to the camera pictu
 | | My face | Everything near |
 |---|---|---|
 | Finds | 478 points in 3D (MediaPipe Face Landmarker) and the hair (Selfie Segmenter) | how near each pixel is (Depth Anything V2 Small, with ONNX Runtime) |
-| Loads at the first start | 8 MB, later from the browser's storage | 26 MB, or 35 MB if the graphics chip has no half precision |
+| Loads at the first start | 7 MB, later from the browser's storage | 25 MB, or 33 MB if the graphics chip has no half precision |
 | Runs on | processor | graphics chip through WebGPU, else processor |
 | Files | `static/face-worker.js`, `static/face.js` | `static/near-worker.js`, `static/near.js` |
 | Time per picture | 17 ms for the points, 5 ms to cut out the head, 9 ms for the hair (every second picture), 1 ms for the relief: 30 per second | 37 ms for the depth, 6 ms to cut, 5 ms for the relief: 21 per second. Without WebGPU 240 ms for the depth: 4 per second |
@@ -178,21 +189,21 @@ The idea comes from [voxelbox-draw](https://frauzufall.github.io/voxelbox-draw/)
 
 ## Players, queue and leaderboard
 
-The corner of the picture shows how many people are in the queue for the real box. Below the settings are the players and the leaderboard of Snake. There is no server of our own behind it: the page uses several public [Nostr](https://github.com/nostr-protocol/nips) relays at the same time, which are free servers run by other people. If one fails, the others are enough.
+The corner of the picture shows how many people are in the queue for the real box. Below the settings are the players and the leaderboards of Snake and Rock belt. There is no server of our own behind it: the page uses several public [Nostr](https://github.com/nostr-protocol/nips) relays at the same time, which are free servers run by other people. If one fails, the others are enough.
 
 * **Always on.** The page connects when it opens, so the relays see the visitor's IP address and the address of this page. "Switch this off" below the settings ends that, and the choice is remembered.
-* **Public:** the name and the best score of each board, sent by themselves after a game, and while playing or sending a sign of life every 20 seconds: whether Snake is played, since when the page sends to the box, and how long the real queue is, if the box told. Relays keep scores, perhaps for years, and nobody can promise that they delete them. Signs of life are only passed on, whoever is silent for 45 seconds is no longer shown.
+* **Public:** the name and the best score of each board, sent by themselves after a game, and while playing or sending a sign of life every 20 seconds: whether one of these games is played, since when the page sends to the box, and how long the real queue is, if the box told. Relays keep scores, perhaps for years, and nobody can promise that they delete them. Signs of life are only passed on, whoever is silent for 45 seconds is no longer shown.
 * **Identity:** a random key in the browser's storage. Whoever clears it starts as a new player.
-* **Two boards**, with and without walls. A game counts as without walls if the option was on at any moment. Games below normal speed, and games with changed Snake code, do not count.
-* **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665, then the box is full), a sensible date and a clean name. It is a board among friends, not proof.
+* **Three boards**: Snake with and without walls, and Rock belt. A game of Snake counts as without walls if the option was on at any moment. Games below normal speed, and games with changed code, do not count.
+* **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665 in Snake, then the box is full, and 1 to 9999 in Rock belt), a sensible date and a clean name. It is a board among friends, not proof.
 * **The queue** is the real one if `server.py` runs on your computer and the box answers, see below. Everybody else, for example on a phone, sees the number that another visitor's page passes on, if one said it within the last 75 seconds. Every open page that knows the number passes it on. Without it the corner says how many are "sending from this page". It cannot be checked, so only whole numbers from 0 to 200 count. If nobody tells, the page counts everyone who sends to the box from this page, whatever pattern they send, in the order they started. People who send in another way are missing then, so that number is only a guide.
 * Relays return the newest entries, not the best. Each is asked for the last 250 per board, so with many more players old good scores can drop out.
 
-The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 38512 (scores) and 27078 (signs of life, and finding an opponent for Pong) without login. 38512 is a free number of our own, not in the [registry of kinds](https://github.com/nostr-protocol/registry-of-kinds) in December 2026. Changing the constant `SCORE` starts an empty board.
+The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 38512 (scores) and 27078 (signs of life, and finding people for Pong) without login. 38512 is a free number of our own, not in the [registry of kinds](https://github.com/nostr-protocol/registry-of-kinds) in December 2026. Changing the constant `SCORE` starts an empty board.
 
 `static/online.js` is the only file that knows about relays, `static/board.js` is the panel. Another service only has to offer the same `connect()`.
 
-A game takes part by calling `score(points, over)`: `score(0)` at the start, `score(points)` when it changes, `score(points, true)` at the end. The board itself is only for Snake.
+A game takes part by calling `score(points, over)`: `score(0)` at the start, `score(points)` when it changes, `score(points, true)` at the end. A preset gets its own board with one line in `BOARDS` in `static/online.js`, and its names in the first lines of `static/board.js`.
 
 ## What the box says
 
@@ -218,6 +229,14 @@ OK                                            OK
 "Two players on this device" splits the picture: each player sees the box from behind the own paddle, orange left and blue right. Orange plays with W A S D, blue with the arrow keys, both at the same time. On a phone or tablet each player drags a finger on the own half. In portrait format the halves lie above each other and the upper one is turned, so two people can sit opposite each other with the device in between. Nothing goes over a network. The game can be sent to the box like every other preset, the figures there turn to the front and to the back.
 
 All controls go through one function, `input(player, what, down)` in `static/app.js`: directions that are pressed and let go, or a position from 0 to 1. Other devices can use it too. A finger, a mouse or any other position moves the paddle at up to 24 LEDs per second, keys at 16.
+
+## Pong for four
+
+One player on each side of the box: orange in front, pink on the right, blue at the back, green on the left. At the real box, stand where your paddle is. Everybody has three lives and loses one when the ball leaves on the own side. A side without lives becomes a wall, the last one wins. If a round takes longer, a second ball joins after 8 seconds and a third one after 18. The lights on the upper edge are the lives. After a lost life the box shows how many are left, in the colour of that side and turned to each side in turn. The number 1 in the colour of the winner ends the game. Each paddle has its own pattern too, for those who cannot tell the colours apart.
+
+"Look for a game of four" gathers people, everybody sees "3 of 4 found". "My side of the box" is a wish, the first one gets it. After 20 seconds "Start now" appears, the computer plays the empty sides then. It also plays for somebody who has hidden the page, is silent for a second or has left. If the player who calculates the game leaves, it is over. Only one of the four can send to the box.
+
+Everybody begins as the host of a group of one and invites others over the relays, with the same sealed messages as for two. If two hosts meet, the group with more people goes on, with equal numbers the one with the smaller key, and the other one dissolves into it. The host has a direct connection to each guest, so the three others learn the IP address of the host and the host learns theirs, but the guests not of each other. Somebody who cannot be reached directly does not hold up the others. `static/group.js` is the gathering without any network, `static/four.js` the connections, the sides and who sends.
 
 ## Pong against someone else
 
@@ -292,6 +311,7 @@ node tests/python.mjs  # every Python example against normal Python, error messa
 node tests/camera.mjs  # from a face or a depth map to the LEDs
 node tests/draw.mjs    # strokes to LEDs, the bodies they become, undo, links
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
+node tests/rocks.mjs   # Rock belt: always a way through, hits, rings, no flicker, colours
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/midi.mjs    # MIDI messages, layouts, assigning, places and players, without a device

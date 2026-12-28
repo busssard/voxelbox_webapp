@@ -1,9 +1,10 @@
 // Turns a depth map and the camera picture into a relief: near things in front, far things deep in the box or dark.
 // Only plain numbers, so that tests/camera.mjs can check it. The map is a square with one value per pixel, larger is nearer.
-import { N, G, shrink, neon, luma, clamp, lamp } from './relief.js';
+import { N, G, shrink, neon, clamp, lamp } from './relief.js';
 
 export function makeNear() {
   const depth = new Float32Array(G * G);
+  let bright = 0; // how bright the bright things are that the box shows
   let still = null, around = { x: 0.5, y: 0.5, edge: 1 }; // the part of the picture with the near things, 0 to 1
 
   // The model only knows nearer and farther, and its numbers jump between pictures. So each map is first fitted to the last one,
@@ -59,13 +60,17 @@ export function makeNear() {
       for (let k = 0; k < 3; k++) rgb[i * 3 + k] = pixels[(y * G + from) * 4 + k] / 255;
     }
     for (let i = 0; i < G * G; i++) depth[i] = raw[i] > N - 1 || between(raw, i) ? Infinity : raw[i];
+    const top = i => Math.max(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]) * light, seen = [];
+    for (let i = 0; i < G * G; i += 5) if (depth[i] !== Infinity) seen.push(top(i));
+    if (seen.length) { const now = seen.sort((a, b) => a - b)[Math.floor(seen.length * 0.9)]; bright += (now - bright) * (bright ? 1 - Math.exp(-dt / 0.8) : 1); }
+    const gain = clamp(1 / Math.max(0.1, bright), 1, 1.8); // the brightest things use the whole range of the LEDs
     for (let i = 0; i < G * G; i++) {
       if (depth[i] === Infinity) continue;
-      const c = [rgb[i * 3] * light, rgb[i * 3 + 1] * light, rgb[i * 3 + 2] * light], l = luma(...c), want = clamp(0.12 + 0.88 * (0.45 + (l - 0.45) * 1.25), 0.1, 0.95) * lamp(depth, i); // black things glow a little
-      for (let k = 0; k < 3; k++) rgb[i * 3 + k] = clamp(want * c[k] / Math.max(0.03, l));
+      const now = top(i), want = (0.3 + 0.7 * Math.min(1, now * gain) ** 0.7) * Math.min(1.1, lamp(depth, i) + 0.1) * (1 - 0.4 * depth[i] / (N - 1)); // middle tones are lifted, black things glow a little, near things are brighter
+      for (let k = 0; k < 3; k++) rgb[i * 3 + k] = clamp(want * rgb[i * 3 + k] * light / Math.max(0.03, now));
     }
     follow(side, reach, dt);
-    return { ...shrink(depth, rgb), far: N - 1 };
+    return { ...shrink(depth, rgb), far: N - 1, texture: 0.35 };
   }
   // At the edge of a near thing the map slides from near to far. In the box that would be a wall, so these pixels are left out.
   function between(raw, i) {

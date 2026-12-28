@@ -70,7 +70,10 @@
     <div class="choices">
       <button id="duelGo">Look for an opponent</button>
       <button id="duelAgain" class="quiet" hidden>Play again</button>
+      <button id="duelNow" class="quiet" hidden>Start now</button>
+      <button id="duelFour" class="quiet">Look for a game of four</button>
       <button id="duelLocal" class="quiet">Two players on this device</button>
+      <label id="duelSide" hidden>My side of the box <select id="side"><option value="-1">any</option><option value="0">front, orange</option><option value="1">right, pink</option><option value="2">back, blue</option><option value="3">left, green</option></select></label>
     </div>
     <div>
       <p id="duelStatus" role="status"></p>
@@ -152,6 +155,7 @@
     <div id="boardBody" hidden>
       <p id="boardState" role="status" hidden></p>
       <p id="boardPong" role="status" hidden></p>
+      <p id="boardFour" role="status" hidden></p>
       <div id="boardSnake" hidden>
         <p id="boardPlayers" role="status" hidden></p>
         <table aria-labelledby="boardTitle"><tbody id="boardList"></tbody></table>

@@ -2,6 +2,7 @@
 import { EXAMPLES } from './examples.js';
 import { paint } from './editor.js';
 import { createView } from './view.js';
+import * as landscape from './landscape.js';
 
 for (const kind of ['code', 'answer']) for (const pre of document.querySelectorAll(`[data-${kind}]`)) {
   const code = document.createElement('code');
@@ -23,7 +24,9 @@ const labels = [['0', [-1, -1, 0]], ['x 19', [21, 0, 0]], ['y 19', [-1.4, 19, 0]
   return { el, p };
 });
 try {
-  const view = createView(canvas, labels), sliders = [...finder.querySelectorAll('input')], where = document.getElementById('where');
+  const view = createView(canvas, labels);
+  view.world(landscape);
+  const sliders = [...finder.querySelectorAll('input')], where = document.getElementById('where');
   const show = () => {
     const leds = new Uint8Array(24000), [x, y, z] = sliders.map(s => +s.value), set = (a, b, c, ...colour) => leds.set(colour, (a + b * 20 + c * 400) * 3);
     for (let i = 0; i < 20; i++) { set(i, 0, 0, 30, 0, 0); set(0, i, 0, 0, 22, 0); set(0, 0, i, 0, 0, 60); }
