@@ -21,6 +21,14 @@ const HOLES = [...EYES.map(e => e.ring), MOUTH].flatMap(fan); // the net of the 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const luma = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
 
+// How much too dark the picture is, 1 if it is fine. Measured on the whole picture and not on the face, so that dark skin is not taken for a dark room.
+// Both have to be dark, the average and the brightest parts: a white shirt in front of a dark wall is no dark room.
+// A well exposed picture is mid grey on average, 0.46.
+export function exposure(pixels) {
+  const l = Array.from({ length: pixels.length / 4 }, (_, i) => luma(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]) / 255).sort((a, b) => a - b);
+  return clamp(Math.min(0.46 / (l.reduce((s, v) => s + v, 0) / l.length), 0.8 / l[Math.floor(l.length * 0.95)]), 1, 2.8);
+}
+
 // How wide a face is in the picture, to pick the largest
 export const faceSize = p => Math.hypot(p[454 * 3] - p[234 * 3], p[454 * 3 + 1] - p[234 * 3 + 1], p[454 * 3 + 2] - p[234 * 3 + 2]);
 
@@ -55,13 +63,14 @@ export function makeFace(net) {
   }
 
   // pixels: the square from place(), G x G, red green blue alpha. person: how much each of them belongs to a person, 0 to 1, for the hair
-  function build(pixels, person) {
+  // light: from exposure()
+  function build(pixels, person, light = 1) {
     surface();
     const from = i => (flip ? i - i % G + G - 1 - i % G : i); // a mirrored picture is read from the other side
     const rgb = new Float32Array(G * G * 3);
     for (let i = 0; i < G * G; i++) for (let k = 0; k < 3; k++) rgb[i * 3 + k] = pixels[from(i) * 4 + k] / 255;
     features();
-    skin(rgb);
+    skin(rgb, light);
     paintFeatures(rgb);
     if (person) hair(rgb, i => person[from(i)]);
     return shrink(depth, rgb, i => (kind[i] > LIP ? 3 : 1)); // eyes and an open mouth win over the skin beside them
@@ -118,22 +127,26 @@ export function makeFace(net) {
   const openMouth = () => far(13, 14) / far(61, 291);
 
   // Evens out the light of the room: a smooth surface is fitted to the brightness of the skin and divided out.
-  let tone = 0.68;
-  function skin(rgb) {
+  // The skin keeps its colour and its own brightness, only the room is corrected.
+  let tone = 0;
+  function skin(rgb, room) {
     const base = i => { const x = (i % G) / G * 2 - 1, y = Math.floor(i / G) / G * 2 - 1; return [1, x, y, x * x, x * y, y * y]; };
     const M = Array.from({ length: 6 }, () => new Float64Array(7));
-    let count = 0, sum = 0, low = 9, high = -9;
+    const seen = [];
+    let low = 9, high = -9;
     for (let i = 0; i < G * G; i += 3) {
       if (depth[i] === Infinity || kind[i]) continue;
       const l = luma(rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]), v = base(i), t = Math.log(0.03 + l);
-      count++; sum += l; low = Math.min(low, t); high = Math.max(high, t);
+      seen.push(l); low = Math.min(low, t); high = Math.max(high, t);
       for (let a = 0; a < 6; a++) { for (let b = 0; b < 6; b++) M[a][b] += v[a] * v[b]; M[a][6] += v[a] * t; }
     }
+    const count = seen.length;
     if (count < 60) return;
+    const own = seen.sort((a, b) => a - b)[Math.floor(count * 0.6)], want = 0.12 + 0.74 * clamp(own * room, 0.1, 0.9); // LEDs need a little light to show anything
     for (let a = 1; a < 6; a++) M[a][a] += count * (a < 3 ? 0.002 : 0.02); // a little pull towards flat light
-    const fit = solve(M), mean = Math.log(0.03 + sum / count);
+    const fit = solve(M), mean = Math.log(0.03 + own);
     low = Math.max(low, mean - 0.9); high = Math.min(high, mean + 0.6); // the edge of the face must not blow up
-    tone += (0.55 + 0.35 * sum / count - tone) * 0.1; // dark skin stays darker than light skin, but both are bright enough to see the features
+    tone += (want - tone) * (tone ? 0.1 : 1);
     for (let i = 0; i < G * G; i++) {
       if (depth[i] === Infinity) continue;
       const v = base(i), light = clamp(fit.reduce((s, f, k) => s + f * v[k], 0), low, high), gain = tone / Math.max(0.04, Math.exp(light) - 0.03), c = [0, 1, 2].map(k => rgb[i * 3 + k] * gain);
@@ -150,9 +163,9 @@ export function makeFace(net) {
     for (let i = 0; i < G * G; i++) {
       if (!kind[i] || depth[i] === Infinity) continue;
       const c = [rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]], l = luma(...c), down = (to, c) => c.map(v => v * Math.min(1, to / Math.max(0.02, l)));
-      const paint = kind[i] === WHITE ? [0.95, 0.97, 1] : kind[i] === IRIS ? [0.02, 0.02, 0.03]
+      const paint = kind[i] === WHITE ? [0.58, 0.6, 0.62].map(v => v + 0.5 * tone) : kind[i] === IRIS ? [0.02, 0.02, 0.03]
         : kind[i] === GAP ? down(0.05, c) : kind[i] === BROW ? down(tone * 0.22, c) : kind[i] === LID ? down(tone * 0.4, c)
-          : [1, 0.24, 0.28]; // lips
+          : [1, 0.25, 0.29].map(v => v * clamp(0.28 + tone)); // lips
       for (let k = 0; k < 3; k++) rgb[i * 3 + k] = paint[k];
     }
   }

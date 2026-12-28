@@ -33,7 +33,7 @@ A preset can have its own checkboxes: `options: [{ id: 'wrap', label: 'Fly throu
 
 ## Camera
 
-Press "Start camera" and look into it. The page follows the largest face in the picture and builds a relief from it: the nose comes forward, and when you turn, tilt or nod, the head in the cube does the same, mirrored. Eyes, brows and mouth are drawn larger and with more contrast than they are, uneven light is evened out, and hair and outline come from the picture. Without a face the cube fades to dark.
+Press "Start camera" and look into it. The page follows the largest face in the picture and builds a relief from it: the nose comes forward, and when you turn, tilt or nod, the head in the cube does the same, mirrored. Eyes, brows and mouth are drawn larger and with more contrast than they are, uneven light on the face is evened out, and hair and outline come from the picture. Skin keeps its own colour and brightness: only the exposure of the room is corrected, measured on the whole picture. Without a face the cube fades to dark.
 
 * **Pictures stay on the device.** They go from the camera to a worker of the same page and are gone after that. Nothing is saved, nobody is recognised or compared, and only the colours of the 8000 LEDs go to the cube, when you press send. No other website is asked while it runs.
 * **Loaded only after "Start camera"**: about 8 MB the first time (16 MB unpacked), then from the browser's storage.

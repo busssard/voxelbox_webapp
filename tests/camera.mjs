@@ -1,6 +1,6 @@
 // node tests/camera.mjs. Checks how the camera preset turns a face into the box. The face is MediaPipe's canonical model with a flat colour, nobody real.
 import { readFileSync } from 'node:fs';
-const { makeFace } = await import('../static/face.js');
+const { makeFace, exposure } = await import('../static/face.js');
 const { N, G, makeRelief } = await import('../static/relief.js');
 const { FILES, LICENCES } = await import('../static/camera-files.js');
 
@@ -30,9 +30,9 @@ const flat = (colour, light = () => 1) => { // a picture of one colour, with une
   return px;
 };
 const LIGHT = [214, 164, 138], DARK = [96, 62, 44];
-function see(pose = {}, { mirror = false, size = 1, colour = LIGHT, light, person } = {}) {
+function see(pose = {}, { mirror = false, size = 1, colour = LIGHT, light, person, room = 1 } = {}) {
   const face = makeFace(net), square = face.place(points(pose), { width: WIDTH, mirror, size });
-  return { square, ...face.build(flat(colour, light), person) };
+  return { square, ...face.build(flat(colour, light), person, room) };
 }
 const cells = r => [...r.level.keys()].filter(i => r.level[i] > 0.3), luma = (r, i) => 0.3 * r.rgb[i * 3] + 0.59 * r.rgb[i * 3 + 1] + 0.11 * r.rgb[i * 3 + 2];
 const spread = r => { const on = cells(r), xs = on.map(i => i % N), ys = on.map(i => Math.floor(i / N)); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]; };
@@ -88,8 +88,8 @@ for (const [name, colour] of [['light', LIGHT], ['dark', DARK]]) {
   const r = see({}, { colour }), shut = see({ shut: true }, { colour }), wide = see({ open: 2.5 }, { colour });
   const skin = mean([[6, 4], [9, 4], [13, 4], [5, 12], [14, 12]].map(q => at(r, ...q))), row = (r, y, from, to) => Array.from({ length: to - from + 1 }, (_, i) => at(r, from + i, y));
   const eye = [7, 8, 9].map(y => row(r, y, 4, 8)).flat(), lid = [7, 8, 9].map(y => row(shut, y, 4, 8)).flat();
-  check(`${name} skin: bright enough`, skin > 0.45 && skin < 0.9, skin.toFixed(2));
-  check(`${name} skin: eyes have white and a dark middle, closed ones have not`, Math.max(...eye) > 1.2 * skin && Math.min(...eye) < 0.5 * skin && Math.max(...lid) < 1.05 * skin, `white ${Math.max(...eye).toFixed(2)}, dark ${Math.min(...eye).toFixed(2)}, skin ${skin.toFixed(2)}, brightest when closed ${Math.max(...lid).toFixed(2)}`);
+  check(`${name} skin: bright enough to see`, skin > 0.2 && skin < 0.9, skin.toFixed(2));
+  check(`${name} skin: eyes have white and a dark middle, closed ones have not`, Math.max(...eye) > 1.2 * skin && Math.min(...eye) < 0.35 * Math.max(...eye) && Math.min(...eye) < 0.6 * skin && Math.max(...lid) < 1.05 * skin, `white ${Math.max(...eye).toFixed(2)}, dark ${Math.min(...eye).toFixed(2)}, skin ${skin.toFixed(2)}, brightest when closed ${Math.max(...lid).toFixed(2)}`);
   check(`${name} skin: brows are darker`, Math.min(...row(r, 5, 4, 8), ...row(r, 6, 4, 8)) < 0.5 * skin);
   check(`${name} skin: an open mouth is dark`, at(wide, 9.4, 16) < 0.25 * skin && at(r, 9.4, 14) > 0.25 * skin, `${at(wide, 9.4, 16).toFixed(2)} against skin ${skin.toFixed(2)}`);
 }
@@ -130,6 +130,28 @@ for (const [name, colour] of [['light', LIGHT], ['dark', DARK]]) {
   tell({ type: 'relief', relief: see(), glide: 0.03 });
   const f = await frame(), on = f.data.reduce((n, v, i) => n + (i % 3 === 0 && v > 20), 0);
   check('the engine shows it', on > 200 && f.ms < 10, `${on} bright LEDs, ${f.ms.toFixed(1)} ms per frame`);
+
+  // Everybody keeps the own skin tone, measured in the bytes for the box: five tones, in good light and in a dim room
+  const TONES = [[246, 224, 208], [226, 184, 156], [190, 138, 106], [132, 88, 62], [72, 46, 34]];
+  const hue = ([r, g, b]) => Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI, chroma = c => 1 - Math.min(...c) / Math.max(...c);
+  // the whole picture: a fifth is skin, the rest a room that is mid grey on average, as cameras expose it
+  const room = (skin, dim) => { const px = new Uint8ClampedArray(32 * 24 * 4); for (let i = 0; i < 768; i++) for (let k = 0; k < 3; k++) px[i * 4 + k] = (i % 5 ? 30 + i * 37 % 175 : skin[k]) * dim; return px; };
+  const rows = [];
+  for (const dim of [1, 0.4]) {
+    const row = [];
+    for (const skin of TONES) {
+      const relief = see({}, { colour: skin.map(v => v * dim), room: exposure(room(skin, dim)) });
+      tell({ type: 'camera' }); tell({ type: 'relief', relief, glide: 0.001 });
+      const { data } = await frame(), cheek = [0, 0, 0], cells = [[5, 12], [14, 12], [6, 4], [13, 4], [9, 4]];
+      for (const [x, y] of cells) { const i = y * N + x, z = Math.round(relief.depth[i]); for (let k = 0; k < 3; k++) cheek[k] += (data[(i + z * 400) * 3 + k] / 255) ** (1 / 2.2) / cells.length; }
+      row.push({ light: 0.3 * cheek[0] + 0.59 * cheek[1] + 0.11 * cheek[2], hue: Math.abs(hue(cheek) - hue(skin)), chroma: Math.abs(chroma(cheek) - chroma(skin)) });
+    }
+    rows.push(row);
+    const name = dim === 1 ? 'good light' : 'dim room', list = row.map(t => t.light.toFixed(2)).join(' ');
+    check(`${name}: five skin tones stay apart and in order`, row.every((t, i) => !i || t.light < row[i - 1].light * 0.92), `brightness ${list}`);
+    check(`${name}: hue and strength of the colour stay`, row.every(t => t.hue < 6 && t.chroma < 0.08), `off by up to ${Math.max(...row.map(t => t.hue)).toFixed(1)} degrees and ${Math.max(...row.map(t => t.chroma)).toFixed(2)}`);
+  }
+  check('a tone looks about the same in both rooms', rows[0].every((t, i) => Math.abs(rows[1][i].light / t.light - 1) < 0.15), rows[0].map((t, i) => (rows[1][i].light / t.light).toFixed(2)).join(' '));
 }
 check('files of the camera have a fixed checksum and address', [...Object.values(FILES).flat(), ...LICENCES].every(f => /^[0-9a-f]{64}$/.test(f.sha256) && f.bytes > 0 && !/latest|main|master/.test(f.from)));
 console.log(failed ? `${failed} FAILED` : 'all passed');
