@@ -142,7 +142,7 @@ export function makeFace(net) {
     }
     const count = seen.length;
     if (count < 60) return;
-    const own = seen.sort((a, b) => a - b)[Math.floor(count * 0.6)], want = 0.12 + 0.74 * clamp(own * room, 0.1, 0.9); // LEDs need a little light to show anything
+    const own = seen.sort((a, b) => a - b)[Math.floor(count * 0.6)], want = 0.21 + 0.76 * clamp(own * room, 0.1, 0.9); // the darkest skin needs some light too, or its LEDs would look like switched off
     for (let a = 1; a < 6; a++) M[a][a] += count * (a < 3 ? 0.002 : 0.02); // a little pull towards flat light
     const fit = solve(M), mean = Math.log(0.03 + own);
     low = Math.max(low, mean - 0.9); high = Math.min(high, mean + 0.6); // the edge of the face must not blow up
@@ -150,7 +150,7 @@ export function makeFace(net) {
     for (let i = 0; i < G * G; i++) {
       if (depth[i] === Infinity) continue;
       const v = base(i), light = clamp(fit.reduce((s, f, k) => s + f * v[k], 0), low, high), gain = tone / Math.max(0.04, Math.exp(light) - 0.03), c = [0, 1, 2].map(k => rgb[i * 3 + k] * gain);
-      const l = luma(...c), shaped = clamp(tone + (l - tone) * 1.5, 0.04, tone * 1.2) * relight(i); // more contrast
+      const l = luma(...c), shaped = clamp(tone + (l - tone) * 1.5, 0.04, Math.min(tone * 1.2, 0.92)) * relight(i); // more contrast
       for (let k = 0; k < 3; k++) rgb[i * 3 + k] = clamp(shaped * c[k] / Math.max(0.02, l));
     }
   }
@@ -163,7 +163,7 @@ export function makeFace(net) {
     for (let i = 0; i < G * G; i++) {
       if (!kind[i] || depth[i] === Infinity) continue;
       const c = [rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]], l = luma(...c), down = (to, c) => c.map(v => v * Math.min(1, to / Math.max(0.02, l)));
-      const paint = kind[i] === WHITE ? [0.58, 0.6, 0.62].map(v => v + 0.5 * tone) : kind[i] === IRIS ? [0.02, 0.02, 0.03]
+      const paint = kind[i] === WHITE ? [0.66, 0.68, 0.7].map(v => v + 0.42 * tone) : kind[i] === IRIS ? [0.02, 0.02, 0.03]
         : kind[i] === GAP ? down(0.05, c) : kind[i] === BROW ? down(tone * 0.22, c) : kind[i] === LID ? down(tone * 0.4, c)
           : [1, 0.25, 0.29].map(v => v * clamp(0.28 + tone)); // lips
       for (let k = 0; k < 3; k++) rgb[i * 3 + k] = paint[k];
