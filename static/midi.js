@@ -229,7 +229,7 @@ export function createDesk({ presets, input, set, at, turn, show, step, changed 
     get last() { return last && { ...last, name: nameOf(last.device, last.control), does: describe(last.action) }; } };
 }
 
-const NO_MIDI = 'This browser cannot use MIDI. Chrome and Edge can, also on Android, and Firefox on a computer. Safari cannot, and on iPhones and iPads no browser can.';
+const NO_MIDI = 'This browser cannot use MIDI. Chrome, Edge and Firefox on a computer can, and Chrome on Android. Safari cannot, and on iPhones and iPads no browser can.';
 const REFUSED = 'MIDI is not allowed for this page. To change that, press the symbol left of the address, allow MIDI devices there and press the button again.';
 const FIREFOX = 'Firefox did not allow it. It says no by itself if no MIDI device is plugged in, so plug it in first. Then press the button again and accept the small add-on that Firefox offers for this page.';
 const WRONG_MODE = 'This nanoKONTROL2 is set to a mode for music programs. Unplug it, hold SET MARKER and CYCLE, and plug it in again.';
@@ -237,7 +237,7 @@ const WRONG_MODE = 'This nanoKONTROL2 is set to a mode for music programs. Unplu
 // app: presets, input(player, what, down), take(...names) after the fields of these settings were changed, turn(axis, degrees), show(id), step(by)
 export function createMidi($, store, app) {
   let access = null, due = 0, trouble = '', drawn = '';
-  const ports = new Map(); // that we listen to
+  const ports = new Map(), busy = new Map(); // that we listen to, and the names of those that another program keeps
   const share = field => (field.value - field.min) / (field.max - field.min);
   const desk = createDesk({ ...app, store, at: name => share($(name)), changed: () => { due ||= requestAnimationFrame(draw); },
     set(values) {
@@ -246,7 +246,6 @@ export function createMidi($, store, app) {
     } });
 
   async function connect() {
-    if (!navigator.requestMIDIAccess) return say(NO_MIDI);
     $('midiGo').disabled = true;
     const asking = setTimeout(() => say('If the browser asks, press "Allow".'), 500);
     try {
@@ -264,22 +263,22 @@ export function createMidi($, store, app) {
   }
   function look() { // what is plugged in now
     const here = [...access.inputs.values()].filter(p => p.state === 'connected' && !/^Midi Through/i.test(p.name)); // Linux always has that one
-    for (const id of [...ports.keys()]) if (!here.some(p => p.id === id)) { ports.delete(id); desk.remove(id); }
+    for (const id of [...ports.keys()]) if (!here.some(p => p.id === id)) { ports.delete(id); busy.delete(id); desk.remove(id); }
     for (const port of here) {
       if (ports.has(port.id)) continue;
       const name = port.name || 'MIDI device';
       ports.set(port.id, port);
       desk.add(port.id, name);
       port.onmidimessage = e => desk.hear(port.id, e.data);
-      port.open().catch(() => { trouble = `${name} is used by another program. Close that program, then plug the device in again.`; draw(); });
+      port.open().catch(() => { busy.set(port.id, name); draw(); });
     }
     draw();
   }
   function disconnect() {
     access.onstatechange = null;
     for (const [id, port] of ports) { port.onmidimessage = null; port.close(); desk.remove(id); }
-    ports.clear();
-    access = null; trouble = '';
+    ports.clear(); busy.clear();
+    access = null;
     desk.assign(null);
     store.set('midi', false);
     draw();
@@ -287,12 +286,20 @@ export function createMidi($, store, app) {
 
   // the panel
   const say = text => { $('midiState').textContent = text; $('midiState').hidden = !text; };
+  function state(list, last) { // what the visitor should know or do, or nothing
+    if (!navigator.requestMIDIAccess) return NO_MIDI;
+    if (!access) return trouble;
+    if (busy.size) return `${[...busy.values()].join(' and ')} is used by another program. Close that program, then plug the device in again.`;
+    if (!list.length) return 'Plug in a MIDI device and it appears here.';
+    return last?.device.layout === nano && last.control.kind !== 'knob' ? WRONG_MODE : '';
+  }
   function draw() {
     cancelAnimationFrame(due); due = 0;
+    if (!$('midi').open) return;
     const list = desk.devices.filter(d => d.here), { last, learning } = desk, recent = last?.device.here ? last.device : list[0];
-    $('midiGo').hidden = Boolean(access);
+    $('midiGo').hidden = Boolean(access) || !navigator.requestMIDIAccess;
     $('midiBody').hidden = !access;
-    say(trouble || (!access ? '' : !list.length ? 'Plug in a MIDI device and it appears here.' : last?.device.layout === nano && last.control.kind !== 'knob' ? WRONG_MODE : ''));
+    say(state(list, last));
     $('midiLast').hidden = $('midiAssign').hidden = !list.length;
     $('midiName').textContent = last ? last.name : 'Move something';
     $('midiDoes').textContent = last ? last.does : 'and see what it does';
@@ -334,12 +341,9 @@ export function createMidi($, store, app) {
   $('midiOff').onclick = disconnect;
   $('midiStop').onclick = () => desk.assign(null);
   $('midiAction').onchange = e => desk.assign(e.target.value === 'none' ? null : e.target.value);
-
-  if (!navigator.requestMIDIAccess) { say(NO_MIDI); $('midiGo').hidden = true; }
-  else { // allowed before: no question comes, so connect without a press
-    draw();
-    if (store.get('midi')) navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connect(); }, () => {});
-  }
+  $('midi').addEventListener('toggle', draw);
+  draw();
+  if (navigator.requestMIDIAccess && store.get('midi')) navigator.permissions?.query({ name: 'midi' }).then(p => { if (p.state === 'granted') connect(); }, () => {}); // no question comes, so no press is needed
   return { frame: desk.frame };
 }
 function hue(v) { // 0 and 1 are red

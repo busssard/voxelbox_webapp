@@ -21,6 +21,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **Pong** in 3D for two players on two computers or phones, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
 * **Text**: type a text of up to 60 characters and it appears in the box at once. It runs around the four sides like a news ticker (readable from every side), across the front, or comes letter by letter from the back to the front. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Camera**: your face in the cube, live and in relief, like a mirror. See [below](#camera).
+* **MIDI controllers**: play Snake and Pong with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
 * **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 
@@ -31,6 +32,8 @@ Every design goes into `static/patterns.js`: one entry with `id`, `name` and `co
 `letters(text)` draws any text, 20 LEDs high and as large as it fits. It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). The text is drawn once and kept, so it can be called in every frame.
 
 Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Both are optional.
+
+A MIDI controller works in every preset that has `key(name)`, without anything to add. Knobs and faders also send places: a preset that defines `aim({ x, y }, player)` gets them, from 0 left to 1 right and from 0 top to 1 bottom, one of the two may be missing.
 
 A preset can have its own settings in `options`. The code reads for example `options.wrap` whenever it needs it, so a change works at once and nothing restarts. The page remembers it, and shows a setting only while the code uses it.
 
@@ -53,6 +56,58 @@ Press "Start camera" and look into it. The page follows the largest face in the 
 * **What does not work**: the face has to be near, at least about an eighth of the width of the picture (1 m in front of the test camera). Turned by 70 degrees or nodding by 45 it is lost. A tab in the background gets no camera pictures, so the cube goes dark there. Tested with a drawn face in Chromium only, not yet with a real camera, on a phone, in Firefox or in Safari.
 
 The files are not in the repo. The workflow downloads them in fixed versions, checks their SHA-256 and publishes them with the page. The local page takes them from there too, or from its own copy after `node scripts/get-camera-files.mjs`. The list is `static/camera-files.js`. MediaPipe stays at version 0.10.35, because from 1.0.0 on it reports its use to Google.
+
+## Play with a MIDI controller
+
+Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The browser asks once, the page remembers it and connects by itself next time. Devices can be plugged in and out at any time. The line below the name of the device shows what you just moved and what it does.
+
+| Browser | MIDI |
+|---|---|
+| Chrome, Edge, Opera on a computer | yes |
+| Chrome, Samsung Internet on Android | should work with a USB adapter, not tested on a phone yet |
+| Firefox on a computer | yes, but Firefox wants a small add-on for each page, which it offers itself. Without a device plugged in it says no by itself |
+| Firefox on Android | no |
+| Safari, and every browser on iPhone and iPad | no |
+
+**Korg nanoKONTROL2**, the one the people of the VoxelBox use. It has to be in its CC mode: hold SET MARKER and CYCLE while you plug it in, it remembers that.
+
+| Control | What it does |
+|---|---|
+| Marker ◀, Stop, Play, Record | player 1 up, left, down, right. They lie like the arrow keys of a computer |
+| Knob 1, fader 1 | paddle of player 1: left and right, up and down |
+| M 7, R 6, R 7, R 8 | player 2 up, left, down, right |
+| Knob 8, fader 8 | paddle of player 2 |
+| Cycle | pause |
+| Fader 2, 3, 4 | speed, brightness, colour |
+| Fader 5, 6 | size and turns per minute of a 3D model |
+| Knob 5, 6, 7 | turn, tilt, roll a 3D model, in steps of 5 degrees |
+| Track ◀ ▶ | the pattern before, the next one |
+| S 1 to 8, then M 1 to 5, then R 1 to 5 | the patterns in the order of the page |
+
+**Every other device**
+
+| Control | What it does |
+|---|---|
+| Keys C, D, E and the black ones between them | left, down, right and up. Below middle C for player 1, from middle C on for player 2 |
+| Key G | pause |
+| Pads 36 to 51 on channel 10, four in a row from the bottom left | the first three of the bottom row are left, down, right, the second one of the row above is up, the fourth is pause. The two rows above that are the same for player 2 |
+| Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | paddle left and right, paddle up and down, speed, brightness, colour, size, and the paddle of player 2 |
+| Pitch wheel | paddle up and down |
+| Program 1, 2, 3 | the patterns in the order of the page |
+
+**Assign a control.** Choose in the list what it should do, then move a knob or press a key. In brackets the list shows which controls do it already. "Switch a control off" is at the end of the list. This is saved in the browser for this device, "Back to the default layout" undoes all of it.
+
+**Two players.** With one device each player has one half of it. As soon as a second one is used, the first belongs to player 1 and the second to player 2. The list next to the name of the device changes that. Whoever plays alone can use both halves.
+
+**Good to know**
+
+* A fader that stands somewhere else than the setting on the page does not jump there, it glides there in a third of a second. The paddles of Pong go directly to their place, a little faster than with keys.
+* However many messages arrive, everything changes at most once per picture.
+* Knobs that turn without an end and send steps instead of places do not work, and the fine half of 14 bit controls is ignored. The page sends nothing to the device, so its lights stay as they are.
+* During a game against someone on another computer the buttons for patterns do nothing, so nobody leaves by accident.
+* Where the numbers come from: Korg's manuals do not list the factory numbers. The ones here are the same in two independent programs, [NanoKontrol2 for SuperCollider](https://github.com/davidgranstrom/NanoKontrol2) and [Overtone](https://github.com/overtone/overtone/blob/master/src/overtone/device/midi/nanoKONTROL2.clj), and faders, knobs, S, M and R are the same in `util/KorgKontrol2.py` of the VoxelBox repo. That one has 113 to 118 for the transport buttons, those work too.
+
+`static/midi.js` knows about MIDI, it is loaded when somebody opens the panel or has connected a device before. The games know nothing of it: everything goes through `input(player, what, down)` in `static/app.js`.
 
 ## Players, queue and leaderboard
 
@@ -132,6 +187,7 @@ node tests/test.mjs    # patterns, Snake, text, 3D files
 node tests/camera.mjs  # from a face to the LEDs
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
+node tests/midi.mjs    # MIDI messages, layouts, assigning, places and players, without a device
 node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relays on this computer only
 ```
 
