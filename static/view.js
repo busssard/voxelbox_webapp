@@ -78,7 +78,9 @@ export function createView(canvas, labels) {
     add(at(-0.7, -1, z), at(19.7, -1, z), rod);
     for (let x = 0; x < N; x++) add(at(x, -1, z), at(x, 19.6, z), strand);
   }
+  const towers = []; // where the lines of the left and of the right tower begin
   for (const x of [-12.6, 12.6]) {
+    towers.push(lines.length / 7);
     const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, b * 1.0]);
     for (let i = 0; i < 4; i++) {
       const [p, q] = [c[i], c[(i + 1) % 4]];
@@ -146,7 +148,10 @@ export function createView(canvas, labels) {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(lineVao);
     gl.useProgram(line.p); gl.uniformMatrix4fv(line.m, false, m);
-    gl.drawArrays(gl.LINES, 0, lines.length / 7);
+    const [one, two] = towers, end = lines.length / 7, hide = cam.clear ? Math.sign(Math.sin(cam.yaw)) : 0; // from the right or the left the near tower would stand in front of the box
+    gl.drawArrays(gl.LINES, 0, one);
+    if (hide >= 0) gl.drawArrays(gl.LINES, one, two - one);
+    if (hide <= 0) gl.drawArrays(gl.LINES, two, end - two);
     gl.bindVertexArray(ledVao); // unlit LEDs: small and faint, they never cover a lit one
     gl.useProgram(dark.p); gl.uniformMatrix4fv(dark.m, false, m); gl.uniform1f(dark.px, px); gl.uniform1f(dark.size, 0.13);
     gl.drawArrays(gl.POINTS, 0, LEDS);
@@ -208,10 +213,10 @@ export function createView(canvas, labels) {
       const c = Math.cos(cam.yaw), s = -Math.sin(cam.yaw);
       return Math.abs(c) >= Math.abs(s) ? [Math.sign(c), 0, 0] : [0, 0, Math.sign(s)];
     },
-    frontView() { Object.assign(cam, home); dirty = true; },
+    frontView() { Object.assign(cam, { clear: false }, home); dirty = true; },
     // two places to look from, or nothing for one picture again. drag(0 or 1) when a finger or the mouse comes down on a half, and
     // drag(0 or 1, x, y) when it moves, as this player sees it, 1 is the whole way of a paddle
     split(places, drag) { split = places && { places, drag }; touches.clear(); dirty = true; },
-    lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist
+    lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist, clear: without the tower in front
   };
 }

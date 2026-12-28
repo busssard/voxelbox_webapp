@@ -150,7 +150,7 @@ export function createFour({ board, engine, sending, wish, begin, finish, update
       const more = missed ? ' Somebody could not be reached directly, some networks do not allow that.' : '';
       if (!playing) return !group ? (clock() - since > SERVERS ? ['None of the public servers can be reached right now', 'You can start against the computer on three sides.'] : ['Connecting to the public servers', '']) : [`${known} of 4 found${known === 4 ? '' : `, looking for ${Math.floor(clock() - since)} s`}`,
         `${known > 1 ? 'You are connected already.' : 'Keep this page in front.'} The computer can play the sides that stay empty.${more}`];
-      const people = lines.size, with_ = host ? `${people ? `${people === 1 ? '1 other person plays' : `${people} other people play`}, the computer plays the rest.` : 'You play against the computer on three sides.'}` : 'If the player who calculates the game leaves, it is over.';
+      const people = lines.size, with_ = host ? `${people ? `${people === 1 ? '1 other person plays' : `${people} other people play`}${people < 3 ? ', the computer plays the rest' : ''}.` : 'You play against the computer on three sides.'}` : 'If the player who calculates the game leaves, it is over.';
       return [over ? (pressed ? 'Waiting for the others to play again' : 'The game is over') : `You are ${COLOURS[side]}, at the ${SIDES[side]} of the box`,
         `${over ? '' : `At the real box, stand where the ${COLOURS[side]} paddle is. `}${holder === side ? 'The others see that you are sending.' : holder >= 0 ? 'You can take over sending when the other player stops.' : with_}`];
     },

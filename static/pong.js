@@ -35,7 +35,7 @@ export function createPong($, { board, engine, restart, changed, sending, view, 
   const silent = () => active && (stage === 'playing' ? holder !== own() : stage === 'four' && four.silent); // nothing of this may reach the box, also if it is sending already
 
   function update() {
-    const gone = Math.floor(clock() - since), others = board.link?.looking() ?? 0;
+    const gone = Math.floor(clock() - since), others = board.link?.looking() ?? 0, fours = board.link?.lookingFour() ?? 0;
     $('duel').hidden = !active;
     $('duelGo').textContent = { looking: 'Stop looking', opening: 'Stop looking', playing: over ? 'Look for someone else' : 'Leave the game', local: 'Stop this game', four: four?.playing ? 'Leave the game' : 'Stop looking' }[stage] ?? (news ? 'Look for an opponent again' : 'Look for an opponent');
     $('duelGo').classList.toggle('quiet', stage !== 'idle');
@@ -46,7 +46,7 @@ export function createPong($, { board, engine, restart, changed, sending, view, 
     $('halves').hidden = $('front').hidden = false;
     $(stage === 'local' ? 'front' : 'halves').hidden = true;
     const [state, more] = stage === 'four' ? four.text() : [];
-    put('duelStatus', state ?? (stage === 'idle' ? news || (others ? `${people(others, 'is', 'are')} waiting for an opponent right now` : 'Play against someone on another computer or phone')
+    put('duelStatus', state ?? (stage === 'idle' ? news || (others ? `${people(others, 'is', 'are')} waiting for an opponent right now` : fours ? `${people(fours, 'is', 'are')} waiting for a game of four right now` : 'Play against someone on another computer or phone')
       : stage === 'looking' ? (!pairing ? 'Connecting to the public servers' : pairing.step === 'look' ? `Looking for an opponent, ${gone} s` : 'Found someone, asking for a game')
         : stage === 'opening' ? 'Found an opponent, connecting directly' : stage === 'local' ? 'Two players on this device'
           : otherAway ? `Your opponent has hidden the page. The game waits ${Math.max(0, Math.ceil(AWAY - (clock() - otherAway)))} s`
@@ -144,7 +144,7 @@ export function createPong($, { board, engine, restart, changed, sending, view, 
       restart();
       engine(message);
       if (document.hidden) document.title = `The game begins, ${TITLE}`;
-      view()?.lookFrom({ ...HOME, yaw: HOME.yaw + message.side * Math.PI / 2 });
+      view()?.lookFrom({ ...HOME, yaw: HOME.yaw + message.side * Math.PI / 2, clear: message.side % 2 === 1 });
       $('view').parentElement.scrollIntoView({ block: 'start' });
     } });
     update();
