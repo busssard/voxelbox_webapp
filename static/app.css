@@ -59,6 +59,15 @@ main > .bar ~ .bar { border-top: 0; background: #150631; }
 [data-air=waiting] #halo { opacity: 1; box-shadow: inset 0 0 0 3px rgb(var(--glow) / .8); }
 [data-air=lost] #halo { opacity: 1; box-shadow: inset 0 0 0 5px var(--stop); }
 [data-air=lost] #air { background: #2a0716; border: 1.5px solid var(--stop); color: var(--stop); font-size: 17px; }
+[data-air=waiting] #queue { display: none; } /* the line in the middle says it already */
+#turn { position: absolute; z-index: 2; inset: auto 0; top: 34%; padding: 22px 16px; text-align: center; font-size: clamp(30px, 5vw, 64px); font-weight: 700; line-height: 1.1; pointer-events: none; animation: arrive .35s ease-out; }
+#turn[data-kind=active] { background: var(--sunset); color: #1f0330; box-shadow: 0 0 60px rgb(255 79 139 / .8); }
+#turn[data-kind=waiting] { background: #16062f; color: var(--truss); border-block: 4px solid var(--truss); }
+#turn[data-kind=lost] { background: #4a0719; color: #ffd9de; border-block: 4px solid var(--stop); }
+@keyframes arrive { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { #turn { animation: none; } }
+[data-air=sending] #air { background: #06202e; border: 1.5px solid var(--line); color: #9df3f5; font-size: 16px; }
+#askNear { margin-top: 6px; }
 [data-air=sending] #halo { opacity: 1; box-shadow: inset 0 0 0 3px var(--line), inset 0 0 50px 4px rgb(45 226 230 / .4); }
 @keyframes breathe { from { opacity: .78; } }
 @media (prefers-reduced-motion: reduce) { [data-air=active] #halo { animation: none; } }
