@@ -25,7 +25,8 @@ function readState(m) { // the host's paddle, and everything about the game
     if (!Array.isArray(m[key]) || m[key].length !== size || !m[key].every(v => within(v, low, high))) return null;
     pad[key] = m[key].slice();
   }
-  return pad.points.every(Number.isInteger) ? { ...pad, echo: m.echo, phase: m.phase, left: m.left } : null;
+  const tone = [0, 1, 2, 3].includes(m.tone) ? m.tone : 0; // the colour of the ball, pages from before it do not send one
+  return pad.points.every(Number.isInteger) ? { ...pad, tone, echo: m.echo, phase: m.phase, left: m.left } : null;
 }
 export const readFast = (text, fromHost) => { const m = parse(text, 400); return fromHost ? readState(m) : readPad(m); };
 export function readSay(text) { // exactly one thing at a time
