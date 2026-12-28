@@ -226,7 +226,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     },
     boxQueue() { // the real queue, from the newest sign of life of somebody whose server.py asks the box, or undefined
       const heardAt = p => p.until - HEARD;
-      return present().filter(p => p.box !== undefined && heardAt(p) > seconds() - TOLD).sort((a, b) => heardAt(b) - heardAt(a))[0]?.box;
+      return [...heard.values()].filter(p => p.player !== mine && p.box !== undefined && heardAt(p) > seconds() - TOLD).sort((a, b) => heardAt(b) - heardAt(a))[0]?.box;
     },
     async here(playing, sending, box) { (await send(at => drafts.here(playing, sending, at, box))).go(); },
     async publish(board, name, score) { // resolves with how many relays took it
