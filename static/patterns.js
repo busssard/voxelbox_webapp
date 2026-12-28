@@ -4,6 +4,7 @@
 // key(name) is optional and gets the turning keys: left, right, up, down. say(text) shows a line.
 // release(name) is optional too and is called when such a key is let go.
 // digits(text) gives the LEDs of a filled number as a list of [x, y], centred on the front.
+// letters(text) draws any text 20 LEDs high: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
@@ -171,7 +172,7 @@ start();` },
 const WIN = 7, HALF = 3, MOVE = 16; // points, half a paddle, LEDs per second of a paddle
 const SLOW = 11, FAST = 28, FASTER = 1.07; // LEDs per second of the ball at first and at most, and faster with every hit
 const LOW = [1, 1, 1.5], HIGH = [18, 18, 17.5]; // where the middle of the ball turns around
-const TINT = [[1, 0.42, 0], [0.08, 0.35, 1]], NAME = ['orange', 'blue'], WALL = [0.45, 1, 0.6];
+const TINT = [[1, 0.42, 0], [0.1, 0.5, 1]], NAME = ['orange', 'blue'], WALL = [0.45, 1, 0.6];
 const LAST = { count: 3, ready: 0.8, point: 3 }; // seconds
 const pads = [{ x: 9.5, y: 9.5 }, { x: 9.5, y: 9.5 }], ball = { p: [9.5, 9.5, 9.5], v: [0, 0, 0] };
 let role = '', side = 0, auto = true, cube = false, hold = false; // role: host, guest or nothing. auto: nobody plays yet. cube: this goes to the real box
@@ -359,6 +360,45 @@ function draw(t) {
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
+  { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'across', rainbow: true } }, options: [
+    { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
+    { id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'Across the front'], ['letters', 'Letter by letter']], default: 'around' },
+    { id: 'rainbow', label: 'Rainbow colours', default: true },
+  ], code: `// Your text in the box: around it, across the front, or one letter after the other.
+const PACE = 10, FLY = 0.9, STAY = 0.7; // LEDs per second, and seconds a letter flies and stays in front
+const SOLID = [1, 0.8, 0.65, 0.5]; // how bright each layer of a letter is, from its front to its back
+const THIN = [1, 0.4]; // around the box the other side shines through, so less depth is easier to read
+let line, way, moved = 0, loop, step, sign, near;
+
+function frame(t, dt) {
+  const now = letters(options.text ?? 'Hello'); // drawn once, then only looked up
+  if (now !== line) say(now.wide ? '' : 'Write a text and it appears here.');
+  if (options.way !== way) moved = 0;
+  line = now; way = options.way;
+  if (way === 'letters') {
+    moved = (moved + dt / (FLY + STAY)) % (line.signs.length + 1); // one more, for a pause at the end
+    sign = line.signs[Math.floor(moved)];
+    near = Math.round(16 * Math.max(0, 1 - moved % 1 * (FLY + STAY) / FLY) ** 1.5); // slows down in front
+  } else {
+    loop = way === 'across' ? line.wide + 20 : Math.max(76, line.wide + 14); // 76 LEDs are once around the box
+    moved = (moved + dt * PACE) % loop;
+    step = Math.round(moved);
+  }
+}
+function voxel(x, y, z, t) {
+  if (way === 'letters') {
+    const column = sign ? x - Math.floor((20 - sign.wide) / 2) : -1;
+    return column >= 0 && column < sign.wide && light(sign.from + column, y, SOLID[z - near], t);
+  }
+  if (way === 'across') return light((x + step) % loop, y, SOLID[z], t);
+  // One long line over the front, the right, the back and the left, so it is the right way round from every side.
+  const deep = Math.min(x, z, 19 - x, 19 - z);
+  const column = deep === z ? x : deep === 19 - x ? 19 + z : deep === 19 - z ? 57 - x : -z;
+  return light((column + step + loop) % loop, y, THIN[deep], t);
+}
+function light(column, y, level, t) {
+  if (level) return line.at(column, y, options.rainbow ? hsv(column / 76 + t / 20, 0.9, 1) : colour)?.map(c => c * level);
+}` },
   { id: 'check', name: 'Direction check', code: `// Red edge: x, green edge: y, blue edge: z, all starting at 0, 0, 0.
 // The white layer walks from front (z = 0) to back (z = 19), one step per second.
 // Count the steps you can see to learn how many layers the box really has.
