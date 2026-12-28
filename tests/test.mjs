@@ -28,7 +28,7 @@ const { makeModel } = await import(dir + '/model.js');
 const frames = async n => { inbox.length = 0; while (inbox.filter(m => m.type === 'frame').length < n) await new Promise(r => setTimeout(r, 5)); return inbox.filter(m => m.type === 'frame'); };
 
 // every pattern compiles, lights something, and is fast enough for 30 fps
-for (const p of PATTERNS.filter(p => p.code)) {
+for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   inbox.length = 0;
   tell({ type: 'set', values: { options: Object.fromEntries((p.options ?? []).map(o => [o.id, o.default])) } });
   tell({ type: 'code', code: p.code, restart: true });

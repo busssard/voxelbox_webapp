@@ -11,7 +11,11 @@ It needs Python 3.9 or newer and a browser with WebGL2, nothing to install. The 
 
 ## Public page
 
-Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp/ (`.github/workflows/pages.yml`), after the tests pass. Simulating, Snake and 3D files work there without installing anything. A website cannot send UDP, so sending to the box goes through `server.py` on the visitor's own computer, which accepts only its own page and this public page. Chrome and Firefox ask the visitor for permission once. On Android the same line runs in Termux (not tested on a real phone yet). iPhones and iPads cannot send.
+Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp/ (`.github/workflows/pages.yml`), after the tests pass. Everything works there without installing anything, sending to the real box too, also on phones.
+
+**Straight to the box.** "Send to the box" opens an encrypted WebSocket to `wss://voxelbox.coderdojo.red:5007` and sends 30 frames per second. Nothing is contacted before that press. If the connection breaks, the page tries again after 0.5, 1, 2, 4 and 8 seconds. On a slow network it leaves frames out instead of falling behind. When you stop, it sends one dark frame and closes the connection. `static/box.js` is the only file that knows this address.
+
+**The second way.** If the box cannot be reached like that, the page looks for `server.py` on the visitor's own computer, which accepts only its own page and this public page, and explains how to start it. Chrome and Firefox ask the visitor for permission once. On Android the same line runs in Termux (not tested on a real phone yet). iPhones and iPads cannot do that. A page that comes from `server.py` itself always sends through it.
 
 ## What it does
 
@@ -64,7 +68,7 @@ The corner of the picture shows how many people are in the queue for the real bo
 * **Identity:** a random key in the browser's storage. Whoever clears it starts as a new player.
 * **Two boards**, with and without walls. A game counts as without walls if the option was on at any moment. Games below normal speed, and games with changed Snake code, do not count.
 * **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665, then the box is full), a sensible date and a clean name. It is a board among friends, not proof.
-* **The queue** is the real one if `server.py` runs on your computer and the box answers, see below. Everybody else, for example on a phone, sees the number that another visitor's page passes on, if one said it within the last 30 seconds. It cannot be checked, so only whole numbers from 0 to 200 count. If nobody tells, the page counts everyone who sends to the box from this page, whatever pattern they send, in the order they started. People who send in another way are missing then, so that number is only a guide.
+* **The queue** is the real one if `server.py` runs on your computer and the box answers, see below. Everybody else, for example on a phone, sees the number that another visitor's page passes on, if one said it within the last 75 seconds. Every open page that knows the number passes it on. Without it the corner says how many are "sending from this page". It cannot be checked, so only whole numbers from 0 to 200 count. If nobody tells, the page counts everyone who sends to the box from this page, whatever pattern they send, in the order they started. People who send in another way are missing then, so that number is only a guide.
 * Relays return the newest entries, not the best. Each is asked for the last 250 per board, so with many more players old good scores can drop out.
 
 The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 38512 (scores) and 27078 (signs of life, and finding an opponent for Pong) without login. 38512 is a free number of our own, not in the [registry of kinds](https://github.com/nostr-protocol/registry-of-kinds) in December 2026. Changing the constant `SCORE` starts an empty board.
@@ -120,7 +124,8 @@ OK                                            OK
 
 ## Good to know
 
-* One frame is one UDP packet of 24000 bytes, byte offset `(x + y*20 + z*400)*3`. 30 frames per second use about 44 MB per minute.
+* A big halo around the picture means that the box shows you right now, a thin frame that you wait in the queue, a cyan frame that you send but the box does not say more. The page knows it from port 5006 through `server.py`, or from the WebSocket if the box sends the answer to `QUEUE` there as text.
+* One frame has 24000 bytes, as one binary WebSocket message on port 5007 (anything else ends the connection with code 1003) or as one UDP packet on port 5005, byte offset `(x + y*20 + z*400)*3`. 30 frames per second use about 44 MB per minute.
 * The box sorts senders by IP address. Two programs on one computer alternate and the picture flickers, so the app refuses to start then (checked on Linux, only for programs with a connected socket).
 * When several people send, the box gives each a turn of about 30 seconds and fades to the next one within a second (seen on its status port on 28 December 2026). Keep sending while you wait: in the public code of the box, whoever is silent for 100 ms loses the place.
 * Colours are corrected with gamma 2.2, because the firmware passes values on unchanged. The preview shows the corrected result.
@@ -131,6 +136,7 @@ OK                                            OK
 ```shell
 node tests/test.mjs    # patterns, Snake, text, 3D files
 node tests/camera.mjs  # from a face to the LEDs
+node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relays on this computer only
