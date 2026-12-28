@@ -185,7 +185,7 @@ class Sending(unittest.TestCase):
     """The real server.py in its own process, a page that sends 30 pictures per second, and a box that misbehaves."""
 
     def setUp(self):
-        self.box = FakeBox()
+        self.box = FakeBox(turn=600)  # nobody's turn ends by itself during the test
         with socket.create_server(("127.0.0.1", 0)) as s:
             self.port = s.getsockname()[1]
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -259,7 +259,7 @@ class Sending(unittest.TestCase):
         self.until(lambda: self.said["position"] == 2)
         box.ends = time.monotonic()
         self.until(lambda: self.said["state"] == "active")
-        self.assertEqual((self.said["position"], self.said["queue"], self.said["seconds"] > 25), (1, 3, True), self.said)
+        self.assertEqual((self.said["position"], self.said["queue"], self.said["seconds"] > 500), (1, 3, True), self.said)
         box.me = "10.9.9.9"  # in mobile networks the address can differ
         self.until(lambda: self.said == {"queue": 3})
         box.missing = "3 7"
