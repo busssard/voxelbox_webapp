@@ -75,15 +75,16 @@ export function createView(canvas, labels) {
   gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
-  let lines = [];
+  let lines = [], towers = []; // towers: where the lines of the left and of the right one begin
   function drawLines({ strand, rod, truss }) {
-    lines = [];
+    lines = []; towers = [];
     const add = (a, b, c) => lines.push(...a, ...c, ...b, ...c);
     for (let z = 0; z < N; z++) {
       add(at(-0.7, -1, z), at(19.7, -1, z), rod);
       for (let x = 0; x < N; x++) add(at(x, -1, z), at(x, 19.6, z), strand);
     }
     for (const x of [-12.6, 12.6]) {
+      towers.push(lines.length / 7);
       const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, b * 1.0]);
       for (let i = 0; i < 4; i++) {
         const [p, q] = [c[i], c[(i + 1) % 4]];
@@ -137,10 +138,12 @@ export function createView(canvas, labels) {
   function paint(left, bottom, w, h, cam, over) {
     const m = matrix(w / h, cam, over), px = h / 2 / Math.tan(FOV / 2);
     gl.viewport(left, bottom, w, h); gl.scissor(left, bottom, w, h);
+    gl.depthMask(true); // or the clearing leaves the depth of the last picture
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2) * (over ? -1 : 1);
     world?.(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
-    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
+    gl.clear(gl.DEPTH_BUFFER_BIT); // the box always stands in front, whatever a world leaves behind
     gl.bindVertexArray(ledVao);
     gl.useProgram(core.p); gl.uniformMatrix4fv(core.m, false, m); gl.uniform1f(core.px, px); gl.uniform1f(core.size, 0.36);
     gl.drawArrays(gl.POINTS, 0, LEDS);
@@ -148,7 +151,10 @@ export function createView(canvas, labels) {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(lineVao);
     gl.useProgram(line.p); gl.uniformMatrix4fv(line.m, false, m);
-    gl.drawArrays(gl.LINES, 0, lines.length / 7);
+    const [one, two] = towers, end = lines.length / 7, hide = cam.clear ? Math.sign(Math.sin(cam.yaw)) : 0; // from the right or the left the near tower would stand in front of the box
+    gl.drawArrays(gl.LINES, 0, one);
+    if (hide >= 0) gl.drawArrays(gl.LINES, one, two - one);
+    if (hide <= 0) gl.drawArrays(gl.LINES, two, end - two);
     gl.bindVertexArray(ledVao); // unlit LEDs: small and faint, they never cover a lit one
     gl.useProgram(dark.p); gl.uniformMatrix4fv(dark.m, false, m); gl.uniform1f(dark.px, px); gl.uniform1f(dark.size, 0.13);
     gl.drawArrays(gl.POINTS, 0, LEDS);
@@ -223,7 +229,7 @@ export function createView(canvas, labels) {
       drawLines(LINES);
       dirty = true;
     },
-    frontView() { Object.assign(cam, home); dirty = true; grip?.turned(); },
+    frontView() { Object.assign(cam, { clear: false }, home); dirty = true; grip?.turned(); },
     // two places to look from, or nothing for one picture again. drag(0 or 1) when a finger or the mouse comes down on a half, and
     // drag(0 or 1, x, y) when it moves, as this player sees it, 1 is the whole way of a paddle
     split(places, drag) { split = places && { places, drag }; touches.clear(); dirty = true; },
@@ -236,6 +242,6 @@ export function createView(canvas, labels) {
       const to = [cy * X - sy * sp * Y - sy * cp, cp * Y - sp, -sy * X - cy * sp * Y - cy * cp], far = Math.hypot(...to);
       return { from: [9.5 + sy * cp * d, 9.5 - sp * d, 9.5 - cy * cp * d], way: [to[0] / far, -to[1] / far, -to[2] / far] };
     },
-    lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist
+    lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist, clear: without the tower in front
   };
 }

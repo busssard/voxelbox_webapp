@@ -25,7 +25,7 @@ const originOf = p => (p.lang && [...EXAMPLES, ...mine()].find(e => e.id === set
 const codeOf = p => store.get('code:' + p.id, originOf(p));
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
-const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view, input: (...what) => input(...what) }); // Pong against someone else
+const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view, input: (...what) => input(...what), store }); // Pong against someone else
 const sandbox = createSandbox($, { store, view: () => view, send: data => engine.postMessage({ type: 'hear', data }), say: text => { said = text; if (!paused) $('say').textContent = text; } }); // palette and pouring
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 

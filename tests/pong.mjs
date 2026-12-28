@@ -11,6 +11,8 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 const until = async (test, ms = 4000) => { const end = Date.now() + ms; while (!test() && Date.now() < end) await wait(10); return Boolean(test()); };
 const { PATTERNS } = await import(dir + '/patterns.js');
 const { createPairing, readCall, isSdp } = await import(dir + '/pair.js');
+const { seatsFor } = await import(dir + '/four.js');
+const { createGroup } = await import(dir + '/group.js');
 const { readFast, readSay, goesOn, limiter, STUN, WIN } = await import(dir + '/peer.js');
 const { connect, sign, readEvent, newSecret, drafts, seal, unseal } = await import(dir + '/online.js');
 const { schnorr, etc } = await import(dir + '/secp256k1.js');
@@ -21,8 +23,8 @@ const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483
 const { code } = PATTERNS.find(p => p.id === 'pong'), DT = 1 / 30, clock = { now: 0 }, spoken = [];
 const maths = Object.create(Math, { random: { value: random } });
 const digits = text => [...String(text)].flatMap((c, i) => [i * 7, i * 7 + 1].map(x => [x, 5 + c.charCodeAt(0) % 10])); // a stand in, the real ones are checked in test.mjs
-const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, aim, hear, fly, pads, ball, FAST, MOVE,
-  get: () => ({ points, phase, lit, side, role, off, auto, lead }), enter };`);
+const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, aim, hear, pads, FAST, MOVE, LIVES, enter, fly: dt => fly(balls[0], dt), get ball() { return balls[0]; },
+  get: () => ({ points: [count[0], count[2]], count, balls, last, four, by, phase, lit, side, role, off: balls[0].off, auto, lead }) };`);
 const make = (tell = () => {}) => build((x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), text => spoken.push(text), digits, tell, { now: () => clock.now }, maths);
 const put = (g, p, v) => { g.enter('play'); g.ball.p.splice(0, 3, ...p); g.ball.v.splice(0, 3, ...v); };
 const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g => Math.hypot(...g.ball.v), show = v => v.map(n => n.toFixed(2)).join(' ');
@@ -39,16 +41,16 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
   }
   check('never leaves through the four sides', !wrong, '20000 random flights, always the same speed');
 
-  const tones = [[[9, 17, 9], [0, 10, 0]], [[9, 2, 9], [0, -10, 0]], [[17, 9, 9], [10, 0, 0]], [[9.5, 9.5, 17], [0, 0, 10]]].map(([p, v]) => { Object.assign(g.pads[1], { x: 9.5, y: 9.5 }); g.ball.tone = 3; put(g, p, v); g.fly(0.2); return g.ball.tone; });
+  const tones = [[[9, 17, 9], [0, 10, 0]], [[9, 2, 9], [0, -10, 0]], [[17, 9, 9], [10, 0, 0]], [[9.5, 9.5, 17], [0, 0, 10]]].map(([p, v]) => { Object.assign(g.pads[2], { x: 9.5, y: 9.5 }); g.ball.tone = 3; put(g, p, v); g.fly(0.2); return g.ball.tone; });
   check('a new colour at the bottom and at the top, not at the sides and the paddles', tones.join() === '0,0,3,3');
 
-  Object.assign(g.pads[1], { x: 9.5, y: 9.5 });
+  Object.assign(g.pads[2], { x: 9.5, y: 9.5 });
   put(g, [9.5, 9.5, 17], [0, 0, 10]); const missed = g.fly(0.1);
   check('a paddle in the way sends it back, a little faster', missed === -1 && near(g.ball.v, [0, 0, -10.7]), show(g.ball.v));
   put(g, [12, 7.5, 17], [0, 0, 10]); g.fly(0.1);
   check('where it hits decides where it goes', g.ball.v[0] > 2 && g.ball.v[1] < -1 && g.ball.v[2] < -7, show(g.ball.v));
   put(g, [14, 9.5, 17], [0, 0, 10]);
-  check('beside the paddle it is a miss', g.fly(0.1) === 1 && g.ball.v[2] > 0);
+  check('beside the paddle it is a miss', g.fly(0.1) === 2 && g.ball.v[2] > 0);
 
   // the paddle stands somewhere behind the place where the ball will arrive, at top speed and with long steps
   let through = 0, hits = 0, fastest = 0, flat = 0;
@@ -56,7 +58,7 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
   put(g, [9.5, 9.5, 9.5], [12, 12, Math.sqrt(g.FAST ** 2 - 288)]);
   for (const dt of [DT, 0.1, 0.25]) for (let i = 0; i < 40000; i++) {
     const { p, v } = g.ball, away = v[2] > 0, time = Math.abs(((away ? 17.5 : 1.5) - p[2]) / v[2]);
-    Object.assign(g.pads[away ? 1 : 0], { x: limit(arrives(p[0], v[0], time) + (random() - 0.5) * 6), y: limit(arrives(p[1], v[1], time) + (random() - 0.5) * 6) });
+    Object.assign(g.pads[away ? 2 : 0], { x: limit(arrives(p[0], v[0], time) + (random() - 0.5) * 6), y: limit(arrives(p[1], v[1], time) + (random() - 0.5) * 6) });
     through += g.fly(Math.min(dt, time + 0.02)) >= 0 || g.ball.p[2] < 1.5 - 1e-9 || g.ball.p[2] > 17.5 + 1e-9; // one hit per step, the next one needs the other paddle in its place
     hits += away !== g.ball.v[2] > 0; fastest = Math.max(fastest, speed(g)); flat += Math.abs(g.ball.v[2]) < speed(g) * 0.7;
   }
@@ -65,14 +67,14 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
 { // points and the end
   const g = make(); g.key('up'); g.release('up');
   const lose = who => { Object.assign(g.pads[who], { x: 2.5, y: 2.5 }); put(g, [17, 17, who ? 17 : 2], [0, 0, who ? 11 : -11]); for (let i = 0; i < 30 && g.get().phase === 'play'; i++) g.frame(0, DT); };
-  lose(1);
+  lose(2);
   check('a miss is a point for the other side', String(g.get().points) === '1,0' && g.get().phase === 'point', spoken.at(-1));
   let shown = 0; const layers = new Set();
   for (;;) { g.frame(0, DT); if (g.get().phase !== 'point') break; shown++; for (const i of g.get().lit.keys()) layers.add(Math.floor(i / 400)); }
   check('the score stands in the box for three seconds, four LEDs deep', Math.abs(shown * DT - 3) < 0.1 && layers.size === 4, `${(shown * DT).toFixed(1)} s, layers ${[...layers].sort((a, b) => a - b)}`);
   let rest = 0; while (g.get().phase === 'ready') { g.frame(0, DT); rest++; }
   check('then the ball waits a moment and flies to the one who scored', rest * DT < 1 && g.get().phase === 'play' && g.ball.v[2] < 0);
-  for (let i = 1; i < WIN; i++) { lose(0); lose(1); }
+  for (let i = 1; i < WIN; i++) { lose(0); lose(2); }
   check(`${WIN} points end the game`, g.get().phase === 'over' && String(g.get().points) === `${WIN},${WIN - 1}`, spoken.at(-1));
   for (let i = 0; i < 300; i++) g.frame(i * DT, DT);
   check('and the result stays', g.get().phase === 'over' && g.get().lit.size > 0);
@@ -85,7 +87,7 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
   check('numbers face the own side, and the front when they go to the box', host === 'front' && guest === 'back' && box === 'front');
 }
 { // two players on one device
-  const told = [], g = make(m => told.push(m)), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); }, xs = () => g.pads.map(p => p.x), ys = () => g.pads.map(p => p.y);
+  const told = [], g = make(m => told.push(m)), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); }, xs = () => [0, 2].map(at => g.pads[at].x), ys = () => [0, 2].map(at => g.pads[at].y);
   g.hear({ role: 'both' }); run(1);
   g.key('right', 1); g.key('up', 2); run(5); const [a, b] = [xs(), ys()]; g.release('right', 1); run(5); const c = [xs(), ys()];
   check('both steer at the same time, each the own paddle', a[0] > 11 && a[1] === 9.5 && b[0] === 9.5 && b[1] < 7 && c[0][0] === a[0] && c[1][1] < b[1]);
@@ -106,7 +108,7 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
   while (g.get().phase !== 'play') run(1);
   run(5); const p = String(g.ball.p), before = String(g.get().points); g.hear({ cube: false }); g.hear({ cube: true });
   check('stopping and sending again does not disturb it', g.get().phase === 'play' && String(g.ball.p) === p && String(g.get().points) === before);
-  Object.assign(g.pads[1], { x: 2.5, y: 2.5 }); put(g, [17, 17, 17], [0, 0, 11]); while (g.get().phase === 'play') run(1);
+  Object.assign(g.pads[2], { x: 2.5, y: 2.5 }); put(g, [17, 17, 17], [0, 0, 11]); while (g.get().phase === 'play') run(1);
   run(5); const first = readable(); run(50);
   check('the score shows to the front, then to the back', g.get().phase === 'point' && first === 'front' && readable() === 'back');
   check('whoever was sending goes on in a game for two, never both', [[0, 0], [1, 0], [0, 1], [1, 1]].map(s => goesOn(...s)).join() === ',host,guest,host');
@@ -136,10 +138,10 @@ for (const [name, delay, jitter, loss] of [['a fast line', 0.005, 0.005, 0], ['6
   let tones = 0, plays = 0, late = 0, differ = 0, jumps = 0, frames = 0, last = null, sum = 0, most = 0;
   while (frames < 30 * 600 && sides.some(s => s.get().phase !== 'over')) {
     clock.now += 1000 / 30; frames++;
-    for (const m of line.filter(m => m.at <= clock.now)) { line.splice(line.indexOf(m), 1); sides[m.to].hear(m.got); }
+    for (const m of line.filter(m => m.at <= clock.now)) { line.splice(line.indexOf(m), 1); sides[m.to].hear({ ...m.got, from: m.to ? 0 : 2 }); }
     sides.forEach((g, i) => { // steers like a person: towards the ball, a bit off
       if (frames % 45 === 1) aim[i] = [0, 1].map(() => (random() - 0.5) * 9);
-      const [x, y] = [0, 1].map(a => g.ball.p[a] + aim[i][a] - (a ? g.pads[i].y : g.pads[i].x)), across = i ? -x : x;
+      const [x, y] = [0, 1].map(a => g.ball.p[a] + aim[i][a] - (a ? g.pads[i * 2].y : g.pads[i * 2].x)), across = i ? -x : x;
       for (const [k, want] of Object.entries({ right: across > 0.6, left: across < -0.6, down: y > 0.6, up: y < -0.6 })) if (want !== Boolean(keys[i][k])) { keys[i][k] = want; (want ? g.key : g.release)(k); }
       g.frame(clock.now / 1000, DT);
     });
@@ -147,13 +149,62 @@ for (const [name, delay, jitter, loss] of [['a fast line', 0.005, 0.005, 0], ['6
     late = String(h.points) === String(g.points) ? 0 : late + 1; tones += h.phase === 'play' && sides[0].ball.tone !== sides[1].ball.tone; plays += h.phase === 'play'; differ += late > 10;
     const p = g.phase === 'play' ? sides[1].ball.p.map((v, a) => v + g.off[a]) : null;
     jumps += Boolean(p && last && Math.hypot(...p.map((v, a) => v - last[a])) > 3); last = p;
-    const gap = Math.hypot(sides[0].pads[1].x - sides[1].pads[1].x, sides[0].pads[1].y - sides[1].pads[1].y); sum += gap; most = Math.max(most, gap);
+    const gap = Math.hypot(sides[0].pads[2].x - sides[1].pads[2].x, sides[0].pads[2].y - sides[1].pads[2].y); sum += gap; most = Math.max(most, gap);
   }
   const [h, g] = sides.map(s => s.get());
   check(`a whole game over ${name}`, !bad && h.phase === 'over' && g.phase === 'over' && String(h.points) === String(g.points) && !differ, `${h.points.join(' to ')} on both sides after ${Math.round(frames / 30)} s`);
   check('both see the ball in the same colour', tones / plays < 0.12, `${(100 - 100 * tones / plays).toFixed(1)} % of the time, the guest is a moment ahead`);
   check('the ball hardly jumps for the guest', jumps <= 4, `${jumps} jumps of more than 3 LEDs in ${frames} frames, the guest shows the ball ${Math.round(g.lead * 1000)} ms ahead`);
   check('the paddle of the guest follows at the host', sum / frames < 2.5, `${(sum / frames).toFixed(2)} LEDs behind on average, ${most.toFixed(1)} at most`);
+}
+{ // four players
+  const g = make(), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); }, sides = ['computer', 'computer', 'computer', 'computer'];
+  const begin = (by = sides) => { g.hear({ role: 'host', side: 0, four: true, by: [...by] }); };
+  begin(); check('four begin with three lives each', String(g.get().count) === '3,3,3,3' && g.get().phase === 'count');
+  const to = [[9.5, 9.5, 2], [17, 9.5, 9.5], [9.5, 9.5, 17], [2, 9.5, 9.5]], way = [[0, 0, -10], [10, 0, 0], [0, 0, 10], [-10, 0, 0]];
+  const back = to.map((p, at) => { Object.assign(g.pads[at], { x: 9.5, y: 9.5 }); put(g, p, way[at]); return g.fly(0.1) === -1 && way[at].every((v, i) => !v || Math.sign(g.ball.v[i]) === -Math.sign(v)); });
+  const missed = to.map((p, at) => { Object.assign(g.pads[at], { x: 2.5, y: 2.5 }); put(g, p, way[at]); return g.fly(0.1); });
+  check('each of the four paddles sends it back, and each side can miss', back.every(Boolean) && missed.join() === '0,1,2,3');
+  const lose = at => { Object.assign(g.pads[at], { x: 2.5, y: 2.5 }); put(g, to[at], way[at]); for (let i = 0; i < 30 && g.get().phase === 'play'; i++) g.frame(0, DT); };
+  lose(1); check('a miss costs a life', String(g.get().count) === '3,2,3,3' && g.get().phase === 'point', spoken.at(-1));
+  for (let i = 0; i < 2; i++) lose(1);
+  put(g, to[1], way[1]); check('without lives the side is a wall', g.get().count[1] === 0 && g.fly(0.3) === -1 && g.ball.v[0] < 0, spoken.at(-1));
+  for (let i = 0; i < 3; i++) lose(3);
+  let stuck = 0, seen = 0; for (let k = 0; k < 200; k++) { put(g, [9.5, 5 + random() * 9, 3 + random() * 13], [12, 0, 0]); let t = 0; while (g.fly(DT) === -1 && Math.abs(g.ball.v[2]) < 3 && t < 10) t += DT; seen = Math.max(seen, t); stuck += t >= 10; }
+  check('a ball between two walls comes back to the players', !stuck, `after ${seen.toFixed(1)} s at most`);
+  for (let i = 0; i < 3; i++) lose(2); check('the last one wins', g.get().phase === 'over' && g.get().last === 0 && String(g.get().count) === '3,0,0,0', spoken.at(-1));
+  begin(['here', 'computer', 'computer', 'computer']); while (g.get().phase !== 'play') run(1);
+  const amount = []; for (let i = 0; i < 30 * 30; i++) { const b = g.get().balls[0]; for (const [n, ball] of g.get().balls.entries()) { ball.p = [9.5, 9.5, 9.5 + n]; } run(1); amount.push(g.get().balls.length); }
+  check('a second and a third ball join in', amount[0] === 1 && amount.indexOf(2) / 30 > 7 && amount.indexOf(3) / 30 > 17 && Math.max(...amount) === 3, `after ${(amount.indexOf(2) / 30).toFixed(0)} and ${(amount.indexOf(3) / 30).toFixed(0)} s`);
+  const right = [0, 1, 2, 3].map(at => { g.hear({ role: 'host', side: at, four: true, by: sides.map((_, i) => (i === at ? 'here' : 'computer')) }); g.key('right'); run(5); return Math.sign(g.pads[at].x - 9.5); });
+  check('right is right from every side', right.join() === '1,1,-1,-1');
+  g.hear({ role: 'host', side: 0, four: true, by: ['here', 'far', 'computer', 'computer'] }); while (g.get().phase !== 'play') run(1);
+  let n = 0; const tell = () => g.hear({ from: 1, n: ++n, at: 1, x: 16.5, y: 9.5, dx: 0, dy: 0 }); for (let i = 0; i < 40; i++) { tell(); run(1); if (g.get().phase !== 'play') break; } const kept = g.pads[1].x;
+  put(g, [9.5, 3, 9.5], [0.01, 0, 0]); run(45); const alone = g.pads[1].x; tell(); run(20); const again = g.pads[1].x; g.hear({ seat: 1, by: 'computer' }); tell(); put(g, [9.5, 3, 9.5], [0.01, 0, 0]); run(40);
+  check('the computer takes over for somebody who is silent, and for good for somebody who left', kept === 16.5 && alone < 15 && again > alone && g.pads[1].x < 15 && g.get().by[1] === 'computer');
+}
+{ // a host and three guests on slow, unreliable lines
+  const line = [], keys = [{}, {}, {}, {}], aim = [[0, 0], [0, 0], [0, 0], [0, 0]], seats = [2, 0, 1, 3]; let bad = 0; // the host sits at the back
+  const post = (to, from, m, fromHost) => { const got = readFast(JSON.stringify(m), fromHost, true); bad += !got; if (got && random() > 0.05) line.push({ to, at: clock.now + (0.03 + random() * 0.05) * 1000, got: { ...got, from } }); };
+  const all = seats.map((side, i) => make(m => { if (i) post(0, side, m, false); else seats.slice(1).forEach((s, k) => post(k + 1, 2, { ...m, echo: m.echoes[s], echoes: undefined }, true)); }));
+  all[0].hear({ role: 'host', side: 2, four: true, by: ['far', 'far', 'here', 'far'] }); seats.slice(1).forEach((side, k) => all[k + 1].hear({ role: 'guest', side, four: true }));
+  let frames = 0, late = 0, differ = 0, jumps = 0, last = null;
+  while (frames < 30 * 900 && all.some(g => g.get().phase !== 'over')) {
+    clock.now += 1000 / 30; frames++;
+    for (const m of line.filter(m => m.at <= clock.now)) { line.splice(line.indexOf(m), 1); all[m.to].hear(m.got); }
+    all.forEach((g, i) => {
+      const at = seats[i], deep = at % 2 ? 0 : 2, a = 2 - deep, sign = at < 2 ? 1 : -1, high = at === 1 || at === 2;
+      if (frames % 45 === 1) aim[i] = [0, 1].map(() => (random() - 0.5) * 9);
+      const b = g.get().balls.filter(b => b.v[deep] > 0 === high)[0] ?? g.ball, x = (b.p[a] + aim[i][0] - g.pads[at].x) * sign, y = b.p[1] + aim[i][1] - g.pads[at].y;
+      for (const [k, want] of Object.entries({ right: x > 0.6, left: x < -0.6, down: y > 0.6, up: y < -0.6 })) if (want !== Boolean(keys[i][k])) { keys[i][k] = want; (want ? g.key : g.release)(k); }
+      g.frame(clock.now / 1000, DT);
+    });
+    const s = all.map(g => g.get()), same = s.every(v => String(v.count) === String(s[0].count));
+    late = same ? 0 : late + 1; differ += late > 10;
+    const p = s[1].phase === 'play' ? s[1].balls[0].p.map((v, i) => v + s[1].balls[0].off[i]) : null; jumps += Boolean(p && last && Math.hypot(...p.map((v, i) => v - last[i])) > 3); last = p;
+  }
+  const ends = all.map(g => g.get());
+  check('a whole game of four over slow lines, the same on all four screens', !bad && !differ && ends.every(e => e.phase === 'over' && e.last === ends[0].last && String(e.count) === String(ends[0].count)), `lives ${ends[0].count.join(', ')} after ${Math.round(frames / 30)} s, ${jumps} jumps of the ball`);
 }
 { // the host stands still while the opponent is away
   const g = make(), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); };
@@ -210,6 +261,72 @@ function world(keys, { delay = [0.05, 0.4], loss = 0, twice = 0.2 } = {}) {
   for (let i = 0; i < 60; i++) { const w = world([1, 2, 3, 4], { loss: 0.2 }); await w.run(60); twice += w.all.some(p => p.games.length > 1); half += w.pairs().some(g => g.length !== 2); none += !w.pairs().some(g => g.length === 2); }
   check('one of five messages lost: still nobody is in two games', !twice && !none, `60 times, in ${half} of them one side thought it had a game and the time limit of the direct connection has to end it`);
 }
+// a group of four: the same network, and direct connections that open a little later, or never between some pairs
+function groups(keys, { delay = [0.05, 0.3], loss = 0, twice = 0.1, apart = () => false } = {}) {
+  let now = 0; const queue = [], players = new Map(), lines = new Map(), between = ([a, b]) => a + random() * (b - a), later = (s, run) => queue.push({ at: now + s, run });
+  const post = (to, run) => { if (random() < loss) return; later(between(delay), run); if (random() < twice) later(between(delay) + 0.2, run); }, pair = (a, b, game) => [a, b].sort().join() + game;
+  const w = {
+    get now() { return now; }, get all() { return [...players.values()]; }, log: [],
+    join(me) {
+      const p = { me, open: true, playing: null, unreachable: 0, games: new Map() };
+      const cut = key => { const game = p.games.get(key); p.games.delete(key); const line = pair(me, key, game); if (lines.get(line) !== 'cut') { lines.set(line, 'cut'); later(0.1, () => { const o = players.get(key); if (o?.open && o.games.get(me) === game) o.group.closed(me); }); } };
+      players.set(me, p); p.cut = cut;
+      p.group = createGroup({
+        me, now, random, newGame: gameId, drop: cut, changed: why => { p.unreachable += why === 'unreachable'; },
+        look: n => { for (const o of players.values()) if (o !== p) post(o, () => o.open && o.group.looks(me, n >= 0, Math.max(0, n))); },
+        call: (to, m) => { w.log.push([me, to, m.type]); const o = players.get(to); if (o) post(o, () => o.open && o.group.heard(me, JSON.parse(JSON.stringify(m)))); },
+        describe: (key, offer) => new Promise(done => later(between([0.1, 1]), () => done(SDP(offer && 'active')))),
+        agree: (key, game) => {
+          p.games.set(key, game); const line = pair(me, key, game);
+          if (!lines.has(line)) return lines.set(line, 'half'); if (lines.get(line) !== 'half' || apart(me, key)) return;
+          lines.set(line, 'open'); for (const [x, y] of [[p, key], [players.get(key), me]]) later(between([0.1, 0.4]), () => { if (lines.get(line) === 'open' && x.open) x.group.opened(y); });
+        },
+      });
+      return p;
+    },
+    close(p) { p.open = false; for (const key of [...p.games.keys()]) p.cut(key); },
+    async run(seconds, stop = () => false) {
+      for (const end = now + seconds; now < end && !stop();) {
+        now += 0.05;
+        for (const q of queue.filter(q => q.at <= now)) { queue.splice(queue.indexOf(q), 1); q.run(); }
+        for (let i = 0; i < 4; i++) await null;
+        for (const p of players.values()) if (p.open && !p.playing) p.group.tick(now);
+        for (const p of players.values()) if (p.open && !p.playing && p.group.found === 3) w.start(p); // full, so the page begins
+      }
+    },
+    start(p) { const all = p.group.guests; p.playing = { host: p.me, all: [p.me, ...all] }; p.group.start(); for (const key of all) { const o = players.get(key); later(0.05, () => { if (o.open && o.group.host === p.me) { o.playing = p.playing; o.group.start(); } }); } },
+    games() { const by = new Map(); for (const p of players.values()) if (p.playing) by.set(p.playing.host, [...(by.get(p.playing.host) ?? []), p.me]); return [...by.values()].map(g => g.length); },
+  };
+  keys.forEach(k => w.join(name(k)));
+  return w;
+}
+{
+  const keys = n => Array.from({ length: n }, (_, k) => k + 1).sort(() => random() - 0.5);
+  for (const [n, want, times] of [[4, 1, 40], [5, 1, 25], [8, 2, 20], [11, 2, 10]]) {
+    let bad = 0; const took = [];
+    for (let i = 0; i < times; i++) { const w = groups(keys(n)); await w.run(90, () => w.games().filter(g => g === 4).length === want); took.push(w.now); await w.run(3); bad += w.games().length !== want || w.games().some(g => g !== 4); }
+    took.sort((a, b) => a - b); check(`${n} look for a game of four: ${want === 1 ? 'one game' : want + ' games'}, nobody in two`, !bad, `${times} times, usually after ${took[times >> 1].toFixed(1)} s, at most ${took.at(-1).toFixed(1)} s`);
+  }
+  let w = groups([1, 2, 3]); await w.run(8); const three = w.all.find(p => p.group.found === 2);
+  check('three are gathered and wait for the fourth', three && w.all.filter(p => p.group.host === three.me).length === 2);
+  w.join(name(9)); const t = w.now; await w.run(15, () => w.games()[0] === 4); check('and begin when it comes', w.games().join() === '4', `after ${(w.now - t).toFixed(1)} s`);
+  w = groups([1, 2, 3]); await w.run(8); const gone = w.all.find(p => p.group.host); w.close(gone); await w.run(1); const left = Math.max(...w.all.filter(p => p.open).map(p => p.group.found)); w.join(name(8)); w.join(name(9)); await w.run(20, () => w.games()[0] === 4);
+  check('a guest leaves an almost full group: it goes on with the next ones', left === 1 && w.games().join() === '4');
+  w = groups([1, 2, 3]); await w.run(8); w.close(w.all.find(p => p.group.found === 2)); w.join(name(8)); w.join(name(9)); await w.run(25, () => w.games()[0] === 4);
+  check('the host leaves an almost full group: the others gather again', w.games().join() === '4');
+  let bad = 0, met = 0; for (let i = 0; i < 25; i++) { // two and two find each other apart, then hear of each other
+    const v = groups([1, 2]); await v.run(5); v.join(name(3)); v.join(name(4)); await v.run(30, () => v.games()[0] === 4); bad += v.games().join() !== '4'; met += v.now;
+  } check('two groups melt into one', !bad, `25 times, ${(met / 25 - 5).toFixed(1)} s on average`);
+  w = groups([1, 2, 3, 4], { apart: (a, b) => a === name(3) || b === name(3) }); await w.run(40); const far = w.all[2];
+  check('one of four cannot be reached directly: it is told, the other three stay together', far.unreachable > 0 && w.all.filter(p => p !== far).map(p => p.group.found).sort().join() === '0,0,2', `told ${far.unreachable} times in 40 s`);
+  w.join(name(5)); await w.run(20, () => w.games()[0] === 4); check('and take a fifth one instead', w.games().join() === '4' && !far.playing);
+  let two = 0, none = 0; for (let i = 0; i < 25; i++) { const v = groups([1, 2, 3, 4, 5], { loss: 0.2 }); await v.run(90, () => v.games()[0] === 4); none += v.games()[0] !== 4; two += v.all.filter(p => p.playing).length > 4; } check('with one of five messages lost', !none && !two, '25 times');
+  let lost = 0, held = 0; for (let i = 0; i < 40; i++) { // people come and go at any moment
+    const v = groups([1, 2, 3, 4, 5, 6]); for (let k = 0; k < 6; k++) { await v.run(random() * 4); const open = v.all.filter(p => p.open && !p.playing); if (open.length) { const p = open[Math.floor(random() * open.length)]; if (random() < 0.5) v.close(p); else p.group.stop(), p.open = false; } v.join(name(20 + k)); }
+    await v.run(60, () => v.all.filter(p => p.open && !p.playing).length < 4); await v.run(2); lost += v.all.filter(p => p.open && !p.playing).length >= 4; held += v.games().some(g => g > 4);
+  } check('people come and go at any moment: in the end fewer than four are still looking', !lost && !held, '40 times');
+  w = groups([1, 2, 3]); await w.run(8); const h = w.all.find(p => p.group.found === 2); w.start(h); await w.run(1); w.join(name(0)); await w.run(12); check('a group of three can begin, whoever comes later stays free', w.games().join() === '3' && !w.all.at(-1).playing && !w.all.at(-1).group.host);
+}
 { // two pick the same third
   const sent = [], none = () => {}, [a, b, c] = [1, 2, 9].map(name), one = gameId(), two = gameId();
   const p = createPairing({ me: c, look: none, call: (to, m) => sent.push([to, m.type]), describe: async () => SDP('active'), found: none, gone: none, newGame: gameId }), last = () => sent.splice(0).map(s => s[1]).join();
@@ -247,6 +364,12 @@ function world(keys, { delay = [0.05, 0.4], loss = 0, twice = 0.2 } = {}) {
     [pad, true], [{ ...state, phase: 'won' }, true], [{ ...state, points: [1, 8] }, true], [{ ...state, points: [1, 1.5] }, true], [{ ...state, points: [1] }, true], [{ ...state, points: { 0: 1, 1: 1, length: 2 } }, true], [{ ...state, p: [1, 2, 300] }, true], [{ ...state, v: [1, 2, 1e6] }, true], [{ ...state, v: [1, 2, null] }, true], [{ ...state, left: 99 }, true], [{ ...state, echo: 'x' }, true]];
   const taken = wrong.filter(([m, host]) => fast(m, Boolean(host)) !== null).map(w => JSON.stringify(w));
   check('refuses wrong messages of a game', !taken.length, taken.join(' ') || `${wrong.length} of them: outside the box, wrong types, impossible score, too long, not JSON`);
+  const four = { n: 5, at: 1, echo: 0, phase: 'play', left: 0, last: 3, count: [3, 0, 2, 1], balls: [{ p: [1, 2, 3], v: [4, 5, 6], tone: 1 }], pads: [pad, pad, pad, pad] }, ball = four.balls[0], as4 = m => readFast(JSON.stringify(m), true, true);
+  const wrong4 = [{ ...four, last: 4 }, { ...four, count: [3, 0, 2] }, { ...four, count: [4, 0, 2, 1] }, { ...four, count: [1.5, 0, 2, 1] }, { ...four, balls: [] }, { ...four, balls: [ball, ball, ball, ball] }, { ...four, balls: [{ ...ball, p: [1, 2] }] }, { ...four, balls: [null] }, { ...four, pads: [pad, pad, pad] }, { ...four, pads: [pad, pad, pad, { ...pad, x: 99 }] }, { ...four, phase: 'x' }, { ...four, n: '5' }, { ...four, x: 'y'.repeat(2000) }, state, pad, null].filter(m => as4(m) !== null);
+  check('the same for a game of four', as4(four)?.count[2] === 2 && as4(four).pads[3].x === 9.5 && !('hold' in as4({ ...four, hold: true })) && !wrong4.length, wrong4.map(m => JSON.stringify(m)).join(' ') || '16 wrong ones refused');
+  check('everybody gets the side of the own choice, or one that is left', [[-1, -1, -1, -1], [1, -1], [2, 2, 0], [-1, 3, 3, 3], [3]].map(w => seatsFor(w).join('')).join() === '0213,13,230,1302,3', [[1, -1], [2, 2, 0], [-1, 3, 3, 3]].map(w => `${w.join(' ')} gives ${seatsFor(w).join(' ')}`).join(', '));
+  const four4 = ['{"go":4,"host":0,"holder":0}', '{"go":1,"holder":0}', '{"holder":-2}', '{"group":5}', '{"group":0}', '{"wish":"1"}', '{"now":1}', '{"sends":0}'].filter(t => readSay(t) !== null);
+  check('and refuses wrong words for a game of four', !four4.length && readSay('{"go":1,"host":0,"holder":-1}').go === 1 && readSay('{"group":3}').group === 3 && readSay('{"now":true}').now, four4.join(' '));
   const says = ['{"box":"mine"}', '{"box":1}', '{"away":"yes"}', '{"again":1}', '{"hello":5}', '{}', 'null', '5', 'x', '{"bye":' + ' '.repeat(300) + 'true}'].filter(t => readSay(t) !== null);
   check('refuses wrong words', !says.length && readSay('{"box":""}').box === '' && readSay('{"bye":true}').bye && readSay('{"hello":"a"}').sends === false && readSay('{"hello":"a","sends":1}').sends === false && readSay('{"hello":"a","sends":true}').sends, says.join(' '));
   let t = 0, read = 0; const may = limiter(60, () => t); for (let i = 0; i < 5000; i++) { t += 1; read += may(); }
@@ -263,9 +386,9 @@ const second = () => Math.floor(Date.now() / 1000), key = s => etc.bytesToHex(sc
   const way = 'a=candidate:4108316890 1 udp 2113937151 2001:0db8:85a3:0000:0000:8a2e:0370:7334 50526 typ srflx raddr 2001:0db8:85a3:0000:0000:8a2e:0370:7335 rport 50526 generation 0 network-id 1 network-cost 999\r\n', long = SDP() + way.repeat(10) + `a=x-${'x'.repeat(400)}\r\n`, size = (await seal(ann, key(bob), { type: 'answer', game: gameId(), sdp: long })).length;
   check('a description with ten long addresses fits', isSdp(long) && size <= 4000, `${long.length} characters become ${size}`);
   const call = (to, text, at = now) => sign(ann, drafts.call(to, text, at)), look = over => sign(ann, { ...drafts.look(true, now), ...over }), good = await call(key(bob), sealed);
-  check('right events are read', (await readEvent(good))?.to === key(bob) && (await readEvent(await look()))?.looking === true);
+  check('right events are read', (await readEvent(good))?.to === key(bob) && (await readEvent(await look()))?.looking === true && (await readEvent(await sign(ann, drafts.lookFour(2, now))))?.found === 2 && (await readEvent(await sign(ann, drafts.lookFour(-1, now))))?.looking === false);
   const wrong = { 'changed message': { ...good, content: changed }, 'sent on to someone else': { ...good, tags: [['d', 'voxelbox-pong-call'], ['p', key(eve)]] }, 'another sender': { ...good, pubkey: key(eve) }, 'too old': await call(key(bob), sealed, now - 120), 'from the future': await look({ created_at: now + 120 }), 'to nobody': await sign(ann, { ...drafts.call('', sealed, now), tags: [['d', 'voxelbox-pong-call']] }),
-    'too long': await call(key(bob), 'A'.repeat(4001)), 'looking as text': await look({ content: '{"looking":"yes"}' }), 'long look': await look({ content: `{"looking":true,"x":"${'x'.repeat(300)}"}` }), 'as a score': await look({ kind: 38512 }) };
+    'too long': await call(key(bob), 'A'.repeat(4001)), 'looking as text': await look({ content: '{"looking":"yes"}' }), 'five in a group of four': await sign(ann, { ...drafts.lookFour(2, now), content: '{"looking":true,"found":4}' }), 'group without a number': await sign(ann, { ...drafts.lookFour(2, now), content: '{"looking":true}' }), 'long look': await look({ content: `{"looking":true,"x":"${'x'.repeat(300)}"}` }), 'as a score': await look({ kind: 38512 }) };
   const read = []; for (const k in wrong) if (await readEvent(wrong[k]) !== null) read.push(k);
   check('refuses wrong events', !read.length, read.join(', ') || Object.keys(wrong).join(', '));
 }
