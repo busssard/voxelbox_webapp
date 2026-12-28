@@ -39,6 +39,7 @@ const labels = [['0', [-1, -1, 0]], ['x 19', [21, 0, 0]], ['y 19', [-1.2, 19, 0]
 });
 try { view = createView($('view'), [...labels, { el: $('handle'), p: [9.5, 20, -1], margin: 30 }]); } catch (e) { $('labels').textContent = e.message; }
 $('front').onclick = () => view?.frontView();
+skins.start($('skin'), view); // skins.js, loaded in the head
 
 // engine
 let engine, awake = false, lastFrame = 0, stuckTimer, answer = null; // answer: who waits for the connection to the box

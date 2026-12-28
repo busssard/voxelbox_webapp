@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>VoxelBox</title>
 <meta name="description" content="Make animations for the VoxelBox, a cube of 8000 LEDs, and see them live in 3D.">
+<script src="skins.js"></script>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="code.css">
@@ -88,6 +89,7 @@
 </main>
 <aside>
   <h1><img src="logo.svg" alt="VoxelBox"></h1>
+  <label id="skinRow">Skin <select id="skin"></select></label>
   <div id="patterns" role="radiogroup" aria-label="Pattern"></div>
   <div id="cameraBox" class="settings" hidden>
     <button id="cameraGo" class="quiet wide">Start camera</button>
