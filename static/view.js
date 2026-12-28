@@ -101,14 +101,16 @@ export function createView(canvas, labels) {
   const cam = { ...home };
   const landscape = createLandscape(gl, program, line, buffer), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let dirty = true, room = [0, 0, 0], moved = 0, last = 0;
+  let split = null; // two players in front of one screen, each with an own half of the picture: { places, drag }
+  const stacked = () => canvas.clientHeight >= canvas.clientWidth; // they sit opposite each other, with the device in between
 
-  function matrix(aspect) {
+  function matrix(aspect, cam, over) { // over: upside down, for the one who sits opposite
     const f = 1 / Math.tan(FOV / 2), near = 1, far = 420;
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    const d = cam.dist * Math.max(1, 1.25 / aspect); // step back on narrow screens
+    const d = cam.dist * Math.max(1, (cam.wide ?? 1.25) / aspect); // step back on narrow screens
     const view = [[cy, 0, -sy, 0], [-sy * sp, cp, -cy * sp, 0], [sy * cp, sp, cy * cp, -d]]; // rows
     const a = (far + near) / (near - far), b = (2 * far * near) / (near - far);
-    const rows = [view[0].map(v => v * f / aspect), view[1].map(v => v * f),
+    const way = over ? -f : f, rows = [view[0].map(v => v * way / aspect), view[1].map(v => v * way),
       view[2].map((v, i) => v * a + (i === 3 ? b : 0)), view[2].map(v => -v)];
     const m = new Float32Array(16);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) m[c * 4 + r] = rows[r][c];
@@ -121,12 +123,20 @@ export function createView(canvas, labels) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = true; }
     if (!dirty || !w || !h) return;
     dirty = false;
-    const m = matrix(w / h), px = h / 2 / Math.tan(FOV / 2);
-    gl.viewport(0, 0, w, h);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const now = performance.now(), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2);
+    const now = performance.now();
     if (!calm.matches) moved += Math.min(100, now - last) * 0.0012;
     last = now;
+    gl.enable(gl.SCISSOR_TEST);
+    if (!split) return place(paint(0, 0, w, h, cam));
+    const [a, b] = split.places, tall = stacked(), x = tall ? 0 : w >> 1, y = tall ? h >> 1 : 0;
+    paint(0, 0, w - x, h - y, a);
+    paint(x, y, w - x, h - y, b, tall);
+  }
+  function paint(left, bottom, w, h, cam, over) {
+    const m = matrix(w / h, cam, over), px = h / 2 / Math.tan(FOV / 2);
+    gl.viewport(left, bottom, w, h); gl.scissor(left, bottom, w, h);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2) * (over ? -1 : 1);
     landscape(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     gl.bindVertexArray(ledVao);
@@ -144,6 +154,9 @@ export function createView(canvas, labels) {
     gl.bindVertexArray(ledVao);
     gl.useProgram(glow.p); gl.uniformMatrix4fv(glow.m, false, m); gl.uniform1f(glow.px, px); gl.uniform1f(glow.size, 1.9);
     gl.drawArrays(gl.POINTS, 0, LEDS);
+    return m;
+  }
+  function place(m) {
     for (const { el, p, margin = -Infinity } of labels) { // with a margin it never leaves the picture
       const [X, Y, Z] = at(...p), v = [0, 1, 3].map(r => m[r] * X + m[4 + r] * Y + m[8 + r] * Z + m[12 + r]);
       const inside = (share, size) => Math.max(margin, Math.min(size - margin, share * size));
@@ -154,12 +167,20 @@ export function createView(canvas, labels) {
   const turn = (dx, dy) => { cam.yaw -= dx; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy)); dirty = true; };
   const zoom = f => { cam.dist = Math.max(14, Math.min(90, cam.dist * f)); dirty = true; };
   const touches = new Map();
-  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]); });
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    const { left, top, width, height } = canvas.getBoundingClientRect(), who = stacked() ? Number(e.clientY < top + height / 2) : Number(e.clientX > left + width / 2);
+    touches.set(e.pointerId, [e.clientX, e.clientY, who]);
+    split?.drag(who);
+  });
   canvas.addEventListener('pointermove', e => {
     const old = touches.get(e.pointerId);
     if (!old) return;
-    const now = [e.clientX, e.clientY];
-    if (touches.size === 1) turn((now[0] - old[0]) * 0.008, (now[1] - old[1]) * 0.008);
+    const now = [e.clientX, e.clientY, old[2]];
+    if (split) {
+      const { clientWidth: w, clientHeight: h } = canvas, far = 0.4 * (stacked() ? Math.min(h / 2, w / 1.25) : Math.min(h, w / 2.5)), way = stacked() && old[2] ? -far : far;
+      split.drag(old[2], (now[0] - old[0]) / way, (now[1] - old[1]) / way);
+    } else if (touches.size === 1) turn((now[0] - old[0]) * 0.008, (now[1] - old[1]) * 0.008);
     else {
       const other = [...touches].find(([id]) => id !== e.pointerId)[1];
       zoom(Math.hypot(old[0] - other[0], old[1] - other[1]) / Math.max(1, Math.hypot(now[0] - other[0], now[1] - other[1])));
@@ -188,6 +209,9 @@ export function createView(canvas, labels) {
       return Math.abs(c) >= Math.abs(s) ? [Math.sign(c), 0, 0] : [0, 0, Math.sign(s)];
     },
     frontView() { Object.assign(cam, home); dirty = true; },
+    // two places to look from, or nothing for one picture again. drag(0 or 1) when a finger or the mouse comes down on a half, and
+    // drag(0 or 1, x, y) when it moves, as this player sees it, 1 is the whole way of a paddle
+    split(places, drag) { split = places && { places, drag }; touches.clear(); dirty = true; },
     lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist
   };
 }

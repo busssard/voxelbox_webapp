@@ -102,9 +102,11 @@ export function createBoard($, store) {
     publish();
   };
   $('boardForm').onsubmit = e => { e.preventDefault(); $('playerName').blur(); };
-  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => { touched = Date.now(); }, true);
+  const touch = () => { touched = Date.now(); };
+  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, touch, true);
 
   return {
+    touch, // somebody is there, for controls that are neither keys nor touch
     get link() { return link; },
     join() { store.set('online', on = true); follow(); return link; }, // for a button that needs the servers, also if they were switched off
     sync(values) { // settings that matter here

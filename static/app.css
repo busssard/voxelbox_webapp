@@ -35,8 +35,10 @@ main > .bar ~ .bar { border-top: 0; background: #150631; }
 #send { min-width: 176px; }
 #send:not(:disabled):hover, #duelGo:not(.quiet):hover { filter: brightness(1.1); }
 #send:disabled { background: var(--raised); color: var(--soft); box-shadow: none; cursor: default; }
-#duel { padding-bottom: 0; }
-#duelGo, #duelAgain { min-width: 176px; padding: 12px 16px; }
+#duel { padding-bottom: 0; flex-wrap: wrap; gap: 8px 20px; }
+#duel > div { flex: 1 1 300px; }
+#duel > .choices { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 8px; }
+#duelGo, #duelAgain, #duelLocal { padding: 12px 16px; }
 #duelGo:not(.quiet) { font-size: 16px; }
 #duelStatus { font-weight: 600; font-variant-numeric: tabular-nums; }
 #duelNote { color: var(--soft); font-size: 15px; }
@@ -161,7 +163,8 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
   .bar { flex-wrap: wrap; gap: 10px 16px; }
   .bar > div { order: 3; flex-basis: 100%; }
   .send { position: sticky; bottom: 0; }
-  #duelGo, #duelAgain { flex: 1; min-width: 0; }
+  #duel > .choices { order: 0; flex-basis: 100%; }
+  .choices button { flex: 1 1 auto; }
   /* the picture stays in sight above the code */
   .coding main { display: contents; }
   .coding .stage { position: sticky; top: 0; z-index: 2; height: 36dvh; background: var(--hall); }
@@ -184,15 +187,35 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
 .pong #pad [data-key] { background: linear-gradient(180deg, #5a25a0, #2a0f58); color: var(--text); touch-action: none; } /* held down, so no scrolling from here */
 #pad #pause { grid-area: pause; background: var(--raised); font: 600 15px BabelSans, sans-serif; }
 #pad button[data-key]:active, .paused #pad #pause[data-key] { background: var(--truss); color: #241d00; }
+/* two players on one device: each has half of the picture, next to each other or, in portrait format, opposite each other */
+.both { --row: 0px; }
+.both .stage { container-type: size; }
+.both canvas#view { inset: 0; height: 100%; }
+.both:not(.paused) #say { display: none; }
+#halves { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; pointer-events: none; }
+#halves p { display: grid; align-content: end; padding: 0 16px 14px; text-align: center; font-size: 24px; font-weight: 600; text-shadow: 0 1px 6px var(--hall), 0 0 12px var(--hall); }
+#half1 { color: #ffa14d; }
+#half2 { color: #7ab8ff; border-left: 1.5px solid rgb(255 255 255 / .35); }
+@container (max-aspect-ratio: 1) {
+  #halves { grid-template: 1fr 1fr / 1fr; }
+  #halves p { align-content: start; padding: 10px 16px; }
+  #half2 { grid-row: 1; rotate: 180deg; border-left: 0; border-top: 1.5px solid rgb(255 255 255 / .35); }
+}
+@media (max-height: 520px) { /* a phone in landscape format: nearly all of it for the picture, the rest is below */
+  body.both { display: block; height: auto; }
+  .both main { grid-template-rows: calc(100dvh - 68px) auto auto; }
+}
 @media (max-width: 820px) {
   #air { top: auto; bottom: 14px; font-size: 18px; }
   .game #air { bottom: calc(var(--row) + 8px); }
   .game { --key: 56px; }
   .game main { grid-template-rows: calc(58dvh + var(--row)) auto auto; }
   .pong main { grid-template-rows: calc(52dvh + var(--row)) auto auto; }
+  .both main { grid-template-rows: 80dvh auto auto; }
   .pong .send { position: static; } /* or it would cover the button to look for an opponent */
   .game canvas#view, .game #labels { inset: 0 0 var(--row); height: calc(100% - var(--row)); }
   .pong canvas#view, .pong #labels { top: 56px; height: calc(100% - var(--row) - 56px); } /* room for the text */
+  .both canvas#view { top: 0; height: 100%; }
   #pad { right: auto; left: 50%; transform: translateX(-50%); }
   #pad:not([hidden]) ~ #say { right: 20px; bottom: auto; top: 62px; height: auto; font-size: 17px; }
 }

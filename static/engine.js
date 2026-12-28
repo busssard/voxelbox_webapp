@@ -115,12 +115,12 @@ function compile(code, quiet, set = options) {
   // score, digits, letters and tell are handed in one level further out, so that code with its own variables of these names still runs
   const make = new Function('score', 'digits', 'letters', 'tell', `return function (hsv, dist, colour, say, options) { ${code}
 ;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null,
-  release: typeof release === 'function' ? release : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, tell);
+  release: typeof release === 'function' ? release : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, tell);
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, set);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live
   const { key } = p;
-  if (key) p.key = name => { game.key(); key(name); };
+  if (key) p.key = (name, player) => { game.key(); key(name, player); };
   return Object.assign(p, { game });
 }
 
@@ -235,9 +235,11 @@ onmessage = ({ data: m }) => {
     if ('brightness' in m.values) buildTable();
     program?.game?.watch();
   } else if (m.type === 'key') {
-    if (!state.paused) program?.key?.(m.name);
+    if (!state.paused) program?.key?.(m.name, m.player);
   } else if (m.type === 'release') { // also during a pause, or the key would be stuck after it
-    program?.release?.(m.name);
+    program?.release?.(m.name, m.player);
+  } else if (m.type === 'aim') {
+    program?.aim?.({ x: m.x, y: m.y }, m.player);
   } else if (m.type === 'hear') {
     program?.hear?.(m.data);
   } else if (m.type === 'box') {
