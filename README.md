@@ -20,6 +20,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 ## What it does
 
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
+* **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors or five gliders. When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
 * **Pong** in 3D for two players on two computers or phones, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
@@ -38,7 +39,7 @@ Every design goes into `static/patterns.js`: one entry with `id`, `name` and `co
 
 `pages(text, most)` puts a whole text into rows on one side, as large as it fits but not higher than `most`. It returns a list, usually with one page: `{ high, rows, at(x, y, colour) }`. More pages only if the text would be too small to read.
 
-Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
+Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Code that mentions `'space'` also gets the Space bar. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
 
 A MIDI controller works in every preset that has `key(name)`, without anything to add. Knobs and faders also send places: a preset that defines `aim({ x, y }, player)` gets them, from 0 left to 1 right and from 0 top to 1 bottom, one of the two may be missing.
 
@@ -52,6 +53,21 @@ A preset can have its own settings in `options`. The code reads for example `opt
 | `'slider'` | slider with its value | `min`, `max`, `step` (1 if left out), `unit`, `names` for special values | `{ id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, unit: 'LEDs', names: { 6: 'automatic' }, default: 6 }` |
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
+
+## Rules of the Game of life
+
+The first numbers say with how many living neighbours a cell stays alive, the second with how many a new one is born. The flat original is 2,3/3. How long worlds live is measured in 200 random clouds each (the middle one, and the range of 8 out of 10), at 3 generations per second.
+
+| Name | Rule | A cloud lives for | Why it is here |
+|---|---|---|---|
+| Sparks | 4,5/5 | 40 generations (29 to 50) | Carter Bays, 1987 |
+| Blocks | 5,6,7/6 | 24 generations (19 to 31) | Carter Bays, 1987. Conway's glider, two layers thick, flies here too. Often leaves small blocks |
+| Embers | 4,5,10/5 | 80 generations (56 to 114) | Sparks, but crowded cells with 10 neighbours survive, so it lives twice as long |
+| Coral | 2,5,6,7/6,9 | 93 generations (74 to 129) | Blocks with two more numbers. Half of the worlds leave a shape that stands still |
+
+Bays looked for rules that have a glider and do not grow forever ([Candidates for the Game of Life in Three Dimensions](https://wpmedia.wolfram.com/sites/13/2018/02/01-3-1.pdf), [later rules](https://content.wolfram.com/sites/13/2018/02/16-4-7.pdf)). The other two come from trying several hundred variations of his rules in this box and keep his gliders. In all four a glider of 10 cells moves by one LED along two axes every 4 generations, and is back where it started after 80.
+
+A world that is still busy after 600 generations also has to go. There are never more than 6 generations per second, whatever the speed slider says, so that nothing flashes more than 3 times per second. To try your own rule, change the numbers in `RULES` in the code.
 
 ## Python in the page
 
@@ -255,7 +271,7 @@ It appears in the palette while you type, and the world goes on. Then say in the
 ## Tests
 
 ```shell
-node tests/test.mjs    # patterns, Snake, text, 3D files
+node tests/test.mjs    # patterns, Snake, Game of life, text, 3D files
 node tests/python.mjs  # every Python example against normal Python, error messages, learning page
 node tests/camera.mjs  # from a face or a depth map to the LEDs
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one

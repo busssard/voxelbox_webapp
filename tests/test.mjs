@@ -142,6 +142,89 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   check('a saved copy without the option still runs', !inbox.some(m => m.type === 'codeError') && (await frames(2)).at(-1).data.some(v => v));
 }
 
+// Game of life
+{
+  const { code, options: [{ choices: rules }, { choices: starts }] } = PATTERNS.find(p => p.id === 'life'), said = [];
+  const run = (rule, start) => { // the pattern with a door to its inside. put(cells) replaces the world
+    const options = { rule, start };
+    return { options, ...new Function('dist', 'say', 'options', code + `;return { frame, voxel, key, next, neighbours, at, shape, RULES, get: () => ({ cells, generation, rest, level }),
+      put: list => { frame(0, 1 / 30); cells.fill(0); seen.clear(); generation = 0; for (const p of list) cells[at(...p)] = 1; } };`)((x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), t => said.push(t), options) };
+  };
+  const list = w => [...w.get().cells].flatMap((c, i) => (c ? [i] : [])), ids = (w, cells, by = [0, 0, 0]) => cells.map(p => w.at(...p.map((v, i) => v + by[i]))).sort((a, b) => a - b), same = (a, b) => String(a) === String(b);
+  const steps = (w, n) => { for (let i = 0; i < n; i++) w.next(); return list(w); };
+  const cube = Array.from({ length: 27 }, (_, k) => [k % 3 - 1, Math.floor(k / 3) % 3 - 1, Math.floor(k / 9) - 1]), round = cube.filter(p => p.some(v => v));
+
+  { // neighbours, also through all sides, edges and corners, against counting them the slow way
+    const w = run('sparks', 'cloud'), world = Uint8Array.from({ length: 8000 }, () => Math.random() < 0.3);
+    let wrong = 0;
+    for (let i = 0; i < 8000; i++) {
+      const p = [i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400)], n = round.filter(d => { const [x, y, z] = p.map((v, a) => (v + d[a] + 20) % 20); return world[x + y * 20 + z * 400]; }).length;
+      wrong += w.neighbours(i, world) !== n;
+    }
+    const one = new Uint8Array(8000); one[0] = 1; // one cell in the corner
+    const near = Array.from(one, (_, i) => w.neighbours(i, one));
+    check('life counts neighbours through the sides', !wrong && near[0] === 0 && near[7999] === 1 && near[19] === 1 && near.reduce((a, b) => a + b) === 26, '8000 cells, 26 neighbours each');
+  }
+  const block = [0, 1].flatMap(z => [0, 1].flatMap(y => [0, 1].map(x => [x, y, z]))), star = round.filter(p => Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2]) === 1), bar = [0, 1].flatMap(z => [0, 1, 2].map(x => [x, 0, z])), hook = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
+  const known = { sparks: [star, 1, 'a star of 6 stands still'], blocks: [bar, 2, 'a bar turns, two layers thick'], embers: [star, 1, 'a star of 6 stands still'], coral: [hook, 1, 'a hook of 3 stands still'] };
+  const BORN = { sparks: '4,5/5', blocks: '5,6,7/6', embers: '4,5,10/5', coral: '2,5,6,7/6,9' };
+  for (const [rule] of rules) {
+    const w = run(rule, 'cloud'), found = [1, 0].map(alive => Array.from({ length: 27 }, (_, n) => n).filter(n => { // a cell in the corner with n neighbours
+      if (n > 26) return false;
+      w.put([...(alive ? [[0, 0, 0]] : []), ...round.slice(0, n)]); w.next();
+      return w.get().cells[0];
+    }).join()).join('/');
+    const [cells, period, name] = known[rule];
+    w.put(cells.map(p => p.map(v => v - 1))); // across the corner
+    const before = list(w), after = Array.from({ length: period }, () => steps(w, 1));
+    const still = run(rule, 'cloud'); still.put(block); const blockStays = same(steps(still, 1), ids(still, block));
+    check(`life ${rule}`, found === BORN[rule] && same(after.at(-1), before) && (period === 1 || !same(after[0], before)) && blockStays === /7/.test(BORN[rule].split('/')[0]), `${found}, ${name}, a block of 8 ${blockStays ? 'stays' : 'does not'}`);
+
+    const g = run(rule, 'cloud'), glider = g.shape(g.RULES[rule][2]); // the same shape again, one LED further along two axes, and home after a trip through two walls
+    g.put(glider);
+    const moved = steps(g, 4), way = cube.find(d => same(ids(g, glider, d), moved));
+    check(`life ${rule}, its glider flies`, glider.length === 10 && way?.filter(v => v).length === 2 && !same(steps(g, 36), ids(g, glider)) && same(list(g), ids(g, glider, way.map(v => v * 10))) && same(steps(g, 40), ids(g, glider)), `10 cells, moves ${way} every 4 generations, back home after 80`);
+  }
+
+  // a finished world fades out and the next one comes by itself
+  const film = (w, seconds, dt = 1 / 30) => Array.from({ length: Math.round(seconds * 30) }, () => { w.frame(0, dt); return w.get(); });
+  for (const [name, cells, words, wait] of [['dies out', [[5, 5, 5]], /died out after 1 generations/, 5], ['stands still', block, /stands still after 1 generations/, 8], ['repeats itself', bar, /repeats itself every 2 generations/, 8]]) {
+    const w = run('blocks', 'cloud'); w.put(cells); said.length = 0;
+    const f = film(w, wait), low = f.findIndex(s => s.level === 0 && s.generation === 0), up = f.at(-1);
+    check(`life ${name}, then a new world`, words.test(said[0]) && /new world/.test(said[1]) && low > 0 && up.level === 1 && list(w).length > 100, `${said[0]} After ${(low / 30).toFixed(1)} s.`);
+  }
+  for (const [rule] of rules) for (const [start] of starts.slice(1)) { // two minutes each, with nobody there
+    const w = run(rule, start), ends = [];
+    let dark = 0, longest = 0, most = 0, last = 0, jump = 0, slow = 0; said.length = 0;
+    for (let i = 0; i < 3600; i++) {
+      const before = performance.now(); w.frame(0, 1 / 30);
+      let light = 0, lit = 0;
+      for (let v = 0; v < 8000; v++) { const c = w.voxel(v % 20, Math.floor(v / 20) % 20, Math.floor(v / 400)); if (c) { const l = Math.max(...c); light += l; lit += l > 0.1; } }
+      slow += performance.now() - before;
+      dark = lit ? 0 : dark + 1; longest = Math.max(longest, dark); most = Math.max(most, lit); if (i) jump = Math.max(jump, Math.abs(light - last)); last = light;
+    }
+    const worlds = said.filter(t => /^Press/.test(t)).length;
+    check(`life ${rule}, ${start}, two minutes alone`, worlds > 1 && longest < 90 && most < 2000 && jump < 160 && slow / 3600 < 5, `${worlds} worlds, dark for ${(longest / 30).toFixed(1)} s at most, ${Math.round(most / 80)} % of the LEDs lit at most, light changes by ${(jump / 80).toFixed(1)} % per frame at most, ${(slow / 3600).toFixed(2)} ms per frame`);
+  }
+  {
+    const w = run('embers', 'turns'), kinds = [];
+    for (let i = 0; i < 6; i++) { while (w.get().level < 1) w.frame(0, 1 / 30); kinds.push(list(w).length > 50); w.key('space'); film(w, 1.7); }
+    check('life takes turns with its starts', kinds.join() === 'true,true,false,true,true,false', 'cloud, mirrors, gliders');
+    const m = run('coral', 'mirror'); film(m, 5);
+    check('life with mirrors stays the same on both sides', list(m).length > 50 && list(m).every(i => m.get().cells[m.at(19 - i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400))] && m.get().cells[m.at(i % 20, Math.floor(i / 20) % 20, 19 - Math.floor(i / 400))]));
+    const h = run('embers', 'cloud'); film(h, 3); const held = Array.from({ length: 300 }, () => { h.key('space'); h.frame(0, 0.1); return h.get().level; }); // Space held down at three times the speed
+    const dips = held.filter((v, i) => i && v === 0 && held[i - 1] > 0).length;
+    check('life never flashes', dips <= 20, `Space held down for 10 s at full speed: ${dips} new worlds`);
+    const fast = run('embers', 'gliders'); film(fast, 1, 0.1); const from = fast.get().generation; film(fast, 5, 0.1);
+    check('life stays below 6 generations per second', fast.get().generation - from === 30, `${(fast.get().generation - from) / 5} per second at three times the speed`);
+    const o = run('sparks', 'cloud'); film(o, 4); o.options.rule = 'coral'; const f = film(o, 2);
+    check('life with another rule starts a new world', f.some(s => s.level === 0) && f.at(-1).generation < 5);
+  }
+  tell({ type: 'set', values: { options: { rule: 'coral', start: 'cloud' } } }); tell({ type: 'code', code, restart: true });
+  const ms = (await frames(90)).map(m => m.ms).sort((a, b) => a - b);
+  check('life in the engine', !inbox.some(m => m.type === 'codeError') && ms[89] < 25, `${ms[45].toFixed(1)} ms per frame, ${ms[89].toFixed(1)} at most, with the rule that has the most cells`);
+}
+
 // solid digits
 {
   tell({ type: 'code', restart: true, code: 'let a; function frame() { a = new Set(digits(7).map(p => p.join())); } function voxel(x, y, z) { return z === 5 && a.has(x + "," + y) && [1, 1, 1]; }' });
