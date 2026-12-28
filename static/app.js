@@ -24,7 +24,7 @@ const originOf = p => (p.lang && [...EXAMPLES, ...mine()].find(e => e.id === set
 const codeOf = p => store.get('code:' + p.id, originOf(p));
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
-const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view }); // Pong against someone else
+const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view, input: (...what) => input(...what) }); // Pong against someone else
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // preview
@@ -51,7 +51,7 @@ function startEngine() {
   if (live && direct) engine.postMessage({ type: 'box', on: true }); // the old one took its connection along
 }
 function pushSettings() {
-  engine.postMessage({ type: 'set', values: { fps: FPS, speed: pong.playing ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
+  engine.postMessage({ type: 'set', values: { fps: FPS, speed: pong.original ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
     model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run, server: SERVER } });
   const p = current();
   board.sync({ snake: p.id === 'snake', edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
@@ -99,7 +99,7 @@ for (const p of PATTERNS) {
 function choose(restart) {
   const p = current();
   pong.sync(p.id === 'pong');
-  const code = !p.code ? '' : pong.playing ? p.code : codeOf(p); // two players need the same rules
+  const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   clearTimeout(typing);
   editor.set(code, p.lang ?? 'js');
@@ -113,14 +113,15 @@ function choose(restart) {
   $('handle').hidden = p.id !== 'model';
   $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint
   document.body.classList.toggle('camera', p.id === 'camera');
-  $('speedRow').hidden = $('editor').hidden = !p.code || pong.playing;
+  $('speedRow').hidden = $('editor').hidden = !p.code || pong.original;
   $('pause').hidden = pong.playing;
   for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
   $('reset').hidden = code === originOf(p);
   game = /\bfunction key\(/.test(code);
-  $('pad').hidden = !game;
+  $('pad').hidden = !game || pong.local; // each player has half of the picture instead
   document.body.classList.toggle('game', game);
   document.body.classList.toggle('pong', p.id === 'pong');
+  document.body.classList.toggle('both', pong.local);
   said = '';
   setPause(false);
   showOptions(p, code);

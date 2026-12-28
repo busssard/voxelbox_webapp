@@ -177,8 +177,9 @@ const WIN = 7, HALF = 3, MOVE = 16; // points, half a paddle, LEDs per second of
 const SLOW = 11, FAST = 28, FASTER = 1.07; // LEDs per second of the ball at first and at most, and faster with every hit
 const LOW = [1, 1, 1.5], HIGH = [18, 18, 17.5]; // where the middle of the ball turns around
 const TINT = [[1, 0.42, 0], [0.1, 0.5, 1]], NAME = ['orange', 'blue'], WALL = [0.45, 1, 0.6];
+const BALL = [[1, 1, 1], [1, 1, 0.3], [0.4, 1, 0.95], [1, 0.6, 0.85]]; // the next one after every hit on the top or the bottom: all lighter than paddles and walls, also for colour blind people
 const LAST = { count: 3, ready: 0.8, point: 3, over: 1.5 }; // seconds, the last one until a key begins a new game
-const pads = [{ x: 9.5, y: 9.5 }, { x: 9.5, y: 9.5 }], ball = { p: [9.5, 9.5, 9.5], v: [0, 0, 0] };
+const pads = [{ x: 9.5, y: 9.5 }, { x: 9.5, y: 9.5 }], ball = { p: [9.5, 9.5, 9.5], v: [0, 0, 0], tone: 0 };
 let role = '', side = 0, auto = true, cube = false, hold = false; // role: host, guest, both (two players here) or nothing. auto: nobody plays yet. cube: this goes to the real box
 let points, phase, left, scorer, said, lit, held = [{}, {}], aims = [null, null], slip = [0, 0]; // held, aims: per side, keys that are down, or the place to go to
 let sent = 0, newest = 0, echo = 0, goal, age, lead = 0, off = [0, 0, 0], trail = []; // for a game over the network
@@ -210,6 +211,7 @@ function fly(dt, ago = 0) {
     for (let i = 0; i < 3; i++) p[i] += v[i] * time;
     dt -= time; ago -= time;
     if (axis < 0) return -1;
+    if (axis === 1) ball.tone = (ball.tone + 1) % BALL.length;
     if (axis < 2) v[axis] = -v[axis];
     else if (!strike(v[2] > 0 ? 1 : 0, ago)) return v[2] > 0 ? 1 : 0;
   }
@@ -302,7 +304,7 @@ function correct(m) { // The guest sees the ball as far ahead as its own paddle 
   const old = ball.p.map((v, i) => v + off[i]), same = phase === 'play' && m.phase === 'play';
   if (m.points[0] > points[0]) scorer = 0; else if (m.points[1] > points[1]) scorer = 1;
   phase = m.phase; left = m.left; points = m.points;
-  ball.p = m.p; ball.v = m.v;
+  ball.p = m.p; ball.v = m.v; ball.tone = m.tone;
   if (phase === 'play') fly(lead, lead);
   off = old.map((v, i) => v - ball.p[i]); // no jump: a difference fades away
   if (!same || Math.hypot(...off) > 5) off = [0, 0, 0];
@@ -321,7 +323,7 @@ function frame(t, dt) {
   if (role === 'both') tell({ phase, points, scorer, aims: pads.map((p, at) => ({ x: (at ? 19 - p.x : p.x) / 14 - 2.5 / 14, y: (p.y - 2.5) / 14 })) }); // for the page
   else if (role) {
     const paddle = { n: ++sent, at: Math.round(performance.now()), x: round(mine.x), y: round(mine.y), dx, dy };
-    tell(role === 'guest' ? paddle : { ...paddle, echo, phase, left: round(left), points, p: ball.p.map(round), v: ball.v.map(round) });
+    tell(role === 'guest' ? paddle : { ...paddle, echo, phase, left: round(left), points, p: ball.p.map(round), v: ball.v.map(round), tone: ball.tone });
   }
   speak();
   draw(t);
@@ -377,7 +379,10 @@ function draw(t) {
       dot(Math.round(pad.x - HALF + 0.5) + i, Math.round(pad.y - HALF + 0.5) + j, at * 19, TINT[at], rim ? 1 : 0.4);
     }
   });
-  for (let z = deep - 1; z <= deep + 2; z++) for (let y = Math.floor(p[1]) - 1; y <= p[1] + 2; y++) for (let x = Math.floor(p[0]) - 1; x <= p[0] + 2; x++) dot(x, y, z, white, Math.min(1, 2.3 - dist(x, y, z, ...p)));
+  for (let z = deep - 1; z <= deep + 2; z++) for (let y = Math.floor(p[1]) - 1; y <= p[1] + 2; y++) for (let x = Math.floor(p[0]) - 1; x <= p[0] + 2; x++) {
+    const away = dist(x, y, z, ...p), core = clamp(1.5 - away, 0, 1); // white inside, so it is always the brightest thing
+    dot(x, y, z, BALL[ball.tone].map(v => v + (1 - v) * core), Math.min(1, 2.3 - away));
+  }
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
