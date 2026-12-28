@@ -135,6 +135,9 @@ for (const [name, colour] of [['light', LIGHT], ['dark', DARK]]) {
   check('no wall of LEDs between near and far', cells(r).filter(i => i < 260).every(i => r.depth[i] < 3), 'at the edge of the block');
   check('what is farther away lies deeper', r.depth[14 * N + 2] > r.depth[19 * N + 2] + 3 && r.depth[19 * N + 2] < 8, `the floor goes from ${r.depth[14 * N + 2].toFixed(1)} to ${r.depth[19 * N + 2].toFixed(1)}`);
   check('the slider brings the room in', cells(look({ reach: 1 })).length > cells(r).length + 100 && cells(look({ reach: 0.2 })).length < cells(r).length, `${[0.2, 0.6, 1].map(reach => cells(look({ reach })).length).join(', ')} LEDs at 20, 60 and 100 %`);
+  const dull = makeNear(); let d; for (let k = 0; k < 50; k++) d = dull.build(scene(), side, flat([60, 90, 120]));
+  const top = i => Math.max(d.rgb[i * 3], d.rgb[i * 3 + 1], d.rgb[i * 3 + 2]), front = cells(d).filter(i => d.depth[i] < 1.5 && i < 280);
+  check('near parts are really bright, also dull ones', mean(front.map(top)) > 0.7 && front.every(i => d.rgb[i * 3 + 2] > d.rgb[i * 3 + 1] && d.rgb[i * 3 + 1] > d.rgb[i * 3]), `${mean(front.map(top)).toFixed(2)} from a picture with 0.47, the colour stays`);
   const n = makeNear(), runs = [];
   for (let k = 0; k < 60; k++) runs.push(n.build(scene({ scale: 1 + 0.06 * Math.sin(k * 2.4), shift: 0.4 * Math.sin(k * 1.7), noise: 0.3, seed: k }), side, flat([200, 60, 40])));
   const late = runs.slice(30), on = cells(late[0]).filter(i => late.every(q => q.level[i] > 0.3)), swing = mean(on.map(i => Math.max(...late.map(q => q.depth[i])) - Math.min(...late.map(q => q.depth[i]))));

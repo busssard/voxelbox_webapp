@@ -116,6 +116,10 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 #cameraMode button { flex: 1; }
 #cameraMode [aria-checked=true] { --fill: var(--box-over); font-weight: 600; }
 #mirror.flip { scale: -1 1; }
+@media (max-width: 820px) { /* one row below the box, and the text above it */
+  #pictures { width: auto; grid-template-columns: 88px 88px; align-items: end; bottom: 10px; }
+  .camera #say { bottom: 106px; }
+}
 #cameraInfo { font-weight: 600; }
 #cameraInfo:empty { display: none; }
 #cameraInfo.bad { color: var(--stop); }
