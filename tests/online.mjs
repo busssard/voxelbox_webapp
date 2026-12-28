@@ -36,6 +36,7 @@ const ann = newSecret(), bob = newSecret(), cat = newSecret(), t = now();
 const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
 {
   const raw = (over, content = { name: 'Ann', score: 12 }) => sign(ann, { ...drafts.score('walls', 'Ann', 12, t), content: JSON.stringify(content), ...over });
+  const here = content => sign(ann, { ...drafts.here(true, 0, t), content: JSON.stringify(content) });
   const got = await readEvent(good);
   check('a right event is read', got?.board === 'walls' && got.name === 'Ann' && got.score === 12 && got.player === good.pubkey);
   const flip = s => s.slice(0, -1) + (s.endsWith('0') ? '1' : '0');
@@ -60,7 +61,13 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
     'other kind': await raw({ kind: 1 }),
     'content is not JSON': await raw({ content: 'hello' }),
     'content is null': await raw({ content: 'null' }),
-    'old sign of life': await sign(ann, drafts.playing(true, false, t - 120)),
+    'old sign of life': await sign(ann, drafts.here(true, 0, t - 120)),
+    'sending since the future': await here({ playing: false, sending: t + 30 }),
+    'sending since 1970': await here({ playing: false, sending: 1 }),
+    'sending since two days ago': await here({ playing: false, sending: t - 172800 }),
+    'negative start of sending': await here({ playing: false, sending: -1 }),
+    'start of sending as text': await here({ playing: false, sending: String(t) }),
+    'no start of sending': await here({ playing: true }),
     'nothing': null, 'empty object': {}, 'text': 'x',
   };
   const read = []; for (const [name, e] of Object.entries(wrong)) if (await readEvent(e).catch(() => 'threw') !== null) read.push(name);
@@ -78,7 +85,7 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   const later = (secret, name, score, s) => sign(secret, drafts.score('walls', name, score, t - 50 + s));
   a.pass(await later(bob, 'Bob', 5, 0)); b.pass(await later(bob, 'Bob', 9, 10)); b.pass(await later(cat, 'Cat', 7, 0));
   a.pass({ ...good, content: good.content.replace('12', '99') }); b.pass(await sign(cat, drafts.score('open', 'Cat', 30, t)));
-  a.pass(await sign(cat, drafts.playing(true, true, t))); b.pass(await sign(bob, drafts.playing(true, false, t - 50)));
+  a.pass(await sign(cat, drafts.here(true, now() - 5, t))); b.pass(await sign(bob, drafts.here(true, 0, t - 50)));
   const page = connect({ relays: [a.url, dead, b.url, c.url], secret: ann }), list = (p = page, board = 'walls') => p.top(board).map(r => r.name + r.score + (r.me ? '*' : '')).join(' ');
   check('starts as connecting', page.state === 'connecting');
   check('two relays are merged, best score per player, the forged one is ignored', await until(() => list() === 'Bob9 Cat7'), list());
@@ -97,15 +104,23 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   a.pass(await sign(ann, drafts.score('walls', 'Ann L', 3, now()))); await wait(100);
   check('a lower score does not', list(second).startsWith('Ann L20'));
 
-  await page.playing(true, false);
+  await page.here(true, 0);
   check('playing arrives', await until(() => second.others().playing === 2), JSON.stringify(second.others()));
   check('oneself does not count', page.others().playing === 1);
-  await page.playing(false, false);
+  await page.here(false, 0);
   check('the end arrives', await until(() => second.others().playing === 1));
-  await page.playing(true, true); await until(() => second.others().onBox === 2);
+  await page.here(true, now() - 5); await until(() => second.others().onBox === 2);
+  // the queue for the box: cat since 5 s, ann (page) since 20 s, bob (second) since 10 s, and dan, who does not play
+  const s = now(); a.pass(await sign(cat, drafts.here(true, s - 5, s))); b.pass(await sign(newSecret(), drafts.here(false, s - 30, s))); await page.here(false, s - 20); await second.here(false, s - 10);
+  await until(() => page.queue(s - 20).sending === 4 && second.queue(s - 10).sending === 4);
+  const queue = [page.queue(s - 20), second.queue(s - 10), page.queue(0)];
+  check('the queue goes by starting time', queue.map(q => `${q.place} of ${q.sending}`).join(', ') === '2 of 4, 3 of 4, 0 of 3', queue.map(q => `${q.place} of ${q.sending}`).join(', '));
+  check('sending without playing is not playing', page.others().playing === 1 && page.others().onBox === 1);
+  await second.here(false, 0); check('who stops leaves the queue', await until(() => page.queue(s - 20).sending === 3));
+  await page.here(true, s - 20); await until(() => second.others().playing === 2);
   const clock = Date.now; let ahead = 44; Date.now = () => clock() + ahead * 1000;
-  const early = second.others().playing; ahead = 46; const late = second.others().playing; Date.now = clock;
-  check('playing ends after 45 seconds of silence', early >= 1 && late === 0, `after 44 s: ${early}, after 46 s: ${late}`);
+  const early = second.others().playing; ahead = 46; const late = second.others().playing, gone = second.queue(0).sending; Date.now = clock;
+  check('playing and sending end after 45 seconds of silence', early >= 1 && late === 0 && gone === 0, `after 44 s: ${early}, after 46 s: ${late}`);
 
   b.stop(); await wait(100);
   await page.publish('walls', 'Ann L', 21);

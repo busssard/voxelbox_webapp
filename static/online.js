@@ -1,4 +1,4 @@
-// The leaderboard and who is playing, over public Nostr relays (https://github.com/nostr-protocol/nips).
+// The leaderboard, who is playing and who is sending to the box, over public Nostr relays (https://github.com/nostr-protocol/nips).
 // Only this file knows about relays, so another service has to offer the same connect() and nothing else changes.
 // Everything a relay sends is untrusted: it counts only if its shape, id, signature, time and values are right.
 
@@ -7,9 +7,9 @@ export const RELAYS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://offchai
 export const MAX_SCORE = 2665; // the box has 8000 LEDs, the snake starts with 4 and grows by 3
 const APP = 'voxelbox-snake', BOARDS = ['walls', 'open'];
 const SCORE = 30078; // NIP-78: a relay keeps one per player and board, the newest
-const PLAYING = 27078; // ephemeral, relays pass it on and forget it
+const HERE = 27078; // ephemeral, relays pass it on and forget it: whether someone plays, and since when they send to the box
 const SINCE = 1796083200; // December 2026, there was no leaderboard before
-const HEARD = 45, STALE = 60, AHEAD = 900; // seconds: playing without a sign of life, oldest such sign, clocks that run fast
+const HEARD = 45, STALE = 60, AHEAD = 900, LONGEST = 86400; // seconds: shown without a sign of life, oldest such sign, clocks that run fast, longest time in the queue
 const PATIENCE = 10000, BURST = 800, PER_SECOND = 5; // per relay: ms to answer, messages read at first (it is asked for up to 600) and later
 const PLAYERS = 500; // people kept per list
 
@@ -38,7 +38,8 @@ export async function sign(secret, draft) {
 }
 export const drafts = { // the only two things this page ever sends
   score: (board, name, score, at) => ({ created_at: at, kind: SCORE, tags: [['d', `${APP}-${board}`]], content: JSON.stringify({ name: cleanName(name), score }) }),
-  playing: (playing, box, at) => ({ created_at: at, kind: PLAYING, tags: [['d', APP]], content: JSON.stringify({ playing, box }) }),
+  here: (playing, sending, at) => ({ created_at: at, kind: HERE, tags: [['d', APP]], // sending: when it started, in seconds, or 0
+    content: JSON.stringify({ playing, sending: sending && Math.min(at, Math.max(sending, at - LONGEST)) }) }),
 };
 
 // The meaning of an event, or null if anything about it is wrong.
@@ -53,9 +54,10 @@ export async function readEvent(e, now = seconds()) {
     if (!Number.isInteger(c?.score) || c.score < 1 || c.score > MAX_SCORE) return null;
     if (typeof c.name !== 'string' || !c.name || cleanName(c.name) !== c.name) return null;
     got = { board, player: e.pubkey, name: c.name, score: c.score, at: e.created_at };
-  } else if (e.kind === PLAYING && about === APP) {
+  } else if (e.kind === HERE && about === APP) {
     if (Math.abs(now - e.created_at) > STALE || typeof c?.playing !== 'boolean') return null;
-    got = { player: e.pubkey, playing: c.playing, box: c.box === true, at: e.created_at };
+    if (c.sending !== 0 && !(Number.isInteger(c.sending) && c.sending <= e.created_at && c.sending >= e.created_at - LONGEST)) return null;
+    got = { player: e.pubkey, playing: c.playing, sending: c.sending, at: e.created_at };
   } else return null;
   const { etc, schnorr } = await lib();
   if (await eventId(e) !== e.id || !await schnorr.verifyAsync(etc.hexToBytes(e.sig), etc.hexToBytes(e.id), etc.hexToBytes(e.pubkey))) return null;
@@ -74,7 +76,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     link.timer = setTimeout(() => drop(link), PATIENCE);
     link.left = BURST; link.at = Date.now();
     ws.onopen = () => ws.send(JSON.stringify(['REQ', 'snake', ...BOARDS.map(b => ({ kinds: [SCORE], '#d': [`${APP}-${b}`], limit: 250 })),
-      { kinds: [PLAYING], '#d': [APP], since: seconds() - HEARD, limit: 100 }]));
+      { kinds: [HERE], '#d': [APP], since: seconds() - HEARD, limit: 100 }]));
     ws.onclose = () => drop(link);
     ws.onmessage = ({ data }) => {
       if (typeof data !== 'string' || data.length > 4000 || !afford(link)) return;
@@ -127,6 +129,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     heard.set(got.player, { ...got, until: (live ? seconds() : got.at) + HEARD }); // a player's clock may be a little off
     return true;
   }
+  const present = () => [...heard.values()].filter(p => p.until > seconds() && p.player !== mine);
   const ranked = board => [...best[board].values()].sort((a, b) => b.score - a.score || a.at - b.at);
 
   async function send(make) {
@@ -140,10 +143,14 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     get state() { return links.some(l => l.ready) ? 'ready' : links.every(l => l.tried) ? 'unreachable' : 'connecting'; },
     top: (board, n = 10) => ranked(board).slice(0, n).map(({ player, name, score }) => ({ name, score, me: player === mine })),
     others() {
-      const list = [...heard.values()].filter(p => p.playing && p.until > seconds() && p.player !== mine);
-      return { playing: list.length, onBox: list.filter(p => p.box).length };
+      const list = present().filter(p => p.playing);
+      return { playing: list.length, onBox: list.filter(p => p.sending).length };
     },
-    async playing(playing, box) { (await send(at => drafts.playing(playing, box, at))).go(); },
+    queue(since) { // everyone who sends to the box, oneself too if since is set; place is the own number by starting time
+      const list = present().filter(p => p.sending), before = list.filter(p => p.sending < since || (p.sending === since && p.player < mine));
+      return { sending: list.length + (since ? 1 : 0), place: since ? before.length + 1 : 0 };
+    },
+    async here(playing, sending) { (await send(at => drafts.here(playing, sending, at))).go(); },
     async publish(board, name, score) { // resolves with how many relays took it
       const { e, to, go } = await send(at => drafts.score(board, name, score, at)), open = new Set(to);
       let took = 0;

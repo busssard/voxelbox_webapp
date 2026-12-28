@@ -16,7 +16,7 @@ if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
 const codeOf = p => store.get('code:' + p.id, p.code);
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
-const board = createBoard($, store); // leaderboard and players
+const board = createBoard($, store); // leaderboard, players and queue
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // preview
@@ -53,7 +53,7 @@ function onEngine({ data: m }) {
   else if (m.type === 'score') board.report(m);
   else if (m.type === 'codeOk') { codeStatus(''); board.report(null); }
   else if (m.type === 'codeError') codeStatus(m.text, true);
-  else if (m.type === 'sent') showSent(m.sent, m.other);
+  else if (m.type === 'sent') { showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);
 }
 clearInterval(stuckTimer);

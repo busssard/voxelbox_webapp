@@ -24,6 +24,7 @@
     <div>
       <p id="status" role="status"></p>
       <p id="note"></p>
+      <p id="queue" role="status" hidden></p>
     </div>
     <label>Stop after
       <select id="stopAfter">
@@ -56,25 +57,27 @@
     <label id="colourRow">Colour <input id="colour" type="color"></label>
     <div id="options"></div>
   </div>
-  <section id="board" aria-labelledby="boardTitle" hidden>
-    <h2 id="boardTitle">Leaderboard</h2>
+  <section id="board" aria-labelledby="boardTitle">
+    <h2 id="boardTitle">Other people</h2>
     <div id="boardAsk">
-      <button id="boardOn" class="quiet wide">Show leaderboard and players</button>
-      <p>Your IP address, that you are playing, and the name and scores you publish then reach public servers run by others.</p>
+      <button id="boardOn" class="quiet wide">Show players, queue and leaderboard</button>
+      <p>Your IP address, whether you play Snake or send to the box, and the name and scores you publish then reach public servers run by others.</p>
     </div>
     <div id="boardBody" hidden>
-      <p id="boardPlayers" role="status" hidden></p>
-      <table aria-labelledby="boardTitle"><tbody id="boardList"></tbody></table>
       <p id="boardState" role="status" hidden></p>
-      <form id="boardForm" hidden>
-        <p id="boardBest"></p>
-        <label>Name <input id="playerName" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
-        <button id="boardPublish" class="quiet wide">Publish my score</button>
-        <p>Published scores are public and may stay on those servers.</p>
-      </form>
-      <p id="boardResult" role="status" hidden></p>
-      <p id="boardRule" hidden></p>
-      <button id="boardOff">Switch off leaderboard and players</button>
+      <div id="boardSnake" hidden>
+        <p id="boardPlayers" role="status" hidden></p>
+        <table aria-labelledby="boardTitle"><tbody id="boardList"></tbody></table>
+        <form id="boardForm" hidden>
+          <p id="boardBest"></p>
+          <label>Name <input id="playerName" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
+          <button id="boardPublish" class="quiet wide">Publish my score</button>
+          <p>Published scores are public and may stay on those servers.</p>
+        </form>
+        <p id="boardResult" role="status" hidden></p>
+        <p id="boardRule" hidden></p>
+      </div>
+      <button id="boardOff">Switch off players, queue and leaderboard</button>
     </div>
   </section>
   <details id="editor">
