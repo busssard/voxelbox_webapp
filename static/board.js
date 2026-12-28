@@ -1,33 +1,35 @@
-// Other people: the leaderboard and players of Snake, and the queue for the box next to the send button. online.js talks to the servers.
-// Nothing connects before the visitor presses the button.
+// Other people: the queue for the box in the corner of the picture, the players and the leaderboard of Snake. online.js talks to the servers.
+// It connects when the page opens, unless the visitor switched it off.
 import { connect, cleanName, newSecret, MAX_SCORE } from './online.js';
 
 const TITLES = { walls: 'with walls', open: 'without walls' };
-const BEAT = 20000, CALM = 5000, AWAY = 60000; // ms: between signs of life, at least between two games, not playing any more after so long without a key
+const BEAT = 20000, CALM = 5000, AWAY = 60000, AGAIN = 30000; // ms: between signs of life, at least between two games, not playing any more after so long without a key, until a score is sent again
 
 export function createBoard($, store) {
   const best = store.get('online:best', {}); // per board: score is the own best, published what the others know
-  let on = store.get('online', false) === true, now = { snake: false, edited: false, wrap: false, slow: false, live: false };
+  let on = store.get('online', true) !== false, now = { snake: false, edited: false, wrap: false, slow: false, live: false };
   let link = null, timer = 0, soon = 0, checked = 0, game = null, shown = 'walls', since = 0, sent = { playing: false, since: 0, at: 0 }; // since: when sending to the box began
-  let touched = 0, publishing = false, result = '', rows = '';
+  let touched = 0, publishing = false, retry = 0, result = '', rows = '';
 
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; $(id).hidden = !text; };
   const open = board => (best[board]?.score ?? 0) > (best[board]?.published ?? 0);
-  const offered = () => [shown, 'walls', 'open'].find(open);
+  const unsent = () => [shown, 'walls', 'open'].find(open);
 
   function update() {
     $('boardAsk').hidden = on; $('boardBody').hidden = !on; $('boardSnake').hidden = !now.snake;
     put('boardTitle', on && now.snake ? `Leaderboard ${TITLES[shown]}` : 'Other people');
-    if (!link) return put('queue', '');
-    const { sending, place } = link.queue(since);
-    put('queue', link.state !== 'ready' ? '' : `${!sending ? 'Nobody from this page is sending right now.' : place && sending === 1 ? 'You are the only one sending from this page.'
-      : `${sending === 1 ? '1 person from this page is' : `${sending} people from this page are`} sending${place ? `. You are number ${place}.` : ' right now.'}`} People who send without this page are not counted.`);
-    const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), offer = offered();
+    $('queue').hidden = !link;
+    if (!link) return;
+    const { sending, place } = link.queue(since), ready = link.state === 'ready';
+    put('queueCount', ready ? String(sending) : '?');
+    put('queuePlace', !ready ? 'in the queue, connecting' : place ? `in the queue, you are number ${place}` : 'in the queue');
+    const state = link.state, top = link.top(shown), { playing, onBox } = link.others();
     put('boardPlayers', state !== 'ready' ? '' : !playing ? 'Nobody else is playing right now'
       : playing === 1 ? `1 other person is playing${onBox ? ', on the real box' : ''}`
         : `${playing} others are playing${onBox ? `, ${onBox === 1 ? 'one' : onBox} of them on the real box` : ''}`);
     put('boardState', state === 'connecting' ? 'Connecting to the public servers' : state === 'unreachable' ? 'None of the servers can be reached right now, trying again'
-      : !now.snake ? 'The queue for the box is shown next to the send button.' : top.length ? '' : 'No scores yet, be the first');
+      
+      : !now.snake ? 'The queue in the corner of the picture counts everyone who sends to the box from this page. People who send in another way are not counted.' : top.length ? '' : 'No scores yet, be the first');
     if (rows !== (rows = JSON.stringify(top))) $('boardList').replaceChildren(...top.map((entry, i) => {
       const row = document.createElement('tr');
       row.classList.toggle('me', entry.me);
@@ -35,10 +37,8 @@ export function createBoard($, store) {
       if (entry.me) row.children[1].append(' (you)');
       return row;
     }));
-    $('boardForm').hidden = !offer;
-    if (offer) put('boardBest', `Your best ${TITLES[offer]}: ${best[offer].score} eaten`);
-    $('boardPublish').disabled = publishing || state !== 'ready';
-    put('boardResult', result);
+    put('boardBest', best[shown] ? `Your best ${TITLES[shown]}: ${best[shown].score} eaten` : '');
+    put('boardResult', open(shown) || result ? result || 'Your score is sent as soon as a server can be reached.' : '');
     put('boardRule', now.edited ? 'You changed the Snake code, so your games do not count here. Press "Undo my changes" below to take part again.'
       : now.slow || game?.slow ? 'Games below normal speed (1.00x) do not count here.' : '');
   }
@@ -50,6 +50,20 @@ export function createBoard($, store) {
       sent = { playing, since, at: checked };
       link.here(playing, since);
     }
+    publish();
+    update();
+  }
+  async function publish() { // every new best goes out by itself, and again later if no server took it
+    const board = unsent();
+    if (!board || publishing || link?.state !== 'ready' || Date.now() < retry) return;
+    const { score } = best[board], name = $('playerName').value;
+    publishing = true;
+    const { took, asked } = await link.publish(board, name, score);
+    publishing = false;
+    retry = took ? 0 : Date.now() + AGAIN;
+    if (took) best[board].published = $('playerName').value === name ? score : 0;
+    store.set('online:best', best);
+    result = took ? `Sent to ${took} of ${asked} servers.` : 'No server took your score, trying again soon.';
     update();
   }
   function start() {
@@ -72,20 +86,18 @@ export function createBoard($, store) {
 
   $('boardOn').onclick = () => { store.set('online', on = true); follow(); };
   $('boardOff').onclick = () => { store.set('online', on = false); follow(); };
-  $('playerName').value = store.get('online:name', '');
-  $('boardForm').onsubmit = async e => {
-    e.preventDefault();
-    const name = cleanName($('playerName').value), board = offered(), { score } = best[board];
-    $('playerName').value = name;
-    if (!name) { result = 'Please enter a name.'; return update(); }
+  $('playerName').value = store.get('online:name', '') || `Player ${1000 + Math.floor(Math.random() * 9000)}`;
+  store.set('online:name', $('playerName').value);
+  $('playerName').onchange = () => { // a new name replaces the old one on the servers
+    const name = $('playerName').value = cleanName($('playerName').value) || store.get('online:name', '');
+    if (name === store.get('online:name', '')) return;
     store.set('online:name', name);
-    publishing = true; result = 'Publishing'; update();
-    const { took, asked } = await link.publish(board, name, score);
-    publishing = false;
-    result = took ? `Published on ${took} of ${asked} servers.` : 'No server took the score, please try again later.';
-    if (took) { best[board].published = score; store.set('online:best', best); }
-    update();
+    for (const board of Object.values(best)) board.published = 0;
+    store.set('online:best', best);
+    retry = 0;
+    publish();
   };
+  $('boardForm').onsubmit = e => { e.preventDefault(); $('playerName').blur(); };
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => { touched = Date.now(); }, true);
 
   return {
