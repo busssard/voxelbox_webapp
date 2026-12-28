@@ -244,7 +244,10 @@ onmessage = ({ data: m }) => {
     program?.hear?.(m.data);
   } else if (m.type === 'box') {
     box?.close();
-    box = m.on ? openBox(news => postMessage(news)) : null;
+    box = m.on ? openBox(news => {
+      if (news.error) box = null; // not reachable, so frames go to server.py
+      postMessage(news);
+    }) : null;
   } else if (m.type === 'turn') {
     program?.model?.turn(m.axis, m.degrees);
   } else if (m.type === 'hold') {
