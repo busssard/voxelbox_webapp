@@ -290,7 +290,7 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 }
 
 // sending
-let live = false, starting = false, startedAt = 0, run = 0, box = 'the box';
+let live = false, starting = false, startedAt = 0, onBox = 0, counted = 0, run = 0, box = 'the box';
 const ANDROID = /Android/.test(navigator.userAgent);
 $('android').hidden = !ANDROID;
 if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('command').textContent}`;
@@ -342,7 +342,8 @@ async function start() {
       throw new Error(pong.blocked || 'Not started, your opponent did not answer. Try again.');
     }
     live = true;
-    startedAt = performance.now();
+    startedAt = counted = performance.now();
+    onBox = 0;
     $('send').textContent = 'Stop sending';
     $('send').classList.add('live');
     pushSettings();
@@ -373,9 +374,11 @@ async function stop(error) {
 }
 function showSent(count, other) {
   if (!live) return;
-  const s = (performance.now() - startedAt) / 1000, limit = +$('stopAfter').value;
-  if (limit && s >= limit) return stop();
-  const left = limit ? `, stops in ${Math.ceil(limit - s)} s` : '';
+  const now = performance.now(), s = (now - startedAt) / 1000, limit = +$('stopAfter').value, waiting = says?.position && says.state !== 'active';
+  if (!waiting) onBox += Math.min(1, (now - counted) / 1000); // waiting in the queue does not count
+  counted = now;
+  if (limit && onBox >= limit) return stop();
+  const left = !limit ? '' : waiting ? `, stops after ${Math.ceil(limit - onBox)} s on the box` : `, stops in ${Math.ceil(limit - onBox)} s`;
   const sending = `Sending to ${box}: ${count} frames, ${Math.round(count * PACKET_MB)} MB${left}`;
   status(turn() || sending);
   $('note').textContent = other ? 'Another program on this computer sends to the box too. That makes it flicker, so stop one of them.'
