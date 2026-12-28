@@ -1,4 +1,4 @@
-// Other people: the queue for the box in the corner of the picture, the players and the leaderboard of Snake. online.js talks to the servers.
+// Other people: the queue for the box in the corner of the picture, the players and the leaderboard of Snake, and who looks for an opponent in Pong. online.js talks to the servers.
 // It connects when the page opens, unless the visitor switched it off.
 import { connect, cleanName, newSecret, MAX_SCORE } from './online.js';
 
@@ -23,7 +23,8 @@ export function createBoard($, store) {
     const { sending, place } = link.queue(since), ready = link.state === 'ready';
     put('queueCount', ready ? String(sending) : '?');
     put('queuePlace', !ready ? 'in the queue, connecting' : place ? `in the queue, you are number ${place}` : 'in the queue');
-    const state = link.state, top = link.top(shown), { playing, onBox } = link.others();
+    const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), looking = link.looking();
+    put('boardPong', !ready || !looking ? '' : `${looking === 1 ? '1 person is' : `${looking} people are`} looking for an opponent in Pong`);
     put('boardPlayers', state !== 'ready' ? '' : !playing ? 'Nobody else is playing right now'
       : playing === 1 ? `1 other person is playing${onBox ? ', on the real box' : ''}`
         : `${playing} others are playing${onBox ? `, ${onBox === 1 ? 'one' : onBox} of them on the real box` : ''}`);
@@ -101,6 +102,8 @@ export function createBoard($, store) {
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => { touched = Date.now(); }, true);
 
   return {
+    get link() { return link; },
+    join() { store.set('online', on = true); follow(); return link; }, // for a button that needs the servers, also if they were switched off
     sync(values) { // settings that matter here
       if (values.wrap !== now.wrap || values.snake !== now.snake) shown = values.wrap || (game && !game.over && game.used.wrap) ? 'open' : 'walls';
       now = values;
