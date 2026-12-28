@@ -36,7 +36,7 @@ const keys = (player, name) => [['input', player, name, true], ['input', player,
 // the nanoKONTROL2
 {
   const { desk, send, did, press } = make();
-  same('found under its names', ['nanoKONTROL2', 'nanoKONTROL2 SLIDER/KNOB', 'nanoKONTROL2 1 SLIDER/KNOB', 'nanoKONTROL2 nanoKONTROL2 _ CTRL', 'MPK mini'].map(n => layoutOf(n) === layoutOf('nanoKONTROL2')), [true, true, true, true, false]);
+  same('found under its names', ['nanoKONTROL2', 'nanoKONTROL2 SLIDER/KNOB', 'nanoKONTROL2 1 SLIDER/KNOB', 'nanoKONTROL2 _ CTRL', 'MPK mini'].map(n => layoutOf(n) === layoutOf('nanoKONTROL2')), [true, true, true, true, false]);
   same('player 1 like the arrow keys', [61, 42, 41, 45].map(n => press(n)), ['up', 'left', 'down', 'right'].map(k => keys(1, k)));
   same('player 2 on the right', [54, 69, 70, 71].map(n => press(n)), ['up', 'left', 'down', 'right'].map(k => keys(2, k)));
   same('the numbers of the VoxelBox script too', [115, 116, 118].map(n => press(n)), ['left', 'down', 'right'].map(k => keys(1, k)));
