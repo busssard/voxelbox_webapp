@@ -92,5 +92,20 @@ const tests = {
   },
 };
 await Promise.all(Object.entries(tests).map(([name, test]) => test().catch(e => check(name, false, e.stack))));
+{ // the real worker, last because it replaces WebSocket and fetch: when the box is not there, its frames have to go to server.py
+  const posted = [], said = [];
+  globalThis.onmessage = null;
+  globalThis.postMessage = m => said.push(m);
+  globalThis.WebSocket = class { constructor() { setTimeout(() => this.onclose({ code: 1006, reason: '' })); } close() {} };
+  globalThis.fetch = async (url, { body }) => { posted.push([url, body.length]); return { ok: true, text: async () => '{"sent":1}' }; };
+  await import('../static/engine.js');
+  const say = data => globalThis.onmessage({ data });
+  say({ type: 'code', code: 'function voxel() { return [1, 1, 1]; }' });
+  say({ type: 'box', on: true });
+  await until(() => said.some(m => m.type === 'box'));
+  say({ type: 'set', values: { sending: true, server: 'http://helper', run: 1 } });
+  check('no box: the frames go to server.py', said.some(m => m.type === 'box' && m.error) && await until(() => posted.length > 3) && posted.every(([url, size]) => url === 'http://helper/frame' && size === FRAME), `${posted.length} frames`);
+  say({ type: 'set', values: { sending: false } });
+}
 console.log(failed ? `${failed} FAILED` : 'all passed', `${(performance.now() / 1000).toFixed(1)} s`);
 process.exit(failed ? 1 : 0);
