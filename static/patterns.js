@@ -10,6 +10,7 @@ import { ROCKS } from './rocks.js';
 // digits(text) gives the LEDs of a filled number as a list of [x, y], centred on the front.
 // sandbox(materials, reactions, start) gives the world of the Sandbox, see sandbox.js.
 // letters(text, high) draws any text, 20 LEDs high or less: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
+// pages(text, most) draws a whole text in rows, as large as it fits on one side but not higher than most: a list of { high, at }.
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
@@ -453,71 +454,75 @@ function hear(message) { world.hear(message); }
 function key(name) { world.key(name); }
 function release(name) { world.release(name); }` },
   { id: 'rocks', name: 'Rock belt', view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
-  { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'across', size: 20, rainbow: true } }, options: [
+  { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'all', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
-    { id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'On the front'], ['letters', 'Letter by letter']], default: 'around' },
+    { id: 'way', type: 'choice', label: 'Show it', choices: [['all', 'All at once'], ['around', 'Around the box'], ['across', 'Across the front'], ['letters', 'Letter by letter']], default: 'all' },
     { id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, names: { 6: 'automatic' }, unit: 'LEDs', default: 6 },
     { id: 'rainbow', label: 'Rainbow colours', default: true },
-  ], code: `// Your text in the box: around it, on the front, or one letter after the other.
-const PACE = 10, REST = 0.8, TURN = 0.6; // LEDs per second of a long text, seconds a word stands still and moves on
+  ], code: `// Your text in the box: all at once, around it, across the front, or one letter after the other.
+const PACE = 10, TURN = 0.6; // LEDs per second of a running text, seconds to turn to the next word or page
 const FLY = 0.9, STAY = 0.7; // seconds a letter flies and stays in front
 const SOLID = [1, 0.8, 0.65, 0.5], THIN = [1, 0.4]; // how bright each layer is, from front to back. Small letters blur if they are deep
-const HIGH = { around: [20, 8], across: [20, 18, 16, 14, 12, 9], letters: [20] }; // the sizes to choose from
-let way, high, line, rows, sign, near, loop, step, moved = 0;
+let way, high, line, sheets, words, sign, near, loop, step = 0, moved = 0, said;
 
 function frame(t, dt) {
-  const text = options.text ?? 'Hello', now = options.way ?? 'around', size = options.size ?? 6;
-  if (now !== way) { way = now; moved = 0; }
-  high = size > 6 ? size : HIGH[way].find(n => fit(text, n)) ?? HIGH[way].at(-1);
-  rows = fit(text, high);
-  const drawn = letters(text, high); // drawn once, then only looked up
-  if (drawn !== line) { line = drawn; say(line.wide ? '' : 'Write a text and it appears here.'); }
-  if (way === 'letters') {
+  const text = options.text ?? 'Hello', now = options.way ?? 'all', size = options.size ?? 6;
+  if (now !== way) { way = now; moved = step = 0; }
+  const sizes = size > 6 ? [size] : { around: [20, 8], across: [20, 18, 16, 14, 12, 9] }[way] ?? [20];
+  high = sizes.find(n => whole(text, n)) ?? sizes.at(-1); // the largest at which every word can be seen as a whole
+  line = letters(text, high); // drawn once, then only looked up
+  sheets = pages(text, size > 6 ? size : 20);
+  words = way === 'around' && high < 10 && whole(text, high);
+  if (way === 'all') { if (sheets.length > 1) turn(sheets.length, 2.4, dt); else step = 0; }
+  else if (words) turn(words.length, 0.8, dt);
+  else if (way === 'letters') {
     moved = (moved + dt / (FLY + STAY)) % (line.signs.length + 1); // one more, for a pause at the end
     sign = line.signs[Math.floor(moved)];
     near = Math.round(16 * Math.max(0, 1 - moved % 1 * (FLY + STAY) / FLY) ** 1.5); // slows down in front
-  } else if (rows && high < 10) { // each word stands still for a moment, then all move on by one side
-    moved = (moved + dt / (REST + TURN)) % rows.length;
-    const go = Math.max(0, moved % 1 * (REST + TURN) - REST) / TURN;
-    step = Math.round(20 * (Math.floor(moved) + go * go * (3 - 2 * go)));
   } else {
     loop = way === 'across' || high < 10 ? line.wide + 12 : Math.max(76, line.wide + 14); // 76 LEDs are once around the box
     moved = (moved + dt * PACE) % loop;
     step = Math.round(moved);
   }
+  const hint = !line.wide ? 'Write a text and it appears here.' : way === 'all' && sheets.length > 1 ? 'Too long to read all at once, so it turns in ' + sheets.length + ' parts. About 15 letters fit.' : '';
+  if (hint !== said) { said = hint; say(hint); }
 }
-function fit(text, high) { // the words in rows, each as wide as one side of the box, if that is possible
-  const rows = [], draw = row => [4, 3].map(broad => letters(row, high, broad)).find(r => r.wide < (way === 'around' ? 20 : 21));
-  for (const word of text.trim().split(/\\s+/)) {
-    if (rows.length && draw(rows.at(-1) + ' ' + word)) rows.push(rows.pop() + ' ' + word); else rows.push(word);
-  }
-  if (rows.every(draw) && (way !== 'across' || rows.length * (high + 2) <= 22)) return rows.map(draw);
+function turn(count, rest, dt) { // stands still for a moment, then moves on by one side
+  moved = (moved + dt / (rest + TURN)) % count;
+  const go = Math.max(0, moved % 1 * (rest + TURN) - rest) / TURN;
+  step = Math.round(20 * (Math.floor(moved) + go * go * (3 - 2 * go)));
+}
+function whole(text, high) { // the words, each as wide as one side of the box, if that is possible
+  const all = text.trim().split(/\\s+/).map(word => [4, 3, 2].map(broad => letters(word, high, broad)).find(w => w.wide < 20));
+  return all.every(Boolean) && all;
 }
 
 function voxel(x, y, z, t) {
   const middle = Math.floor((20 - high) / 2), shade = high > 12 ? SOLID : THIN;
+  if (way === 'all') {
+    if (sheets.length === 1) return light(sheets[0], x, y, (sheets[0].high > 12 ? SOLID : THIN)[z], t);
+    const deep = Math.min(z, 19 - x), column = (deep === z ? x : 19 + z) + step; // one page in front, the next one on the right side
+    return light(sheets[Math.floor(column / 20) % sheets.length], column % 20, y, THIN[deep], t);
+  }
   if (way === 'letters') {
     const column = sign ? x - Math.floor((20 - sign.wide) / 2) : -1;
     return column >= 0 && column < sign.wide && light(line, sign.from + column, y - middle, shade[z - near], t);
   }
-  if (way === 'across') {
-    if (!rows) return light(line, (x + step) % loop, y - middle, shade[z], t);
-    const down = y - Math.floor((22 - rows.length * (high + 2)) / 2); // it fits, so it stands still
-    return centred(rows[Math.floor(down / (high + 2))], x, down % (high + 2), shade[z], t);
-  }
+  if (way === 'across') return light(line, (x + step) % loop, y - middle, shade[z], t);
   if (high < 10) { // above for the front and the right side, below for the back and the left. So no text is behind another
     if (y >= 20 - high) { x = 19 - x; z = 19 - z; y -= 20 - high; }
     const deep = Math.min(z, 19 - x), column = (deep === z ? x : 19 + z) + step;
-    return rows ? centred(rows[Math.floor(column / 20) % rows.length], column % 20, y, THIN[deep], t) : light(line, column % loop, y, THIN[deep], t);
+    if (!words) return light(line, column % loop, y, THIN[deep], t);
+    const word = words[Math.floor(column / 20) % words.length];
+    return light(word, column % 20 - Math.floor((20 - word.wide) / 2), y, THIN[deep], t);
   }
   // one long line over the front, the right, the back and the left, so it is the right way round from every side
   const deep = Math.min(x, z, 19 - x, 19 - z);
   const column = deep === z ? x : deep === 19 - x ? 19 + z : deep === 19 - z ? 57 - x : -z;
   return light(line, (column + step + loop) % loop, y - middle, THIN[deep], t);
 }
-function centred(row, x, y, level, t) { return row && light(row, x - Math.floor((20 - row.wide) / 2), y, level, t); }
-function light(line, column, y, level, t) { // in a rainbow every letter has its own colour
-  if (level) return line.at(column, y, options.rainbow ? n => hsv(n * 0.15 + t / 20, 0.9, 1) : colour)?.map(c => c * level);
+function light(text, column, y, level, t) { // in a rainbow every letter has its own colour, a light one, so that blue is as easy to read. A gentle shine wanders over everything
+  if (level) return text.at(column, y, options.rainbow ? n => hsv(n * 0.15 + t / 20, 0.7, 1) : colour)?.map(c => c * level * (0.9 + 0.1 * Math.sin(t * 1.3 - (column + y) * 0.25)));
 }` },
   { id: 'check', name: 'Direction check', code: `// Red edge: x, green edge: y, blue edge: z, all starting at 0, 0, 0.
 // The white layer walks from front (z = 0) to back (z = 19), one step per second.
