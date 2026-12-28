@@ -1,5 +1,5 @@
 // Pong against someone else: the bar below the picture. pair.js finds the opponent, peer.js is the direct connection,
-// the game itself is the preset in patterns.js. Nothing connects before the visitor presses the button.
+// the game itself is the preset in patterns.js. Nobody is looked for and no direct connection is opened before the visitor presses the button.
 import { createPairing } from './pair.js';
 import { createPeer, readFast } from './peer.js';
 
@@ -167,7 +167,7 @@ export function createPong($, { board, engine, restart, changed, sending, view }
   function tick() {
     const now = clock(), waited = now - since;
     if (stage === 'looking') {
-      if (board.link !== link) return finish('Stopped, because players, queue and leaderboard were switched off.');
+      if (board.link !== link) return finish('Stopped, because the connection to the public servers was switched off.');
       if (!pairing) {
         if (link.state === 'ready') meet();
         else if (waited > SERVERS) return finish('None of the public servers can be reached right now. Try again later.');
@@ -208,7 +208,7 @@ export function createPong($, { board, engine, restart, changed, sending, view }
       active = now;
       if (!active) { stop(); news = ''; ended = 0; }
       view()?.lookFrom(active ? HOME : null);
-      $('front').textContent = active ? 'Behind my paddle' : 'Front view';
+      $('front').textContent = active ? 'My side' : 'Front view';
       update();
     },
     tell(data) { // every frame of the running game

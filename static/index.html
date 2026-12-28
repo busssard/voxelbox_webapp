@@ -14,6 +14,7 @@
     <canvas id="view" tabindex="0" aria-label="Preview of the box. Drag or use the arrow keys to turn it, scroll to zoom."></canvas>
     <div id="labels" aria-hidden="true"></div>
     <button id="front" class="quiet">Front view</button>
+    <p id="queue" role="status" hidden><strong id="queueCount"></strong> <span id="queuePlace"></span></p>
     <button id="handle" hidden aria-label="Turn the model. Drag it, or use the arrow keys, 5 degrees per step">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 4h-2v5h5V9l4 3-4 3v-2h-5v5h2l-3 4-3-4h2v-5H6v2l-4-3 4-3v2h5V6H9z"/></svg>
     </button>
@@ -39,7 +40,6 @@
     <div>
       <p id="status" role="status"></p>
       <p id="note"></p>
-      <p id="queue" role="status" hidden></p>
     </div>
     <label>Stop after
       <select id="stopAfter">
@@ -80,8 +80,7 @@
   <section id="board" aria-labelledby="boardTitle">
     <h2 id="boardTitle">Other people</h2>
     <div id="boardAsk">
-      <button id="boardOn" class="quiet wide">Show players, queue and leaderboard</button>
-      <p>Your IP address, whether you play Snake or send to the box, and the name and scores you publish then reach public servers run by others.</p>
+      <button id="boardOn" class="quiet wide">Switch on queue, players and leaderboard</button>
     </div>
     <div id="boardBody" hidden>
       <p id="boardState" role="status" hidden></p>
@@ -89,16 +88,15 @@
       <div id="boardSnake" hidden>
         <p id="boardPlayers" role="status" hidden></p>
         <table aria-labelledby="boardTitle"><tbody id="boardList"></tbody></table>
-        <form id="boardForm" hidden>
-          <p id="boardBest"></p>
-          <label>Name <input id="playerName" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
-          <button id="boardPublish" class="quiet wide">Publish my score</button>
-          <p>Published scores are public and may stay on those servers.</p>
+        <form id="boardForm">
+          <label>Your name <input id="playerName" maxlength="16" autocomplete="nickname" spellcheck="false"></label>
+          <p id="boardBest" hidden></p>
+          <p id="boardResult" role="status" hidden></p>
         </form>
-        <p id="boardResult" role="status" hidden></p>
         <p id="boardRule" hidden></p>
       </div>
-      <button id="boardOff">Switch off players, queue and leaderboard</button>
+      <p class="hint">Your name, your best scores, your IP address and whether you play or send reach public servers run by others. Scores may stay there.</p>
+      <button id="boardOff">Switch this off</button>
     </div>
   </section>
   <details id="editor">

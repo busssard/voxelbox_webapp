@@ -35,7 +35,8 @@ canvas#view:focus-visible { outline-offset: -3px; }
 #status { font-weight: 600; }
 #status.bad { color: var(--stop); }
 #note { color: var(--soft); font-size: 15px; }
-#queue { font-size: 15px; }
+#queue { position: absolute; left: 16px; top: 12px; display: flex; align-items: baseline; gap: 8px; padding: 4px 12px; border-radius: 6px; background: var(--panel); pointer-events: none; }
+#queueCount { font-size: 26px; line-height: 1.2; color: var(--truss); font-variant-numeric: tabular-nums; }
 #note.bad { color: var(--stop); }
 .send label { color: var(--soft); white-space: nowrap; }
 select { background: var(--raised); padding: 7px 8px; margin-left: 6px; color: var(--text); }
@@ -72,7 +73,7 @@ body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; displ
 [hidden] { display: none !important; }
 #board h2 { font-size: 18px; line-height: 1.2; margin-bottom: 10px; }
 #boardAsk, #boardBody, #boardSnake, #boardForm { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-#boardAsk p, #boardForm p:last-child, #boardState, #boardRule { color: var(--soft); font-size: 15px; }
+#boardForm p:last-child, #boardState, #boardRule { color: var(--soft); font-size: 15px; }
 #boardPlayers, #boardBest { font-weight: 600; }
 #board table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 #board table:not(:has(tr)) { display: none; }
