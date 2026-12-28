@@ -1,5 +1,5 @@
 // The world of the Matrix skin: columns of signs fall all around the box, near and far, so they move against each other when you turn it.
-export const LINES = { strand: [0.25, 0.85, 0.45, 0.09], rod: [0.45, 1.0, 0.6, 0.4], truss: [0.2, 0.85, 0.4, 0.42] };
+export const LINES = { strand: [0.25, 0.85, 0.45, 0.09], rod: [0.45, 1.0, 0.6, 0.32], truss: [0.2, 0.85, 0.4, 0.42] };
 
 // Our own signs, drawn as lines on a grid of 4 x 6: boxes, strands, corners and steps, as in the cube.
 const SIGNS = ['M0 0H4V6H0Z', 'M0 0H4M2 0V6', 'M0 0V6H4', 'M4 0V3H0V6', 'M0 0L4 6M4 0L2 3', 'M0 1H4M0 3H4M0 5H4', 'M0 0V6M4 0V6M0 3H4', 'M2 0V2M2 4V6M0 3H4',
@@ -9,29 +9,27 @@ const SIGNS = ['M0 0H4V6H0Z', 'M0 0H4M2 0V6', 'M0 0V6H4', 'M4 0V3H0V6', 'M0 0L4 
 const CELL = 32, ACROSS = 8, COLUMNS = 860, REACH = 165;
 
 const VS = `#version 300 es
-layout(location=0) in vec4 place; layout(location=1) in vec4 kind;
-uniform mat4 m; uniform vec3 right; uniform float far, moved; out vec2 at; flat out vec4 col; out float dim;
+layout(location=0) in vec4 place; layout(location=1) in vec4 kind; // place: top of the column and size, kind: rows, start, speed, signs
+uniform mat4 m; uniform vec3 right; uniform float far, moved; out vec2 at; flat out float head, dim, seed;
 void main() {
-  vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1); // a strip that always faces you
-  float rows = kind.x;
-  vec3 pos = place.xyz + normalize(vec3(right.x, 0.0, right.z)) * (p.x - 0.5) * place.w - vec3(0.0, p.y * rows * place.w * 1.4, 0.0);
+  float way = kind.x + 26.0, below;
+  head = floor(mod(moved * kind.z + kind.y * way, way)); // it falls sign by sign
+  vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  below = clamp(head - 25.0 + p.y * 26.0, 0.0, kind.x); // only the part that shines, 26 signs
+  vec3 pos = place.xyz + normalize(vec3(right.x, 0.0, right.z)) * (p.x - 0.5) * place.w - vec3(0.0, below * place.w * 1.4, 0.0); // it always faces you
   gl_Position = m * vec4(pos, 1.0);
-  at = vec2(p.x, p.y * rows);
-  col = kind;
-  dim = exp(-length(place.xz) / 80.0) * smoothstep(0.8, 1.15, gl_Position.w / far); // nothing hangs between you and the box
+  at = vec2(p.x, below); seed = kind.w;
+  dim = exp(-length(place.xz) / 80.0) * smoothstep(0.8, 1.15, dot(vec4(m[0].w, m[1].w, m[2].w, m[3].w), vec4(place.x, 0.0, place.z, 1.0)) / far); // nothing hangs between you and the box
+  if (dim < 0.02) gl_Position = vec4(0.0);
 }`;
 const FS = `#version 300 es
-precision highp float; in vec2 at; flat in vec4 col; in float dim; uniform sampler2D signs; uniform float moved; out vec4 o;
-float hash(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+precision highp float; in vec2 at; flat in float head, dim, seed; uniform sampler2D signs; out vec4 o;
 void main() {
-  float row = floor(at.y), way = col.x + 26.0;
-  float head = floor(mod(moved * col.z + col.y * way, way)), behind = head - row; // it falls sign by sign
-  if (behind < 0.0 || behind > 25.0 || dim < 0.02) discard;
-  float sign = floor(hash(row * 7.13 + col.w) * 32.0);
-  vec2 cell = vec2(mod(sign, 8.0), floor(sign / 8.0)) + vec2(at.x, fract(at.y)) * 0.98 + 0.01;
-  float ink = textureGrad(signs, cell / vec2(8.0, 4.0), dFdx(at) / vec2(8.0, 4.0), dFdy(at) / vec2(8.0, 4.0)).r;
-  vec3 c = behind < 1.0 ? vec3(0.50, 0.80, 0.58) : vec3(0.05, 0.62, 0.24) * exp(-behind / 9.0);
-  o = vec4(c * ink * dim * 1.25, 1.0);
+  float row = floor(at.y), behind = head - row, sign = floor(fract(sin(row * 92.1 + seed * 12.9898) * 43758.5453) * 32.0);
+  vec2 cell = vec2(mod(sign, 8.0), floor(sign / 8.0)) + vec2(at.x, fract(at.y)) * 0.98 + 0.01, part = vec2(8.0, 4.0);
+  float ink = textureGrad(signs, cell / part, dFdx(at) / part, dFdy(at) / part).r;
+  vec3 c = behind < 1.0 ? vec3(0.62, 1.0, 0.72) : vec3(0.06, 0.78, 0.30) * exp(-behind / 9.0);
+  o = vec4(c * ink * dim, 1.0);
 }`;
 
 function drawSigns(gl) {
@@ -45,7 +43,7 @@ function drawSigns(gl) {
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, c.canvas);
   gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
 }
 
 export function createWorld(gl, program, line, buffer) {
