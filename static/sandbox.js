@@ -300,10 +300,13 @@ export function createWorld({ materials, reactions, seed = 1, start = '', news =
     const k = table.names.indexOf(h.material);
     if (k < 2) return;
     if (type[k] !== GAS) return drop(k, h.hit[0], h.hit[2], h.size);
-    const [x, y, z] = h.free; // a gas would never come down, so it starts right where you point
+    const [x, y, z] = h.free; // a gas would never come down, so it starts right where you point, close to the slope there
     for (const [i, j] of BRUSH[h.size]) {
       if (Math.min(x + i, z + j) < 0 || Math.max(x + i, z + j) >= N || random() >= AMOUNT[h.size]) continue;
-      for (let up = 0; up < 3 && y - up >= 0; up++) if (kind[at(x + i, y - up, z + j)] === NOTHING) { put(at(x + i, y - up, z + j), k); break; }
+      let c = at(x + i, y, z + j);
+      for (let d = 0; d < h.size && kind[c] === NOTHING && kind[c + W] === NOTHING; d++) c += W;
+      for (let d = 0; d < 3 && kind[c] !== NOTHING && kind[c] !== EDGE; d++) c -= W;
+      if (kind[c] === NOTHING) put(c, k);
     }
   }
   function spring(s) {
@@ -349,6 +352,7 @@ export function createWorld({ materials, reactions, seed = 1, start = '', news =
     if (Array.isArray(m.away)) h.away = m.away;
     if (m.ray) { h.ray = m.ray; look(h); h.seen = 90; }
     if ('on' in m) h.on = Boolean(m.on);
+    if (m.on === false) h.held.clear();
     if (m.tap && h.on && !was) { h.on = false; tap(h); }
     if (m.gone) h.seen = 0;
   }
