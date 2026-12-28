@@ -54,6 +54,8 @@ function compile(code, quiet) {
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, options);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live
+  const { key } = p;
+  if (key) p.key = name => { game.key(); key(name); };
   return Object.assign(p, { game });
 }
 
@@ -149,7 +151,6 @@ onmessage = ({ data: m }) => {
     if ('brightness' in m.values) buildTable();
     program?.game?.watch();
   } else if (m.type === 'key') {
-    program?.game?.key();
     program?.key?.(m.name);
   } else if (m.type === 'tip') {
     program?.tip?.(m.way);

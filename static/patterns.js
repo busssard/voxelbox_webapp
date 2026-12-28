@@ -105,9 +105,9 @@ const wrap = p => options.wrap ? p.map(v => (v + 20) % 20) : p; // like a donut:
 function start() {
   body = [4, 3, 2, 1].map(z => [9, 10, z]);
   f = [0, 0, 1]; up = [0, -1, 0]; // flies away from you, its up is your up
-  turns = []; wait = 0; over = false; grow = 0; eaten = 0;
+  turns = []; wait = 0; over = false; grow = 0; eaten = 0; score(0);
   place();
-  say('0 eaten. The arrow keys steer from the point of view of the snake.'); score(0);
+  say('0 eaten. The arrow keys steer from the point of view of the snake.');
 }
 function place() { // food is a block of 2 x 2 x 2
   do food = [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 17));
