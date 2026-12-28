@@ -5,9 +5,11 @@ import { ROCKS } from './rocks.js';
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
 // runs once before each frame. x: left to right, y: top to bottom, z: front to back.
 // key(name) is optional and gets the turning keys: left, right, up, down. say(text) shows a line.
-// release(name) is optional too and is called when such a key is let go.
+// release(name) is optional too and is called when such a key is let go. aim({ x, y }) gets positions from 0 to 1, one of them may be missing.
+// With two players on one device all three get the player, 1 or 2, after that.
 // digits(text) gives the LEDs of a filled number as a list of [x, y], centred on the front.
-// letters(text) draws any text 20 LEDs high: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
+// sandbox(materials, reactions, start) gives the world of the Sandbox, see sandbox.js.
+// letters(text, high) draws any text, 20 LEDs high or less: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
@@ -172,15 +174,16 @@ start();` },
   { id: 'pong', name: 'Pong', code: `// Pong for two: one player is behind the front (orange), the other one behind the back (blue). First to 7.
 // The arrow keys or W A S D move the paddle. The further outside it hits the ball, the more the ball turns away.
 // The faint square on the walls is as deep in the box as the ball, its bright spots are straight beside the ball.
-// Without an opponent the computer plays. With one, the host calculates the game, the guest sends its paddle.
+// Without an opponent the computer plays. With one, the host calculates the game, the guest sends its paddle. Or two play on one device.
 const WIN = 7, HALF = 3, MOVE = 16; // points, half a paddle, LEDs per second of a paddle
 const SLOW = 11, FAST = 28, FASTER = 1.07; // LEDs per second of the ball at first and at most, and faster with every hit
 const LOW = [1, 1, 1.5], HIGH = [18, 18, 17.5]; // where the middle of the ball turns around
 const TINT = [[1, 0.42, 0], [0.1, 0.5, 1]], NAME = ['orange', 'blue'], WALL = [0.45, 1, 0.6];
-const LAST = { count: 3, ready: 0.8, point: 3 }; // seconds
-const pads = [{ x: 9.5, y: 9.5 }, { x: 9.5, y: 9.5 }], ball = { p: [9.5, 9.5, 9.5], v: [0, 0, 0] };
-let role = '', side = 0, auto = true, cube = false, hold = false; // role: host, guest or nothing. auto: nobody plays yet. cube: this goes to the real box
-let points, phase, left, scorer, said, lit, held = {}, slip = [0, 0];
+const BALL = [[1, 1, 1], [1, 1, 0.1], [0.2, 1, 1], [1, 0.5, 0.9]]; // the next one after every hit on the top or the bottom: all lighter than paddles and walls, also for colour blind people
+const LAST = { count: 3, ready: 0.8, point: 3, over: 1.5 }; // seconds, the last one until a key begins a new game
+const pads = [{ x: 9.5, y: 9.5 }, { x: 9.5, y: 9.5 }], ball = { p: [9.5, 9.5, 9.5], v: [0, 0, 0], tone: 0 };
+let role = '', side = 0, auto = true, cube = false, hold = false; // role: host, guest, both (two players here) or nothing. auto: nobody plays yet. cube: this goes to the real box
+let points, phase, left, scorer, said, lit, held = [{}, {}], aims = [null, null], slip = [0, 0]; // held, aims: per side, keys that are down, or the place to go to
 let sent = 0, newest = 0, echo = 0, goal, age, lead = 0, off = [0, 0, 0], trail = []; // for a game over the network
 const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
 const round = v => Math.round(v * 100) / 100;
@@ -210,6 +213,7 @@ function fly(dt, ago = 0) {
     for (let i = 0; i < 3; i++) p[i] += v[i] * time;
     dt -= time; ago -= time;
     if (axis < 0) return -1;
+    if (axis === 1) ball.tone = (ball.tone + 1) % BALL.length;
     if (axis < 2) v[axis] = -v[axis];
     else if (!strike(v[2] > 0 ? 1 : 0, ago)) return v[2] > 0 ? 1 : 0;
   }
@@ -234,8 +238,9 @@ function play(dt) { // the rules, not for the guest
     if (missed < 0) return;
     scorer = 1 - missed; points[scorer]++;
     enter(points[scorer] === WIN ? 'over' : 'point');
-  } else if (phase !== 'over' && (left -= dt) <= 0) {
+  } else if ((left -= dt) <= 0) {
     left = 0;
+    if (phase === 'over') return;
     if (phase === 'point') serve();
     enter(phase === 'ready' ? 'play' : 'ready');
   }
@@ -243,9 +248,15 @@ function play(dt) { // the rules, not for the guest
 
 // paddles
 const place = v => clamp(v, HALF - 0.5, 19.5 - HALF);
-function heading() { // from behind the box right is left
-  const across = (held.right ? 1 : 0) - (held.left ? 1 : 0);
-  return [side ? -across : across, (held.down ? 1 : 0) - (held.up ? 1 : 0)];
+const seat = player => (role === 'both' ? player - 1 : side); // the side of this player
+function heading(at) { // from behind the box right is left
+  const { left, right, up, down } = held[at], across = (right ? 1 : 0) - (left ? 1 : 0);
+  return aims[at] ? [0, 0] : [at ? -across : across, (down ? 1 : 0) - (up ? 1 : 0)];
+}
+function steer(at, dt) { // by a player here
+  const pad = pads[at], [dx, dy] = heading(at);
+  if (aims[at]) return reachFor(pad, aims[at].x, aims[at].y, MOVE * 1.5 * dt); // not at once, that would be unfair against keys
+  pad.x = place(pad.x + dx * MOVE * dt); pad.y = place(pad.y + dy * MOVE * dt);
 }
 function reachFor(pad, x, y, far) { pad.x = place(pad.x + clamp(x - pad.x, -far, far)); pad.y = place(pad.y + clamp(y - pad.y, -far, far)); }
 function computer(at, dt) {
@@ -258,17 +269,23 @@ function follow(pad, dt) { // the opponent: goes on in the same direction until 
   age += dt;
   reachFor(pad, goal.x, goal.y, MOVE * 1.6 * dt);
 }
-function key(name) {
-  held[name] = true;
-  if (role) return;
-  if (auto || phase === 'over') { auto = false; start(); }
+function key(name, player = 1) {
+  const at = seat(player), fresh = !held[at][name];
+  held[at][name] = true; aims[at] = null;
+  if (auto || (fresh && phase === 'over' && !left && (!role || role === 'both'))) { auto = false; start(); } // a key still held from the last ball does not count
 }
-function release(name) { held[name] = false; }
+function release(name, player = 1) { held[seat(player)][name] = false; }
+function aim(to, player = 1) {
+  const at = seat(player), goal = aims[at] ||= { ...pads[at] }, spot = v => HALF - 0.5 + v * (20 - 2 * HALF);
+  if (to.x >= 0 && to.x <= 1) goal.x = spot(at ? 1 - to.x : to.x);
+  if (to.y >= 0 && to.y <= 1) goal.y = spot(to.y);
+  if (auto) { auto = false; start(); }
+}
 
 function hear(m) { // from the page: a game begins or ends, stands still, or goes to the box. Or from the opponent, already checked
   if ('role' in m) {
     role = m.role; side = role === 'guest' ? 1 : 0; auto = !role; cube = hold = false;
-    sent = newest = echo = lead = 0; goal = null; trail = []; held = {};
+    sent = newest = echo = lead = 0; goal = null; trail = []; held = [{}, {}]; aims = [null, null];
     for (const pad of pads) pad.x = pad.y = 9.5;
     return start();
   }
@@ -289,26 +306,26 @@ function correct(m) { // The guest sees the ball as far ahead as its own paddle 
   const old = ball.p.map((v, i) => v + off[i]), same = phase === 'play' && m.phase === 'play';
   if (m.points[0] > points[0]) scorer = 0; else if (m.points[1] > points[1]) scorer = 1;
   phase = m.phase; left = m.left; points = m.points;
-  ball.p = m.p; ball.v = m.v;
+  ball.p = m.p; ball.v = m.v; ball.tone = m.tone;
   if (phase === 'play') fly(lead, lead);
   off = old.map((v, i) => v - ball.p[i]); // no jump: a difference fades away
   if (!same || Math.hypot(...off) > 5) off = [0, 0, 0];
 }
 
 function frame(t, dt) {
-  const mine = pads[side], [dx, dy] = heading();
-  if (auto) computer(side, dt);
-  else { mine.x = place(mine.x + dx * MOVE * dt); mine.y = place(mine.y + dy * MOVE * dt); }
-  if (role) follow(pads[1 - side], dt); else computer(1 - side, dt);
+  const mine = pads[side], other = 1 - side, [dx, dy] = heading(side);
+  if (auto) computer(side, dt); else steer(side, dt);
+  if (role === 'both') steer(other, dt); else if (role) follow(pads[other], dt); else computer(other, dt);
   trail.unshift({ x: mine.x, y: mine.y }); trail.length = Math.min(trail.length, 15);
   if (role !== 'guest') play(dt);
   else if (age < 0.3) {
     if (phase === 'play') fly(dt); else left = Math.max(0, left - dt);
     off = off.map(v => v * 0.8);
   }
-  if (role) {
+  if (role === 'both') tell({ phase, points, scorer, aims: pads.map((p, at) => ({ x: (at ? 19 - p.x : p.x) / 14 - 2.5 / 14, y: (p.y - 2.5) / 14 })) }); // for the page
+  else if (role) {
     const paddle = { n: ++sent, at: Math.round(performance.now()), x: round(mine.x), y: round(mine.y), dx, dy };
-    tell(role === 'guest' ? paddle : { ...paddle, echo, phase, left: round(left), points, p: ball.p.map(round), v: ball.v.map(round) });
+    tell(role === 'guest' ? paddle : { ...paddle, echo, phase, left: round(left), points, p: ball.p.map(round), v: ball.v.map(round), tone: ball.tone });
   }
   speak();
   draw(t);
@@ -317,6 +334,10 @@ function speak() {
   const own = points[side], other = points[1 - side], now = [phase, own, other, auto].join();
   if (now === said || (phase === 'play' && said)) return;
   said = now;
+  if (role === 'both') {
+    const who = NAME[scorer][0].toUpperCase() + NAME[scorer].slice(1), result = points[scorer] + ' to ' + points[1 - scorer];
+    return say(phase === 'over' ? who + ' wins ' + result : phase === 'point' ? 'Point for ' + NAME[scorer] + ', ' + points.join(' to ') : 'Orange against blue. First to ' + WIN + '.');
+  }
   if (phase === 'over') return say((own > other ? 'You won ' : 'You lost ') + own + ' to ' + other + (role ? '' : '. Press an arrow key to play again.'));
   if (phase === 'point') return say((scorer === side ? 'Your point, ' : 'Point for the other side, ') + own + ' to ' + other);
   if (auto) say('Press an arrow key to practise against the computer.');
@@ -339,11 +360,11 @@ function number(text, facing, tints) { // solid and four LEDs deep. facing: read
   }
 }
 function draw(t) {
-  const white = [1, 1, 1], own = side * 2; // the own preview shows numbers the right way round, the real box turns them to everybody
+  const white = [1, 1, 1], own = side * 2, turns = cube || role === 'both'; // the own preview shows numbers the right way round, the real box turns them to everybody
   lit = new Map();
-  if (phase === 'count') return number(String(Math.max(1, Math.ceil(left))), cube ? 0 : own, [white, white, white]);
+  if (phase === 'count') return number(String(Math.max(1, Math.ceil(left))), turns ? (Math.ceil(left) - left < 0.5 ? 0 : 2) : own, [white, white, white]);
   if (phase === 'point' || phase === 'over') {
-    const facing = !cube ? own : phase === 'over' ? Math.floor(t / 1.5) % 4 : left > 1.5 ? 0 : 2, near = facing === 1 ? 0 : facing === 3 ? 1 : facing / 2;
+    const facing = !turns ? own : phase === 'over' ? Math.floor(t / 1.5) % 4 : left > 1.5 ? 0 : 2, near = facing === 1 ? 0 : facing === 3 ? 1 : facing / 2;
     const shine = phase === 'over' ? 0.35 + 0.35 * Math.sin(t * 5) : 0; // the winner glows
     const tint = [near, 1 - near].map(who => TINT[who].map(v => (who === scorer ? v + (1 - v) * shine : v)));
     return number(points[near] + ':' + points[1 - near], facing, [...tint, [0.5, 0.5, 0.5]]);
@@ -360,49 +381,143 @@ function draw(t) {
       dot(Math.round(pad.x - HALF + 0.5) + i, Math.round(pad.y - HALF + 0.5) + j, at * 19, TINT[at], rim ? 1 : 0.4);
     }
   });
-  for (let z = deep - 1; z <= deep + 2; z++) for (let y = Math.floor(p[1]) - 1; y <= p[1] + 2; y++) for (let x = Math.floor(p[0]) - 1; x <= p[0] + 2; x++) dot(x, y, z, white, Math.min(1, 2.3 - dist(x, y, z, ...p)));
+  for (let z = deep - 1; z <= deep + 2; z++) for (let y = Math.floor(p[1]) - 1; y <= p[1] + 2; y++) for (let x = Math.floor(p[0]) - 1; x <= p[0] + 2; x++) {
+    const away = dist(x, y, z, ...p), core = clamp(1.1 - away, 0, 1); // white inside, so it is always the brightest thing
+    dot(x, y, z, BALL[ball.tone].map(v => v + (1 - v) * core), Math.min(1, 2.3 - away));
+  }
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
+  { id: 'sandbox', name: 'Sandbox', code: `// A world of 20 x 20 x 20 cells. Pour something in and watch what it does to the rest.
+// Add your own material: one line here, and what it does to others in the list below.
+// is: powder, liquid, gas or solid. weight: heavier things sink in liquids. slow: 0 to 1, how lazily it moves.
+// lasts: how many seconds on average until it becomes something else. glow: always bright. clear: you can look through it.
+// pushes: throws up what is loose around it, that many cells far, when it ends. pour: how much comes out, 1 is normal.
+// drinks: grows with it, up to tall cells, with a flower on top, and dries up from the top after so many seconds.
+// tint: [red, green, blue] from 0 to 1, or a list of several. tip: stays hidden until somebody makes it.
+const materials = {
+  sand:      { name: 'Sand', is: 'powder', weight: 16, tint: [1, 0.7, 0.15] },
+  stone:     { name: 'Stone', is: 'solid', weight: 25, tint: [0.5, 0.48, 0.6] },
+  wood:      { name: 'Wood', is: 'solid', weight: 7, tint: [0.55, 0.22, 0.04] },
+  seed:      { name: 'Seeds', is: 'powder', weight: 12, pour: 0.15, tint: [0.25, 0.8, 0.55] },
+  water:     { name: 'Water', is: 'liquid', weight: 10, tint: [0.03, 0.25, 1] },
+  oil:       { name: 'Oil', is: 'liquid', weight: 8, slow: 0.3, tint: [0.42, 0.06, 0.6] },
+  acid:      { name: 'Acid', is: 'liquid', weight: 11, tint: [0.6, 1, 0] },
+  lava:      { name: 'Lava', is: 'liquid', weight: 26, slow: 0.8, glow: true, tint: [[1, 0.1, 0], [1, 0.16, 0], [1, 0.26, 0.02]] },
+  fire:      { name: 'Fire', is: 'gas', slow: 0.75, lasts: 0.7, becomes: 'nothing', glow: true, tint: [[1, 0.42, 0.02], [1, 0.3, 0], [1, 0.6, 0.08]] },
+  snow:      { name: 'Snow', is: 'powder', weight: 3, slow: 0.5, tint: [0.8, 0.92, 1] },
+  salt:      { name: 'Salt', is: 'powder', weight: 14, tint: [1, 0.72, 0.78] },
+  gunpowder: { name: 'Gunpowder', is: 'powder', weight: 13, tint: [0.95, 0.05, 0.55] },
+  // the rest comes out when others meet
+  steam:     { name: 'Steam', is: 'gas', slow: 0.4, lasts: 25, becomes: 'water', tint: [0.3, 0.34, 0.42], tip: 'Pour water on something hot.' },
+  smoke:     { name: 'Smoke', is: 'gas', slow: 0.4, lasts: 2.5, becomes: 'nothing', tint: [0.24, 0.18, 0.26], tip: 'Burn some oil.' },
+  ember:     { name: 'Embers', is: 'solid', lasts: 5, becomes: 'nothing', glow: true, tint: [[1, 0.2, 0], [0.85, 0.12, 0]], tip: 'Hold fire to wood.' },
+  glass:     { name: 'Glass', is: 'solid', weight: 25, clear: true, tint: [0.12, 0.3, 0.34], tip: 'Pour lava on sand.' },
+  ice:       { name: 'Ice', is: 'solid', weight: 9, clear: true, tint: [0.25, 0.7, 0.85], tip: 'Pour water on a lot of snow.' },
+  brine:     { name: 'Salt water', is: 'liquid', weight: 12, tint: [0, 0.6, 0.6], tip: 'Pour salt into water.' },
+  plant:     { name: 'Plants', is: 'solid', drinks: 'water', tall: 9, dries: 15, flower: 'flower', tint: [[0.02, 0.62, 0.1], [0.1, 0.75, 0.05]], tip: 'Water some seeds.' },
+  flower:    { name: 'Flowers', is: 'solid', lasts: 60, becomes: 'seed', glow: true, tint: [[1, 0.25, 0.6], [1, 0.85, 0.1], [0.7, 0.3, 1]], tip: 'Give a plant more water.' },
+  bang:      { name: 'Bang', is: 'gas', slow: 0.8, lasts: 0.4, becomes: 'smoke', pushes: 3, glow: true, tint: [1, 0.5, 0.2], tip: 'Bring gunpowder close to something hot.' },
+};
+const hot = ['fire', 'ember', 'lava', 'bang'];
+const reactions = [
+  // where these two touch, they become this, how fast (up to 100), and what else comes out
+  ['lava', 'water', 'stone', 'steam', 50],
+  ['lava', 'brine', 'stone', 'salt', 50, 'steam'],
+  ['fire', 'water', 'nothing', 'steam', 60],
+  ['ember', ['water', 'brine'], 'wood', 'same', 40],
+  ['steam', 'edge', 'water', 'same', 2], // edge: the walls and the lid of the box
+  ['steam', ['snow', 'ice'], 'water', 'water', 10],
+  [['fire', 'bang'], 'brine', 'nothing', 'salt', 40, 'steam'],
+  ['salt', 'water', 'nothing', 'brine', 8],
+  ['salt', ['snow', 'ice'], 'nothing', 'brine', 15],
+  [hot, ['snow', 'ice'], 'same', 'water', 25],
+  ['snow', 'water', 'ice', 'ice', 2],
+  [hot, 'wood', 'same', 'ember', 8],
+  ['ember', 'nothing', 'same', 'fire', 12],
+  [hot, 'oil', 'same', 'fire', 70, 'smoke'],
+  [hot, ['plant', 'flower', 'seed'], 'same', 'fire', 25],
+  [hot, 'gunpowder', 'same', 'bang', 100],
+  ['lava', 'nothing', 'stone', 'same', 0.4], // it cools down where it touches the air
+  ['lava', 'sand', 'same', 'glass', 6],
+  ['seed', 'water', 'plant', 'nothing', 6],
+  ['acid', ['sand', 'stone', 'wood', 'plant', 'flower', 'seed', 'salt', 'gunpowder', 'snow', 'ice'], 'nothing', 'smoke', 8],
+  ['acid', ['water', 'brine'], 'water', 'same', 1],
+  ['acid', 'lava', 'smoke', 'stone', 30],
+];
+// volcano, garden or hourglass. A world that is there already stays, also when you change these lists.
+const world = sandbox(materials, reactions, 'volcano');
+function frame(t, dt) { world.frame(t, dt); }
+function voxel(x, y, z) { return world.voxel(x, y, z); }
+function hear(message) { world.hear(message); }
+function key(name) { world.key(name); }
+function release(name) { world.release(name); }` },
   { id: 'rocks', name: 'Rock belt', view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
-  { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'across', rainbow: true } }, options: [
+  { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'across', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
-    { id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'Across the front'], ['letters', 'Letter by letter']], default: 'around' },
+    { id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'On the front'], ['letters', 'Letter by letter']], default: 'around' },
+    { id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, names: { 6: 'automatic' }, unit: 'LEDs', default: 6 },
     { id: 'rainbow', label: 'Rainbow colours', default: true },
-  ], code: `// Your text in the box: around it, across the front, or one letter after the other.
-const PACE = 10, FLY = 0.9, STAY = 0.7; // LEDs per second, and seconds a letter flies and stays in front
-const SOLID = [1, 0.8, 0.65, 0.5]; // how bright each layer of a letter is, from its front to its back
-const THIN = [1, 0.4]; // around the box the other side shines through, so less depth is easier to read
-let line, way, moved = 0, loop, step, sign, near;
+  ], code: `// Your text in the box: around it, on the front, or one letter after the other.
+const PACE = 10, REST = 0.8, TURN = 0.6; // LEDs per second of a long text, seconds a word stands still and moves on
+const FLY = 0.9, STAY = 0.7; // seconds a letter flies and stays in front
+const SOLID = [1, 0.8, 0.65, 0.5], THIN = [1, 0.4]; // how bright each layer is, from front to back. Small letters blur if they are deep
+const HIGH = { around: [20, 8], across: [20, 18, 16, 14, 12, 9], letters: [20] }; // the sizes to choose from
+let way, high, line, rows, sign, near, loop, step, moved = 0;
 
 function frame(t, dt) {
-  const now = letters(options.text ?? 'Hello'); // drawn once, then only looked up
-  if (now !== line) say(now.wide ? '' : 'Write a text and it appears here.');
-  if (options.way !== way) moved = 0;
-  line = now; way = options.way;
+  const text = options.text ?? 'Hello', now = options.way ?? 'around', size = options.size ?? 6;
+  if (now !== way) { way = now; moved = 0; }
+  high = size > 6 ? size : HIGH[way].find(n => fit(text, n)) ?? HIGH[way].at(-1);
+  rows = fit(text, high);
+  const drawn = letters(text, high); // drawn once, then only looked up
+  if (drawn !== line) { line = drawn; say(line.wide ? '' : 'Write a text and it appears here.'); }
   if (way === 'letters') {
     moved = (moved + dt / (FLY + STAY)) % (line.signs.length + 1); // one more, for a pause at the end
     sign = line.signs[Math.floor(moved)];
     near = Math.round(16 * Math.max(0, 1 - moved % 1 * (FLY + STAY) / FLY) ** 1.5); // slows down in front
+  } else if (rows && high < 10) { // each word stands still for a moment, then all move on by one side
+    moved = (moved + dt / (REST + TURN)) % rows.length;
+    const go = Math.max(0, moved % 1 * (REST + TURN) - REST) / TURN;
+    step = Math.round(20 * (Math.floor(moved) + go * go * (3 - 2 * go)));
   } else {
-    loop = way === 'across' ? line.wide + 20 : Math.max(76, line.wide + 14); // 76 LEDs are once around the box
+    loop = way === 'across' || high < 10 ? line.wide + 12 : Math.max(76, line.wide + 14); // 76 LEDs are once around the box
     moved = (moved + dt * PACE) % loop;
     step = Math.round(moved);
   }
 }
+function fit(text, high) { // the words in rows, each as wide as one side of the box, if that is possible
+  const rows = [], draw = row => [4, 3].map(broad => letters(row, high, broad)).find(r => r.wide < (way === 'around' ? 20 : 21));
+  for (const word of text.trim().split(/\\s+/)) {
+    if (rows.length && draw(rows.at(-1) + ' ' + word)) rows.push(rows.pop() + ' ' + word); else rows.push(word);
+  }
+  if (rows.every(draw) && (way !== 'across' || rows.length * (high + 2) <= 22)) return rows.map(draw);
+}
+
 function voxel(x, y, z, t) {
+  const middle = Math.floor((20 - high) / 2), shade = high > 12 ? SOLID : THIN;
   if (way === 'letters') {
     const column = sign ? x - Math.floor((20 - sign.wide) / 2) : -1;
-    return column >= 0 && column < sign.wide && light(sign.from + column, y, SOLID[z - near], t);
+    return column >= 0 && column < sign.wide && light(line, sign.from + column, y - middle, shade[z - near], t);
   }
-  if (way === 'across') return light((x + step) % loop, y, SOLID[z], t);
-  // One long line over the front, the right, the back and the left, so it is the right way round from every side.
+  if (way === 'across') {
+    if (!rows) return light(line, (x + step) % loop, y - middle, shade[z], t);
+    const down = y - Math.floor((22 - rows.length * (high + 2)) / 2); // it fits, so it stands still
+    return centred(rows[Math.floor(down / (high + 2))], x, down % (high + 2), shade[z], t);
+  }
+  if (high < 10) { // above for the front and the right side, below for the back and the left. So no text is behind another
+    if (y >= 20 - high) { x = 19 - x; z = 19 - z; y -= 20 - high; }
+    const deep = Math.min(z, 19 - x), column = (deep === z ? x : 19 + z) + step;
+    return rows ? centred(rows[Math.floor(column / 20) % rows.length], column % 20, y, THIN[deep], t) : light(line, column % loop, y, THIN[deep], t);
+  }
+  // one long line over the front, the right, the back and the left, so it is the right way round from every side
   const deep = Math.min(x, z, 19 - x, 19 - z);
   const column = deep === z ? x : deep === 19 - x ? 19 + z : deep === 19 - z ? 57 - x : -z;
-  return light((column + step + loop) % loop, y, THIN[deep], t);
+  return light(line, (column + step + loop) % loop, y - middle, THIN[deep], t);
 }
-function light(column, y, level, t) {
-  if (level) return line.at(column, y, options.rainbow ? hsv(column / 76 + t / 20, 0.9, 1) : colour)?.map(c => c * level);
+function centred(row, x, y, level, t) { return row && light(row, x - Math.floor((20 - row.wide) / 2), y, level, t); }
+function light(line, column, y, level, t) { // in a rainbow every letter has its own colour
+  if (level) return line.at(column, y, options.rainbow ? n => hsv(n * 0.15 + t / 20, 0.9, 1) : colour)?.map(c => c * level);
 }` },
   { id: 'check', name: 'Direction check', code: `// Red edge: x, green edge: y, blue edge: z, all starting at 0, 0, 0.
 // The white layer walks from front (z = 0) to back (z = 19), one step per second.

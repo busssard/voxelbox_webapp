@@ -1,5 +1,6 @@
 // node tests/python.mjs. Runs every Python example in the browser's Python and as a saved file in normal Python, and compares.
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,10 +10,11 @@ let failed = 0;
 const check = (name, ok, info = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, info); if (!ok) failed++; };
 
 const TIMES = [0, 0.7, 3.3];
+const pace = picture => Math.min(...Array.from({ length: 12 }, (_, i) => { const t0 = process.cpuUsage(); picture(i / 10); const { user, system } = process.cpuUsage(t0); return (user + system) / 1000; }));
 for (const { id, code } of EXAMPLES.flatMap(({ id, code, answer }) => [{ id, code }, { id: id + ', answer', code: answer }])) {
-  const picture = await compilePython(code), mine = TIMES.map(t => Uint8Array.from(picture(t))), a = [];
-  for (let i = 0; i < 12; i++) { const t0 = process.cpuUsage(); picture(i / 10); const { user, system } = process.cpuUsage(t0); a.push((user + system) / 1000); }
-  const lit = mine.map(f => { let n = 0; for (let i = 0; i < 24000; i += 3) n += f[i] || f[i + 1] || f[i + 2] ? 1 : 0; return n; }), ms = Math.min(...a);
+  const nothing = pace(await compilePython('def voxel(x, y, z, t):\n    pass\n')); // to compare with, because computers differ
+  const picture = await compilePython(code), mine = TIMES.map(t => picture(t)), ms = pace(picture);
+  const lit = mine.map(f => { let n = 0; for (let i = 0; i < 24000; i += 3) n += f[i] || f[i + 1] || f[i + 2] ? 1 : 0; return n; });
   let same = 'random, not compared';
   if (!/random|randint/.test(code)) {
     const run = spawnSync('python3', ['-c', asFile(code).replace(/if __name__[\s\S]*$/, '') + `
@@ -29,7 +31,7 @@ for t in ${JSON.stringify(TIMES)}:
     mine.forEach((f, n) => f.forEach((v, i) => { off += Math.abs(v - run.stdout[n * 24000 + i]) > 1; }));
     same = off;
   }
-  check('example ' + id, lit.some(n => n) && ms < 100 && (same === 0 || typeof same === 'string'), `${lit.join(', ')} lamps, ${ms.toFixed(1)} ms per picture, values that differ from normal Python: ${same}`);
+  check('example ' + id, lit.some(n => n) && ms < 14 * nothing && (same === 0 || typeof same === 'string'), `${lit.join(', ')} lamps, ${ms.toFixed(1)} ms per picture (${(ms / nothing).toFixed(1)} times an empty one), values that differ from normal Python: ${same}`);
 }
 
 const fails = async (name, code, line, words) => {
@@ -72,6 +74,14 @@ check('and Python goes on after that', (await compilePython(V + '    return 4, 5
 const odd = (await compilePython(V + '    return 300, -5, 1.9\n'))(0);
 check('odd colours are tamed', String(odd.slice(0, 3)) === '255,0,1', odd.slice(0, 3));
 const said = []; await compilePython('print("hello")\n' + EXAMPLES[0].code, t => said.push(t)); check('print works', said.join('') === 'hello', said);
+
+// the learning page: every example with its code, answer, link and picture, and only messages that the app really shows
+const read = name => readFileSync(dir + '/' + name, 'utf8'), page = read('learn.html');
+for (const { id } of EXAMPLES) check('learning page: ' + id, ['id="', 'data-code="', 'data-answer="'].every(a => page.includes(a + id + '"')) && page.includes(`"./?example=${id}"`) && page.includes(`src="learn/${id}.jpg"`) && existsSync(`${dir}/learn/${id}.jpg`));
+for (const [, kind, id] of page.matchAll(/data-(code|answer)="(\w+)"/g)) if (!EXAMPLES.some(e => e.id === id && e[kind])) check(`learning page: unknown ${kind} ${id}`, false);
+const app = read('python.js') + read('app.js');
+for (const [, text] of page.matchAll(/<dt>(.*?)<\/dt>/g)) check('learning page: message "' + text + '"', text.split(/^This line|"\w+"|\b150\b/).every(part => app.includes(part.trim())));
+check('learning page: no broken links inside', [...page.matchAll(/href="#(\w+)"/g)].every(m => page.includes(`<section id="${m[1]}"`)));
 
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

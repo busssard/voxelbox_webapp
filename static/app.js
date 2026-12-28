@@ -5,6 +5,7 @@ import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
 import { createCamera } from './camera.js';
+import { createSandbox } from './sandbox-bar.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
@@ -15,7 +16,7 @@ const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
 };
-const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', options: {}, ...store.get('settings', {}) };
+const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', reach: 0.6, options: {}, ...store.get('settings', {}) };
 if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
 const SCRIPT = PATTERNS.find(p => p.lang);
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
@@ -24,7 +25,8 @@ const originOf = p => (p.lang && [...EXAMPLES, ...mine()].find(e => e.id === set
 const codeOf = p => store.get('code:' + p.id, originOf(p));
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
-const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view }); // Pong against someone else
+const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view, input: (...what) => input(...what) }); // Pong against someone else
+const sandbox = createSandbox($, { store, view: () => view, send: data => engine.postMessage({ type: 'hear', data }), say: text => { said = text; if (!paused) $('say').textContent = text; } }); // palette and pouring
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // preview
@@ -37,6 +39,7 @@ const labels = [['0', [-1, -1, 0]], ['x 19', [21, 0, 0]], ['y 19', [-1.2, 19, 0]
 });
 try { view = createView($('view'), [...labels, { el: $('handle'), p: [9.5, 20, -1], margin: 30 }]); } catch (e) { $('labels').textContent = e.message; }
 $('front').onclick = () => view?.frontView();
+skins.start($('skin'), view); // skins.js, loaded in the head
 
 // engine
 let engine, awake = false, lastFrame = 0, stuckTimer, answer = null; // answer: who waits for the connection to the box
@@ -51,7 +54,7 @@ function startEngine() {
   if (live && direct) engine.postMessage({ type: 'box', on: true }); // the old one took its connection along
 }
 function pushSettings() {
-  engine.postMessage({ type: 'set', values: { fps: FPS, speed: pong.playing ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
+  engine.postMessage({ type: 'set', values: { fps: FPS, speed: pong.original ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
     model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run, server: SERVER } });
   const p = current();
   board.sync({ game: p.id, edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
@@ -59,15 +62,17 @@ function pushSettings() {
 function onEngine({ data: m }) {
   awake = true;
   if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
-  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); watchPace(m.ms); if (current().id === 'camera') camera.note('box', m.ms); }
+  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); watchPace(m.ms); midi?.frame(); if (current().id === 'camera') camera.note('box', m.ms); }
   else if (m.type === 'tell') pong.tell(m.data);
+  else if (m.type === 'sandbox') sandbox.hear(m);
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
   else if (m.type === 'print') codeStatus({ said: m.text });
   else if (m.type === 'codeError') codeStatus({ fault: m });
-  else if (m.type === 'sent') { if (live) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
+  else if (m.type === 'sent') { if (live && !told) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
+  else if (m.type === 'queue') { if (live) hear(told = m.status); }
   else if (m.type === 'again') { if (live) status(`The connection to the box broke${m.text ? `, it says "${m.text}"` : ''}. Connecting again.`, true); }
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);
 }
@@ -96,10 +101,11 @@ for (const p of PATTERNS) {
   $('patterns').append(b);
 }
 function choose(restart) {
-  const p = current();
+  const p = current(), pours = p.id === 'sandbox';
+  if (!pours) sandbox.sync(false);
   pong.sync(p.id === 'pong');
   if (seenFrom !== (seenFrom = p.view) && p.id !== 'pong') view?.lookFrom(p.view); // Pong does this itself
-  const code = !p.code ? '' : pong.playing ? p.code : codeOf(p); // two players need the same rules
+  const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   clearTimeout(typing);
   editor.set(code, p.lang ?? 'js');
@@ -113,14 +119,15 @@ function choose(restart) {
   $('handle').hidden = p.id !== 'model';
   $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint
   document.body.classList.toggle('camera', p.id === 'camera');
-  $('speedRow').hidden = $('editor').hidden = !p.code || pong.playing;
+  $('speedRow').hidden = $('editor').hidden = !p.code || pong.original;
   $('pause').hidden = pong.playing;
-  for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${/\bfunction release\(/.test(code) ? 'Move' : 'Turn'} ${b.dataset.key}`);
+  for (const b of $('pad').children) if (!b.id) b.setAttribute('aria-label', `${pours || /\bfunction release\(/.test(code) ? 'Move' : 'Turn'} ${b.dataset.key}`);
   $('reset').hidden = code === originOf(p);
   game = /\bfunction key\(/.test(code);
-  $('pad').hidden = !game;
-  document.body.classList.toggle('game', game);
+  document.body.classList.toggle('sandbox', pours);
+  showPad();
   document.body.classList.toggle('pong', p.id === 'pong');
+  document.body.classList.toggle('both', pong.local);
   document.body.classList.toggle('flight', p.id === 'rocks');
   said = '';
   setPause(false);
@@ -136,41 +143,66 @@ function choose(restart) {
   else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
   else engine.postMessage({ type: 'code', code, restart });
   if (live) pong.sends(true); // the new program does not know yet
+  if (pours) sandbox.sync(true);
 }
 
 // games
-let game = false, paused = false, said = '', scriptError = '';
-const held = new Set(); // keys that are down
-const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
-function press(name) {
-  if (name !== 'pause') { held.add(name); return engine.postMessage({ type: 'key', name }); } // the engine drops it during a pause
-  if (pong.playing) return; // the opponent does not stand still
-  setPause(!paused);
-  pushSettings();
+function showPad() {
+  const pours = current().id === 'sandbox', pad = game && (!pours || sandbox.keys); // the Sandbox shows the keys only if asked
+  $('pad').hidden = !pad || pong.local; // two on one device have half of the picture each instead
+  $('pour').hidden = !pours;
+  document.body.classList.toggle('game', pad);
 }
-function letGo(names) { for (const name of names) if (held.delete(name)) engine.postMessage({ type: 'release', name }); }
+let game = false, paused = false, said = '', scriptError = '';
+
+// The one way in for all controls: keys, touch, and other devices, for example a MIDI controller.
+//   input(1, 'left', true)      player 1 presses left, and input(1, 'left', false) lets go. Also right, up and down, always as this player sees the box
+//   input(2, { x: 0.3, y: 1 })  the paddle of player 2 goes to this position: x from 0 left to 1 right, y from 0 top to 1 bottom, one of them is enough
+//   input(1, 'pause')           pause, or go on
+// Player 2 counts only while two people play on this device. Games without paddles ignore positions, games without release only see the press.
+function input(player, what, down = true) {
+  if (!game || (player !== 1 && !pong.local)) return;
+  board.touch();
+  if (typeof what === 'object') engine.postMessage({ type: 'aim', player, x: what.x, y: what.y });
+  else if (what !== 'pause') engine.postMessage({ type: down ? 'key' : 'release', player, name: what }); // the engine drops a key during a pause
+  else if (down && !pong.playing) { // an opponent somewhere else does not stand still
+    setPause(!paused);
+    pushSettings();
+  }
+}
+const held = new Map(); // keys that are down, on the keyboard or on the page, and what they stand for
+function press(key, player, name) { if (name !== 'pause') held.set(key, [player, name]); input(player, name); }
+function letGo(key) {
+  const [player, name] = held.get(key) ?? [];
+  if (held.delete(key) && ![...held.values()].some(h => h[0] === player && h[1] === name)) input(player, name, false); // unless another key for the same is still down
+}
+const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
+const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : KEYS[e.key?.toLowerCase()]);
 function setPause(on) {
   paused = on;
   document.body.classList.toggle('paused', on);
   $('pause').textContent = on ? 'Go on' : 'Pause';
+  sandbox.paused(on);
   $('say').textContent = on ? 'Paused. Press P or "Go on" to keep playing.' : said;
 }
 window.addEventListener('keydown', e => {
-  const name = KEYS[e.key?.toLowerCase()];
-  if (!name || !game || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
+  const key = e.key?.toLowerCase(), name = nameOf(e);
+  if (!name || !game || (name === 'pour' && !sandbox.ownsSpace(e.target)) || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
   e.preventDefault(); e.stopPropagation();
-  if (name !== 'pause' || !e.repeat) press(name);
+  if (name !== 'pause' || !e.repeat) press(e.code, pong.local && key.startsWith('arrow') ? 2 : 1, name);
 }, true);
-window.addEventListener('keyup', e => { const name = KEYS[e.key?.toLowerCase()]; if (name) letGo([name]); }, true);
-window.addEventListener('blur', () => letGo([...held])); // the end of a key press goes to the other window
+window.addEventListener('keyup', e => { if (held.get(e.code)?.[1] === 'pour') e.preventDefault(); letGo(e.code); }, true);
+window.addEventListener('blur', () => [...held.keys()].forEach(letGo)); // the end of a key press goes to the other window
 for (const b of $('pad').children) {
   const name = b.dataset.key;
   let down = 0;
-  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; press(name); b.setPointerCapture(e.pointerId); } }; // at once, not when let go
-  b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => letGo([name]);
-  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { press(name); setTimeout(() => letGo([name]), 150); } }; // Enter, Space and screen readers
+  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; press(b, 1, name); b.setPointerCapture(e.pointerId); } }; // at once, not when let go
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => letGo(b);
+  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { press(b, 1, name); setTimeout(() => letGo(b), 150); } }; // Enter, Space and screen readers
   b.oncontextmenu = e => e.preventDefault(); // a long touch
 }
+$('hold').onclick = () => input(1, 'pause');
+$('showKeys').onclick = () => { sandbox.toggleKeys(); showPad(); };
 $('pause').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
 
 // 3D models and scans
@@ -203,8 +235,8 @@ $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 for (const b of document.querySelectorAll('[data-sample]')) b.onclick = () => openSample(b.dataset.sample);
 
 // camera
-const camera = createCamera($, {
-  size: () => settings.size,
+const camera = createCamera($, store, {
+  settings: () => ({ size: settings.size, reach: settings.reach }),
   say: text => { said = text; $('say').textContent = text; },
   show: (relief, glide) => engine.postMessage({ type: 'relief', relief, glide }),
 });
@@ -332,15 +364,20 @@ function showOptions(p, code) { // the pattern's own settings, as far as its cod
     const value = o.type ? 'value' : 'checked'; // without a type it is a checkbox
     if (o.type === 'choice') field.append(...o.choices.map(([id, name]) => new Option(name, id)));
     else if (o.type === 'text') Object.assign(field, { type: 'text', maxLength: o.max, placeholder: o.hint });
+    else if (o.type === 'slider') Object.assign(field, { type: 'range', min: o.min, max: o.max, step: o.step ?? 1 });
     else field.type = 'checkbox';
     field[value] = optionsOf(p)[o.id];
+    const out = o.type === 'slider' ? document.createElement('output') : '';
+    const tell = () => { if (out) out.value = o.names?.[field.value] ?? `${field.value} ${o.unit ?? ''}`; };
+    tell();
     field.oninput = () => {
-      settings.options[p.id] = { ...settings.options[p.id], [o.id]: field[value] };
+      tell();
+      settings.options[p.id] = { ...settings.options[p.id], [o.id]: out ? +field.value : field[value] };
       store.set('settings', settings);
       showSettings();
       pushSettings();
     };
-    label.append(o.label, field);
+    label.append(o.label, out, field);
     return label;
   }));
 }
@@ -349,21 +386,36 @@ function showSettings() {
   $('brightnessOut').value = `${Math.round(settings.brightness * 100)} %`;
   $('sizeOut').value = `${Math.round(settings.size * 100)} %`;
   $('spinOut').value = settings.spin || 'still';
+  $('reachOut').value = `${Math.round(settings.reach * 100)} %`;
   const p = current(), film = p.id === 'camera', coloured = film || vol?.colour, filePaint = settings.paint === 'file' && coloured;
   $('paint').options[0].disabled = !coloured;
   $('paint').options[0].textContent = `Colours from the ${film ? 'camera' : 'file'}`;
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
   $('colourRow').hidden = p.lang ? true : p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }
-for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint']) {
-  $(key).value = settings[key];
-  $(key).oninput = e => {
-    settings[key] = e.target.type === 'range' ? +e.target.value : e.target.value;
-    store.set('settings', settings);
-    showSettings();
-    pushSettings();
-  };
+function take(...keys) { // from the fields into the settings
+  for (const key of keys) settings[key] = $(key).type === 'range' ? +$(key).value : $(key).value;
+  store.set('settings', settings);
+  showSettings();
+  pushSettings();
 }
+for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint', 'reach']) {
+  $(key).value = settings[key];
+  $(key).oninput = () => take(key);
+}
+
+// MIDI controllers: loaded for people who open the panel or have connected one before
+let midi = null, midiComing;
+function loadMidi() {
+  const pick = at => { if (!pong.original) $('patterns').children[at]?.click(); }; // nobody ends a game of two by accident
+  midiComing ??= import('./midi.js').then(m => {
+    midi = m.createMidi($, store, { presets: PATTERNS, take, show: id => pick(PATTERNS.findIndex(p => p.id === id)), step: by => pick((PATTERNS.indexOf(current()) + by + PATTERNS.length) % PATTERNS.length),
+      input: (player, what, down) => input(pong.local ? player : 1, what, down), // alone, both halves of a controller are yours
+      turn: (axis, degrees) => ({ turn: sideways, tilt: forwards, roll: d => turnModel([0, 0, 1], -d) })[axis](degrees) });
+  });
+}
+$('midi').addEventListener('toggle', loadMidi, { once: true });
+if (store.get('midi')) loadMidi();
 
 // sending
 let live = false, starting = false, startedAt = 0, onBox = 0, counted = 0, run = 0, box = 'the box', direct = false; // direct: without server.py
@@ -373,11 +425,13 @@ if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('comm
 const post = path => fetch(SERVER + path, { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': run } });
 const LIVE_NOTE = 'The box does not say whether it is your turn, so look at it to check. If others send too, it takes turns.';
 const NOT_LISTED = 'The box does not show you in its list. In mobile networks that can happen although your picture arrives, so look at the box to check.';
+let told = null; // the same over the direct connection
 let says = null; // what the box says about the queue, see understand() in server.py. Nothing if it does not answer
 function hear(news) {
   const before = dark();
   says = news ?? null;
   board.box(says);
+  onAir();
   if (!live && dark() !== before) restNote();
 }
 function dark() { // layers of the box that are not connected
@@ -389,6 +443,16 @@ function turn() { // in plain words, once the box has us in its list
   if (says.text) return `The box says: ${says.text}`;
   const time = says.seconds === undefined ? '' : says.state === 'active' ? `, ${says.seconds} s left` : `, ${says.seconds} s to go`;
   return (says.state === 'active' ? 'The box is playing your picture' : `Waiting for your turn, number ${says.position}`) + time;
+}
+// a halo around the picture: big while the box shows us, thin while we wait, calm if the box does not say
+let title = document.title;
+function onAir() {
+  const air = !live ? '' : says?.position && !says.text ? says.state : 'sending', time = says?.seconds;
+  if (document.body.dataset.air !== air) document.body.dataset.air = air;
+  const text = air === 'active' ? `On the box now${time === undefined ? '' : `, ${time} s left`}` : air === 'waiting' ? `Number ${says.position} in the queue${time === undefined ? '' : `, your turn in ${time} s`}` : '';
+  if ($('air').textContent !== text) $('air').textContent = text;
+  $('air').hidden = !text;
+  document.title = text ? `${text} | ${title}` : title;
 }
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
 function restNote() {
@@ -427,6 +491,8 @@ async function start() {
       throw new Error(pong.blocked || 'Not started, your opponent did not answer. Try again.');
     }
     live = true;
+    told = null;
+    onAir();
     startedAt = counted = performance.now();
     onBox = 0;
     $('send').textContent = 'Stop sending';
@@ -446,9 +512,10 @@ async function start() {
 async function stop(error) {
   if (!live) return;
   live = false;
-  if (PUBLIC) hear(null); // the public page asks server.py only while it sends
+  if (PUBLIC) hear(told = null); // the public page asks server.py only while it sends
   pushSettings();
   pong.sends(false);
+  onAir();
   $('send').textContent = 'Send to the box';
   $('send').classList.remove('live');
   $('send').disabled = Boolean(pong.blocked);
@@ -492,6 +559,8 @@ async function checkServer() { // reload when the app's own files change
   try {
     const i = await (await fetch('/info')).json();
     scriptError = i.script_error || '';
+    $('scriptError').hidden = !scriptError;
+    $('scriptError').textContent = scriptError;
     hear(i.status);
     if (box !== i.box) { box = i.box; if (!live) idle(); }
     if (version && i.version !== version && !live && document.activeElement !== $('code')) location.reload();

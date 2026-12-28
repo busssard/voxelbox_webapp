@@ -5,6 +5,15 @@ const FRAME = 24000, PATIENCE = 5000; // bytes, and ms for one try to connect
 const AGAIN = [500, 1000, 2000, 4000, 8000]; // ms to wait before each new try, when the connection breaks while sending
 const plain = text => text.replace(/[^\x20-\x7e]/g, '').trim().replace(/\.$/, '').slice(0, 120); // words of the box
 
+// One answer to QUEUE as text, if the box sends it over this connection: counts and our own place, never the addresses of others.
+// The same as understand() in server.py.
+export function understand(text) {
+  const me = /^you are ([^\s,]+)/m.exec(text)?.[1], rows = [...text.matchAll(/^(\d{1,4}) (\S+) (.+)$/gm)], mine = rows.find(r => r[2] === me);
+  if (!me) return null;
+  const state = mine?.[3].split(',')[0], seconds = /\b(\d{1,5}) s\b/.exec(mine?.[3] ?? '')?.[1];
+  return { queue: rows.length, ...(mine && { position: +mine[1] }), ...(['active', 'waiting'].includes(state) && { state }), ...(seconds && { seconds: +seconds }) };
+}
+
 // Runs in engine.js. tell() gets { type: 'box', box } when frames may come, or { type: 'box', error, text } if it does not work at all,
 // then { type: 'sent', ... } like the answers of server.py, { type: 'again', text } when the connection broke and it tries again,
 // and { type: 'sendError', text } when it gives up. text is what the box says about it, often nothing.
@@ -35,6 +44,7 @@ export function openBox(tell, url = BOX, make = u => new WebSocket(u)) {
       begun = true;
       fresh = sent;
     };
+    mine.onmessage = e => { const status = typeof e.data === 'string' && understand(e.data.slice(0, 20000)); if (status && !ended) tell({ type: 'queue', status }); };
     mine.onclose = e => lost(plain(e.reason ?? ''), e.code);
     mine.onerror = () => setTimeout(lost, 100); // browsers tell the reason just after this
   }

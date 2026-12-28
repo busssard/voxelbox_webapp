@@ -42,8 +42,10 @@ try {
 } catch { canvas.remove(); names.remove(); } // no WebGL2, the picture stays
 
 // the lamp of the part you are reading is lit
-const links = new Map([...document.querySelectorAll('nav a')].map(a => [a.hash.slice(1), a]));
-const watch = new IntersectionObserver(list => {
-  for (const { target, isIntersecting } of list) if (isIntersecting) for (const [id, a] of links) a.toggleAttribute('aria-current', id === target.id);
-}, { rootMargin: '-30% 0px -69% 0px' });
-for (const id of links.keys()) watch.observe(document.getElementById(id));
+const links = [...document.querySelectorAll('nav a')], parts = links.map(a => document.querySelector(a.hash));
+const light = () => {
+  const now = Math.max(0, parts.findLastIndex(p => p.getBoundingClientRect().top < innerHeight * 0.35));
+  links.forEach((a, i) => { if (i === now) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+};
+addEventListener('scroll', light, { passive: true });
+light();

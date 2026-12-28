@@ -132,8 +132,8 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   b.pass(await sign(cat, drafts.here(true, s - 5, now() + 1, 4))); await until(() => second.boxQueue() === 4); await wait(1100);
   await page.here(true, s - 20, 7);
   check('the newest real queue counts, not the own one', await until(() => second.boxQueue() === 7) && await until(() => page.boxQueue() === 4), `${second.boxQueue()} and ${page.boxQueue()}`);
-  { const clock = Date.now, queue = []; for (const ahead of [28, 31]) { Date.now = () => clock() + ahead * 1000; queue.push(second.boxQueue()); Date.now = clock; }
-    check('it is believed for 30 seconds', queue[0] === 7 && queue[1] === undefined, String(queue)); }
+  { const clock = Date.now, queue = []; for (const ahead of [73, 76]) { Date.now = () => clock() + ahead * 1000; queue.push(second.boxQueue()); Date.now = clock; }
+    check('it is believed for 75 seconds', queue[0] === 7 && queue[1] === undefined, String(queue)); }
   await page.here(true, s - 20); await until(() => second.others().playing === 2);
   const clock = Date.now; let ahead = 44; Date.now = () => clock() + ahead * 1000;
   const early = second.others().playing; ahead = 46; const late = second.others().playing, gone = second.queue(0).sending; Date.now = clock;

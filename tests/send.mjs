@@ -1,6 +1,6 @@
 // node tests/send.mjs. The page sends straight to the box (static/box.js), here to a fake box on this computer with the rules of the real one.
 import { createServer } from 'node:net';
-import { openBox, BOX } from '../static/box.js';
+import { openBox, understand, BOX } from '../static/box.js';
 import { startBox, picture, wait, until, gaps, FRAME, RULE } from './box.mjs';
 
 let failed = 0;
@@ -18,6 +18,11 @@ async function steady(page, count, from = 0) { // like the clock in engine.js
   }
 }
 
+{
+  const q = understand('you are 1.2.3.4, active\n1 9.9.9.9 active, 14 s left\n2 1.2.3.4 waiting, 14 s until its turn\nOK\n');
+  check('the queue as text: own place, no addresses', JSON.stringify(q) === '{"queue":2,"position":2,"state":"waiting","seconds":14}', JSON.stringify(q));
+  check('not in the queue, or something else', JSON.stringify(understand('you are 1.2.3.4, not sending\nOK')) === '{"queue":0}' && understand('hello') === null);
+}
 check('the address is encrypted, otherwise browsers refuse it', BOX.startsWith('wss://'));
 { // alone, because it measures time
   const box = await startBox(), { news, page, last } = await open(box.url);
@@ -92,5 +97,20 @@ const tests = {
   },
 };
 await Promise.all(Object.entries(tests).map(([name, test]) => test().catch(e => check(name, false, e.stack))));
+{ // the real worker, last because it replaces WebSocket and fetch: when the box is not there, its frames have to go to server.py
+  const posted = [], said = [];
+  globalThis.onmessage = null;
+  globalThis.postMessage = m => said.push(m);
+  globalThis.WebSocket = class { constructor() { setTimeout(() => this.onclose({ code: 1006, reason: '' })); } close() {} };
+  globalThis.fetch = async (url, { body }) => { posted.push([url, body.length]); return { ok: true, text: async () => '{"sent":1}' }; };
+  await import('../static/engine.js');
+  const say = data => globalThis.onmessage({ data });
+  say({ type: 'code', code: 'function voxel() { return [1, 1, 1]; }' });
+  say({ type: 'box', on: true });
+  await until(() => said.some(m => m.type === 'box'));
+  say({ type: 'set', values: { sending: true, server: 'http://helper', run: 1 } });
+  check('no box: the frames go to server.py', said.some(m => m.type === 'box' && m.error) && await until(() => posted.length > 3) && posted.every(([url, size]) => url === 'http://helper/frame' && size === FRAME), `${posted.length} frames`);
+  say({ type: 'set', values: { sending: false } });
+}
 console.log(failed ? `${failed} FAILED` : 'all passed', `${(performance.now() / 1000).toFixed(1)} s`);
 process.exit(failed ? 1 : 0);

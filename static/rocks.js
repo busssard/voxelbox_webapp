@@ -100,13 +100,14 @@ function fill(o, x, y, deep) {
     }
     return Math.min(1, most);
   }
-  if (o.ring) return clamp(1.1 - Math.abs(dist(x, y, 0, o.x, o.y, 0) - o.ring)) * clamp(1.4 - Math.abs(deep));
+  const layer = clamp(1.2 - Math.abs(deep)) ** 0.45; // a flat thing between two layers lights both, together as bright as one, so it does not flicker while it flies
+  if (o.ring) return clamp(1.1 - Math.abs(dist(x, y, 0, o.x, o.y, 0) - o.ring)) * layer;
   const inside = o.long && deep > 0.5, [gx, gy, w, h] = o.gap; // behind the mouth of a tunnel
   const left = x - gx - (inside ? Math.round(o.bend[0] * deep) : 0), top = y - gy - (inside ? Math.round(o.bend[1] * deep) : 0);
   if (left >= 0 && left < w && top >= 0 && top < h) return 0;
   const rim = left >= -1 && left <= w && top >= -1 && top <= h;
-  tone = rim && !(inside && Math.floor(deep - 0.5) % 3) ? 1 : 0.4; // a bright edge, and ribs in the tunnel
-  return !inside ? clamp(1.4 - Math.abs(deep)) : rim && deep < o.long ? 1 : 0;
+  tone = !rim ? 0.4 : inside ? 0.65 + 0.25 * Math.cos(deep * 1.05) : 1; // a bright edge, and soft ribs in the tunnel, never more than two per second
+  return !inside ? layer : rim && deep < o.long ? 1 : 0;
 }
 
 // flying
