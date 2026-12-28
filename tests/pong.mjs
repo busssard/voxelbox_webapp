@@ -11,7 +11,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
 const until = async (test, ms = 4000) => { const end = Date.now() + ms; while (!test() && Date.now() < end) await wait(10); return Boolean(test()); };
 const { PATTERNS } = await import(dir + '/patterns.js');
 const { createPairing, readCall, isSdp } = await import(dir + '/pair.js');
-const { readFast, readSay, limiter, STUN, WIN } = await import(dir + '/peer.js');
+const { readFast, readSay, goesOn, limiter, STUN, WIN } = await import(dir + '/peer.js');
 const { connect, sign, readEvent, newSecret, drafts, seal, unseal } = await import(dir + '/online.js');
 const { schnorr, etc } = await import(dir + '/secp256k1.js');
 let seed = 1;
@@ -21,7 +21,7 @@ const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483
 const { code } = PATTERNS.find(p => p.id === 'pong'), DT = 1 / 30, clock = { now: 0 }, spoken = [];
 const maths = Object.create(Math, { random: { value: random } });
 const digits = text => [...String(text)].flatMap((c, i) => [i * 7, i * 7 + 1].map(x => [x, 5 + c.charCodeAt(0) % 10])); // a stand in, the real ones are checked in test.mjs
-const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, hear, fly, pads, ball, FAST, MOVE,
+const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, aim, hear, fly, pads, ball, FAST, MOVE,
   get: () => ({ points, phase, lit, side, role, off, auto, lead }), enter };`);
 const make = (tell = () => {}) => build((x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), text => spoken.push(text), digits, tell, { now: () => clock.now }, maths);
 const put = (g, p, v) => { g.enter('play'); g.ball.p.splice(0, 3, ...p); g.ball.v.splice(0, 3, ...v); };
@@ -38,6 +38,9 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
     wrong += g.ball.p.some((c, a) => a < 2 && (c < 1 - 1e-9 || c > 18 + 1e-9)) || Math.abs(speed(g) - Math.hypot(...v)) > 1e-9;
   }
   check('never leaves through the four sides', !wrong, '20000 random flights, always the same speed');
+
+  const tones = [[[9, 17, 9], [0, 10, 0]], [[9, 2, 9], [0, -10, 0]], [[17, 9, 9], [10, 0, 0]], [[9.5, 9.5, 17], [0, 0, 10]]].map(([p, v]) => { Object.assign(g.pads[1], { x: 9.5, y: 9.5 }); g.ball.tone = 3; put(g, p, v); g.fly(0.2); return g.ball.tone; });
+  check('a new colour at the bottom and at the top, not at the sides and the paddles', tones.join() === '0,0,3,3');
 
   Object.assign(g.pads[1], { x: 9.5, y: 9.5 });
   put(g, [9.5, 9.5, 17], [0, 0, 10]); const missed = g.fly(0.1);
@@ -81,6 +84,33 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
   g.hear({ role: 'host' }); const host = face(); g.hear({ role: 'guest' }); const guest = face(); g.hear({ cube: true }); const box = face();
   check('numbers face the own side, and the front when they go to the box', host === 'front' && guest === 'back' && box === 'front');
 }
+{ // two players on one device
+  const told = [], g = make(m => told.push(m)), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); }, xs = () => g.pads.map(p => p.x), ys = () => g.pads.map(p => p.y);
+  g.hear({ role: 'both' }); run(1);
+  g.key('right', 1); g.key('up', 2); run(5); const [a, b] = [xs(), ys()]; g.release('right', 1); run(5); const c = [xs(), ys()];
+  check('both steer at the same time, each the own paddle', a[0] > 11 && a[1] === 9.5 && b[0] === 9.5 && b[1] < 7 && c[0][0] === a[0] && c[1][1] < b[1]);
+  g.release('up', 2); g.key('right', 2); run(5); check('right is right for the one behind the box too', xs()[1] < 9.5); g.release('right', 2);
+  g.aim({ x: 0, y: 1 }, 1); g.aim({ x: 0, y: 0 }, 2); const from = xs()[0]; run(1); const step = from - xs()[0]; run(60);
+  check('positions from 0 to 1, seen by each player', String([xs(), ys()]) === '2.5,16.5,16.5,2.5' && step > 0 && step <= g.MOVE * 1.5 * DT + 1e-9, `at most ${(step / DT).toFixed(0)} LEDs per second`);
+  g.aim({ y: 0.5 }, 1); run(60); check('one of the two is enough, and nonsense is ignored', String(g.pads[0].x + ',' + g.pads[0].y) === '2.5,9.5' && (g.aim({ x: 7, y: NaN }, 1), run(10), g.pads[0].x === 2.5));
+  g.key('right', 1); run(3); check('a key takes over from a position', g.pads[0].x > 2.5); g.release('right', 1);
+  check('the page hears where the paddles are', ['0.00,0.50', '0.00,0.00'].every((want, i) => { g.aim({ x: 0, y: i ? 0 : 0.5 }, i + 1); run(60); return told.at(-1).aims[i].x.toFixed(2) + ',' + told.at(-1).aims[i].y.toFixed(2) === want; }));
+  g.enter('over'); g.key('left', 2); run(1); const early = g.get().phase; run(60); g.key('left', 2); const held = g.get().phase; g.release('left', 2); g.key('left', 2);
+  check('a new game begins with a new key press, not with one from the last ball', early === 'over' && held === 'over' && g.get().phase === 'count');
+}
+{ // against the computer on the box: a real game from the start, with numbers for everybody around it
+  const g = make(), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); }, readable = () => { // from the front or from the back: the brightest layer is the one to read
+    let top = [0, 0]; for (const [i, c] of g.get().lit) if (Math.max(...c) > top[1]) top = [i, Math.max(...c)]; return Math.floor(top[0] / 400) < 10 ? 'front' : 'back'; };
+  run(100); const demo = g.get().auto; g.hear({ cube: true }); run(1);
+  check('sending begins a game against the computer', demo && !g.get().auto && g.get().phase === 'count' && String(g.get().points) === '0,0' && readable() === 'front', spoken.at(-1));
+  while (g.get().phase !== 'play') run(1);
+  run(5); const p = String(g.ball.p), before = String(g.get().points); g.hear({ cube: false }); g.hear({ cube: true });
+  check('stopping and sending again does not disturb it', g.get().phase === 'play' && String(g.ball.p) === p && String(g.get().points) === before);
+  Object.assign(g.pads[1], { x: 2.5, y: 2.5 }); put(g, [17, 17, 17], [0, 0, 11]); while (g.get().phase === 'play') run(1);
+  run(5); const first = readable(); run(50);
+  check('the score shows to the front, then to the back', g.get().phase === 'point' && first === 'front' && readable() === 'back');
+  check('whoever was sending goes on in a game for two, never both', [[0, 0], [1, 0], [0, 1], [1, 1]].map(s => goesOn(...s)).join() === ',host,guest,host');
+}
 { // keys
   const g = make(), walk = (n = 10) => Array.from({ length: n }, () => { g.frame(0, DT); return { ...g.pads[g.get().side] }; });
   g.key('right'); const steps = walk().map((p, i, a) => p.x - (i ? a[i - 1].x : 9.5));
@@ -103,7 +133,7 @@ for (const [name, delay, jitter, loss] of [['a fast line', 0.005, 0.005, 0], ['6
     if (got && random() >= loss) line.push({ to: 1 - i, at: clock.now + (delay + random() * jitter) * 1000, got });
   }));
   sides[0].hear({ role: 'host' }); sides[1].hear({ role: 'guest' });
-  let late = 0, differ = 0, jumps = 0, frames = 0, last = null, sum = 0, most = 0;
+  let tones = 0, plays = 0, late = 0, differ = 0, jumps = 0, frames = 0, last = null, sum = 0, most = 0;
   while (frames < 30 * 600 && sides.some(s => s.get().phase !== 'over')) {
     clock.now += 1000 / 30; frames++;
     for (const m of line.filter(m => m.at <= clock.now)) { line.splice(line.indexOf(m), 1); sides[m.to].hear(m.got); }
@@ -114,13 +144,14 @@ for (const [name, delay, jitter, loss] of [['a fast line', 0.005, 0.005, 0], ['6
       g.frame(clock.now / 1000, DT);
     });
     const [h, g] = sides.map(s => s.get());
-    late = String(h.points) === String(g.points) ? 0 : late + 1; differ += late > 10;
+    late = String(h.points) === String(g.points) ? 0 : late + 1; tones += h.phase === 'play' && sides[0].ball.tone !== sides[1].ball.tone; plays += h.phase === 'play'; differ += late > 10;
     const p = g.phase === 'play' ? sides[1].ball.p.map((v, a) => v + g.off[a]) : null;
     jumps += Boolean(p && last && Math.hypot(...p.map((v, a) => v - last[a])) > 3); last = p;
     const gap = Math.hypot(sides[0].pads[1].x - sides[1].pads[1].x, sides[0].pads[1].y - sides[1].pads[1].y); sum += gap; most = Math.max(most, gap);
   }
   const [h, g] = sides.map(s => s.get());
   check(`a whole game over ${name}`, !bad && h.phase === 'over' && g.phase === 'over' && String(h.points) === String(g.points) && !differ, `${h.points.join(' to ')} on both sides after ${Math.round(frames / 30)} s`);
+  check('both see the ball in the same colour', tones / plays < 0.12, `${(100 - 100 * tones / plays).toFixed(1)} % of the time, the guest is a moment ahead`);
   check('the ball hardly jumps for the guest', jumps <= 4, `${jumps} jumps of more than 3 LEDs in ${frames} frames, the guest shows the ball ${Math.round(g.lead * 1000)} ms ahead`);
   check('the paddle of the guest follows at the host', sum / frames < 2.5, `${(sum / frames).toFixed(2)} LEDs behind on average, ${most.toFixed(1)} at most`);
 }
@@ -211,13 +242,13 @@ function world(keys, { delay = [0.05, 0.4], loss = 0, twice = 0.2 } = {}) {
   const passed = Object.keys(refused).filter(k => readCall(refused[k]) !== null);
   check('refuses wrong calls', !passed.length && isSdp(SDP()) && !('more' in readCall({ ...offer(SDP()), more: 1 })), passed.join(', ') || Object.keys(refused).join(', '));
   const pad = { n: 5, at: 1000, x: 9.5, y: 3, dx: 1, dy: 0 }, state = { ...pad, echo: 900, phase: 'play', left: 0, points: [1, 2], p: [1, 2, 3], v: [4, -5, 11] }, fast = (m, host) => readFast(typeof m === 'object' && !(m instanceof ArrayBuffer) ? JSON.stringify(m) : m, host);
-  check('right messages of a game are read', fast(pad, false)?.x === 9.5 && fast(state, true)?.points[1] === 2 && !['role', 'hold', 'cube', 'again'].some(k => k in fast({ ...state, role: 'host', hold: true, cube: true, again: true }, true)), 'without the words only the page may say');
+  check('right messages of a game are read', fast(pad, false)?.x === 9.5 && fast(state, true)?.points[1] === 2 && fast({ ...state, tone: 2 }, true).tone === 2 && fast({ ...state, tone: 'red' }, true).tone === 0 && !['role', 'hold', 'cube', 'again'].some(k => k in fast({ ...state, role: 'host', hold: true, cube: true, again: true }, true)), 'without the words only the page may say');
   const wrong = [[{ ...pad, x: 25 }], [{ ...pad, x: '9' }], [{ ...pad, x: null }], [{ ...pad, dx: 5 }], [{ ...pad, n: 0.5 }], [{ ...pad, n: -1 }], [{ x: 1, y: 1 }], ['null'], ['[]'], ['{'], ['"x"'], ['{"n":1e999}'], [' '.repeat(500) + JSON.stringify(pad)], [new ArrayBuffer(8)],
     [pad, true], [{ ...state, phase: 'won' }, true], [{ ...state, points: [1, 8] }, true], [{ ...state, points: [1, 1.5] }, true], [{ ...state, points: [1] }, true], [{ ...state, points: { 0: 1, 1: 1, length: 2 } }, true], [{ ...state, p: [1, 2, 300] }, true], [{ ...state, v: [1, 2, 1e6] }, true], [{ ...state, v: [1, 2, null] }, true], [{ ...state, left: 99 }, true], [{ ...state, echo: 'x' }, true]];
   const taken = wrong.filter(([m, host]) => fast(m, Boolean(host)) !== null).map(w => JSON.stringify(w));
   check('refuses wrong messages of a game', !taken.length, taken.join(' ') || `${wrong.length} of them: outside the box, wrong types, impossible score, too long, not JSON`);
   const says = ['{"box":"mine"}', '{"box":1}', '{"away":"yes"}', '{"again":1}', '{"hello":5}', '{}', 'null', '5', 'x', '{"bye":' + ' '.repeat(300) + 'true}'].filter(t => readSay(t) !== null);
-  check('refuses wrong words', !says.length && readSay('{"box":""}').box === '' && readSay('{"bye":true}').bye, says.join(' '));
+  check('refuses wrong words', !says.length && readSay('{"box":""}').box === '' && readSay('{"bye":true}').bye && readSay('{"hello":"a"}').sends === false && readSay('{"hello":"a","sends":1}').sends === false && readSay('{"hello":"a","sends":true}').sends, says.join(' '));
   let t = 0, read = 0; const may = limiter(60, () => t); for (let i = 0; i < 5000; i++) { t += 1; read += may(); }
   check('reads only so many messages', read > 300 && read < 430, `${read} of 5000 in 5 s`);
 }

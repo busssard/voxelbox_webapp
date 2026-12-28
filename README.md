@@ -11,7 +11,11 @@ It needs Python 3.9 or newer and a browser with WebGL2, nothing to install. The 
 
 ## Public page
 
-Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp/ (`.github/workflows/pages.yml`), after the tests pass. Simulating, Snake and 3D files work there without installing anything. A website cannot send UDP, so sending to the box goes through `server.py` on the visitor's own computer, which accepts only its own page and this public page. Chrome and Firefox ask the visitor for permission once. On Android the same line runs in Termux (not tested on a real phone yet). iPhones and iPads cannot send.
+Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp/ (`.github/workflows/pages.yml`), after the tests pass. Everything works there without installing anything, sending to the real box too, also on phones.
+
+**Straight to the box.** "Send to the box" opens an encrypted WebSocket to `wss://voxelbox.coderdojo.red:5007` and sends 30 frames per second. Nothing is contacted before that press. If the connection breaks, the page tries again after 0.5, 1, 2, 4 and 8 seconds. On a slow network it leaves frames out instead of falling behind. When you stop, it sends one dark frame and closes the connection. `static/box.js` is the only file that knows this address.
+
+**The second way.** If the box cannot be reached like that, the page looks for `server.py` on the visitor's own computer, which accepts only its own page and this public page, and explains how to start it. Chrome and Firefox ask the visitor for permission once. On Android the same line runs in Termux (not tested on a real phone yet). iPhones and iPads cannot do that. A page that comes from `server.py` itself always sends through it.
 
 ## What it does
 
@@ -19,18 +23,23 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors or five gliders. When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
-* **Pong** in 3D for two players on two computers or phones, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
-* **Text**: type a text of up to 60 characters and it appears in the box at once. It runs around the four sides like a news ticker (readable from every side), across the front, or comes letter by letter from the back to the front. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
-* **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
+* **Pong** in 3D for two players on two computers or phones, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
+* **Sandbox**: pour sand, water, lava, seeds and more into a world of 20 x 20 x 20 cells and watch what they do to each other. See [Sandbox](#sandbox).
+* **Text**: type a text of up to 60 characters and it appears in the box at once. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. A word with more than about 5 letters does not fit on one side, then the text runs like a news ticker. **On the front**: the whole text stands still if it fits in two rows, otherwise it runs. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
+* **Camera**: your face in the cube, live and in relief, like a mirror. Or everything that is near the camera, cut out by its distance. See [below](#camera).
+* **MIDI controllers**: play Snake and Pong with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
+* **Live from a script**: write Python in the page and see it at once, see [Python in the page](#python-in-the-page). Any script on your computer that sends to `127.0.0.1:5005` is shown too, and wins over the window while it sends. Both are passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 
 ## Add a preset
 
-Every design goes into `static/patterns.js`: one entry with `id`, `name` and `code`. The code defines `voxel(x, y, z, t)` and returns `[red, green, blue]` from 0 to 1, or nothing for off. x runs left to right, y top to bottom, z front to back. `digits(text)` returns the LEDs of a filled number as a list of `[x, y]`, centred on the front, for up to four digits or ':'.
+Every design goes into `static/patterns.js`: one entry with `id`, `name` and `code`. The code defines `voxel(x, y, z, t)` and returns `[red, green, blue]` from 0 to 1, or nothing for off. x runs left to right, y top to bottom, z front to back. `sandbox(materials, reactions, start)` returns the world of the Sandbox. `digits(text)` returns the LEDs of a filled number as a list of `[x, y]`, centred on the front, for up to four digits or ':'.
 
-`letters(text)` draws any text, 20 LEDs high and as large as it fits. It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). The text is drawn once and kept, so it can be called in every frame.
+`letters(text, high, broad)` draws any text, `high` LEDs high (20 if left out). It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). Instead of a colour, `at` also takes a function that gets the number of the letter and returns its colour. Up to 12 LEDs it uses the small capitals in `static/letters.js`, there `broad` is the width of a letter, 3 or 4 LEDs. Larger letters come from BabelSans Bold. A text is drawn once and kept, so it can be called in every frame.
 
-Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Both are optional. Code that mentions `'space'` also gets the Space bar.
+Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Code that mentions `'space'` also gets the Space bar. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
+
+A MIDI controller works in every preset that has `key(name)`, without anything to add. Knobs and faders also send places: a preset that defines `aim({ x, y }, player)` gets them, from 0 left to 1 right and from 0 top to 1 bottom, one of the two may be missing.
 
 A preset can have its own settings in `options`. The code reads for example `options.wrap` whenever it needs it, so a change works at once and nothing restarts. The page remembers it, and shows a setting only while the code uses it.
 
@@ -39,6 +48,7 @@ A preset can have its own settings in `options`. The code reads for example `opt
 | none | checkbox | | `{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }` |
 | `'text'` | text field | `max` characters, `hint` in the empty field | `{ id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' }` |
 | `'choice'` | list to choose from | `choices`, pairs of value and name | `{ id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'Across the front']], default: 'around' }` |
+| `'slider'` | slider with its value | `min`, `max`, `step` (1 if left out), `unit`, `names` for special values | `{ id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, unit: 'LEDs', names: { 6: 'automatic' }, default: 6 }` |
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
 
@@ -57,6 +67,97 @@ Bays looked for rules that have a glider and do not grow forever ([Candidates fo
 
 A world that is still busy after 600 generations also has to go. There are never more than 6 generations per second, whatever the speed slider says, so that nothing flashes more than 3 times per second. To try your own rule, change the numbers in `RULES` in the code.
 
+## Python in the page
+
+The tile "Live from a script" has a code window with Python, made for people from 13 on. The page [Code the cube](https://busssard.github.io/voxelbox_webapp/learn.html) (`static/learn.html`) teaches it step by step, from one lamp to snow. It is linked in the tile and can be printed.
+
+* The program defines `voxel(x, y, z, t)` and returns three numbers from 0 to 255, or nothing for off. `frame(t)` is optional and runs once before each picture. `distance(x, y, z, a, b, c)`, `rainbow(h, light)`, everything from `math`, and `random` and `randint` are already there.
+* **Mistakes** are explained in plain words, and the line is marked. The last version that worked keeps running. A program that never ends is stopped after 3 seconds, one that needs more than 100 MB of memory gets an error, and one that is too slow for the box (100 ms per picture) is told so.
+* **Nothing gets lost.** Before an example replaces a program of your own, it goes on the list "My own programs" in the browser's storage.
+* **Keys:** Tab and Shift+Tab move lines, Ctrl+Z also takes back a loaded example. Escape and then Tab leaves the window.
+* **"Save as a file"** gives a program for normal Python 3 that sends to `server.py`, or with `python3 my_visual.py voxelbox.coderdojo.red` straight to the box.
+* `./?example=sea` opens the app with this example.
+
+Inside runs [MicroPython](https://micropython.org) in the engine's worker (`static/python.js`). It is loaded only when the tile is used: 560 KB, about 230 KB compressed. There is one for all programs, because two at the same time crashed the browser tab. An empty program takes about 7 ms per picture on a laptop, the examples 8 to 35 ms.
+
+**Add an example:** one entry in `static/examples.js` with `id`, `name`, `code`, and `answer` for the task on the learning page. It is then in the list of the app and in the test, which runs it in the page's Python and in normal Python and compares every LED. For the learning page, copy a section in `static/learn.html`, put the `id` into `data-code`, `data-answer` and the link, and add a picture to `static/learn/`. The code on that page always comes from `static/examples.js`, the test fails if an example is missing there.
+
+## Camera
+
+Press "Start camera". There are two ways to use it, and next to the camera picture a second one shows the depth: near is pink, far is cyan. With "Paint: Depth in colours" the cube gets these colours too.
+
+* **My face**: look into the camera. The page follows the largest face and builds a relief from it: the nose comes forward, and when you turn, tilt or nod, the head in the cube does the same, mirrored. Eyes, brows and mouth are drawn larger and with more contrast than they are, uneven light on the face is evened out, and hair and outline come from the picture. Skin keeps its own colour and brightness: only the exposure of the room is corrected, measured on the whole picture. Very dark skin is shown a little lighter, or its LEDs would look like switched off. Without a face the cube fades to dark.
+* **Everything near**: people, hands and things, whatever is near stands in front, what is farther away lies deeper, and beyond a limit it is dark. "Depth of the room" moves this limit. The picture slowly follows what is near, so that it fills the cube.
+
+**Pictures stay on the device.** They go from the camera to a worker of the same page and are gone after that. Nothing is saved, nobody is recognised or compared, and only the colours of the 8000 LEDs go to the cube, when you press send. No other website is asked while it runs, except that a local page without its own copy of the files takes them from the public page.
+
+| | My face | Everything near |
+|---|---|---|
+| Finds | 478 points in 3D (MediaPipe Face Landmarker) and the hair (Selfie Segmenter) | how near each pixel is (Depth Anything V2 Small, with ONNX Runtime) |
+| Loads at the first start | 8 MB, later from the browser's storage | 26 MB, or 35 MB if the graphics chip has no half precision |
+| Runs on | processor | graphics chip through WebGPU, else processor |
+| Files | `static/face-worker.js`, `static/face.js` | `static/near-worker.js`, `static/near.js` |
+| Time per picture | 17 ms for the points, 5 ms to cut out the head, 9 ms for the hair (every second picture), 1 ms for the relief: 30 per second | 37 ms for the depth, 6 ms to cut, 5 ms for the relief: 21 per second. Without WebGPU 240 ms for the depth: 4 per second |
+
+Measured in Chromium on a laptop (Core i7-12700H with its Intel graphics, camera at 640 x 480). With all processor cores busy with other work it was 15 and 9 per second. Type `cameraTimes` in the browser's console to see the numbers of your own device. The depth model gets a picture of 196 x 196 pixels: 97 % of the cells of a drawn person came out right (95 % with 140 pixels in 30 ms, all with 252 pixels in 52 ms or more). The depth of a still person with camera noise stayed within 0.8 LEDs over 8 seconds, averaged over the cells. Both ways give a colour and a depth for each of the 20 x 20 LEDs of the front, `static/relief.js` shows them and glides between two pictures.
+
+**What does not work**: a face has to be near, at least about an eighth of the width of the picture (1 m in front of the test camera). Turned by 70 degrees or nodding by 45 it is lost. The depth is only nearer and farther, not centimetres, and flat pictures of things can fool it. A tab in the background gets no camera pictures, so the cube goes dark there. Tested with drawn scenes in Chromium, the face also once with a real camera, but not in Firefox or Safari and not measured on a phone.
+
+The files are not in the repo. The workflow downloads them in fixed versions, checks their SHA-256 and publishes them with the page. The local page takes them from there too, or from its own copy after `node scripts/get-camera-files.mjs`. The list is `static/camera-files.js`. MediaPipe stays at version 0.10.35, because from 1.0.0 on it reports its use to Google.
+
+## Play with a MIDI controller
+
+Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The browser asks once, the page remembers it and connects by itself next time. Devices can be plugged in and out at any time. The line below the name of the device shows what you just moved and what it does.
+
+| Browser | MIDI |
+|---|---|
+| Chrome, Edge, Opera on a computer | yes |
+| Chrome, Samsung Internet on Android | should work with a USB adapter, not tested on a phone yet |
+| Firefox on a computer | yes, but Firefox wants a small add-on for each page, which it offers itself. Without a device plugged in it says no by itself |
+| Firefox on Android | no |
+| Safari, and every browser on iPhone and iPad | no |
+
+**Korg nanoKONTROL2**, the one the people of the VoxelBox use. It has to be in its CC mode: hold SET MARKER and CYCLE while you plug it in, it remembers that.
+
+| Control | What it does |
+|---|---|
+| Marker ◀, Stop, Play, Record | player 1 up, left, down, right. They lie like the arrow keys of a computer |
+| Knob 1, fader 1 | paddle of player 1: left and right, up and down |
+| M 7, R 6, R 7, R 8 | player 2 up, left, down, right |
+| Knob 8, fader 8 | paddle of player 2 |
+| Cycle | pause |
+| Fader 2, 3, 4 | speed, brightness, colour |
+| Fader 5, 6 | size and turns per minute of a 3D model |
+| Knob 5, 6, 7 | turn, tilt, roll a 3D model, in steps of 5 degrees |
+| Track ◀ ▶ | the pattern before, the next one |
+| S 1 to 8, then M 1 to 5, then R 1 to 5 | the patterns in the order of the page |
+
+**Every other device**
+
+| Control | What it does |
+|---|---|
+| Keys C, D, E and the black ones between them | left, down, right and up. Below middle C for player 1, from middle C on for player 2 |
+| Key G | pause |
+| Pads 36 to 51 on channel 10, four in a row from the bottom left | the first three of the bottom row are left, down, right, the second one of the row above is up, the fourth is pause. The two rows above that are the same for player 2 |
+| Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | paddle left and right, paddle up and down, speed, brightness, colour, size, and the paddle of player 2 |
+| Pitch wheel | paddle up and down |
+| Program 1, 2, 3 | the patterns in the order of the page |
+
+**Assign a control.** Choose in the list what it should do, then move a knob or press a key. In brackets the list shows which controls do it already. "Switch a control off" is at the end of the list. This is saved in the browser for this device, "Back to the default layout" undoes all of it.
+
+**Two players.** With one device each player has one half of it. As soon as a second one is used, the first belongs to player 1 and the second to player 2. The list next to the name of the device changes that. Whoever plays alone can use both halves.
+
+**Good to know**
+
+* A fader that stands somewhere else than the setting on the page does not jump there, it glides there in a third of a second. The paddles of Pong go straight to their place, one and a half times as fast as with keys.
+* Tested in Chromium with a simulated device. A real nanoKONTROL2 was found and opened there, but nobody has moved its controls yet. Not tested in Firefox.
+* However many messages arrive, everything changes at most once per picture.
+* Knobs that turn without an end and send steps instead of places do not work, and the fine half of 14 bit controls is ignored. The page sends nothing to the device, so its lights stay as they are.
+* While two people play Pong the buttons for patterns do nothing, so nobody ends the game by accident.
+* Where the numbers come from: Korg's manuals do not list the factory numbers. The ones here are the same in two independent programs, [NanoKontrol2 for SuperCollider](https://github.com/davidgranstrom/NanoKontrol2) and [Overtone](https://github.com/overtone/overtone/blob/master/src/overtone/device/midi/nanoKONTROL2.clj), and faders, knobs, S, M and R are the same in `util/KorgKontrol2.py` of the VoxelBox repo. That one has 113 to 118 for the transport buttons, those work too.
+
+`static/midi.js` knows about MIDI, it is loaded when somebody opens the panel or has connected a device before. The games know nothing of it: everything goes through `input(player, what, down)` in `static/app.js`.
+
 ## Players, queue and leaderboard
 
 The corner of the picture shows how many people are in the queue for the real box. Below the settings are the players and the leaderboard of Snake. There is no server of our own behind it: the page uses several public [Nostr](https://github.com/nostr-protocol/nips) relays at the same time, which are free servers run by other people. If one fails, the others are enough.
@@ -66,7 +167,7 @@ The corner of the picture shows how many people are in the queue for the real bo
 * **Identity:** a random key in the browser's storage. Whoever clears it starts as a new player.
 * **Two boards**, with and without walls. A game counts as without walls if the option was on at any moment. Games below normal speed, and games with changed Snake code, do not count.
 * **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665, then the box is full), a sensible date and a clean name. It is a board among friends, not proof.
-* **The queue** is the real one if `server.py` runs on your computer and the box answers, see below. Everybody else, for example on a phone, sees the number that another visitor's page passes on, if one said it within the last 30 seconds. It cannot be checked, so only whole numbers from 0 to 200 count. If nobody tells, the page counts everyone who sends to the box from this page, whatever pattern they send, in the order they started. People who send in another way are missing then, so that number is only a guide.
+* **The queue** is the real one if `server.py` runs on your computer and the box answers, see below. Everybody else, for example on a phone, sees the number that another visitor's page passes on, if one said it within the last 75 seconds. Every open page that knows the number passes it on. Without it the corner says how many are "sending from this page". It cannot be checked, so only whole numbers from 0 to 200 count. If nobody tells, the page counts everyone who sends to the box from this page, whatever pattern they send, in the order they started. People who send in another way are missing then, so that number is only a guide.
 * Relays return the newest entries, not the best. Each is asked for the last 250 per board, so with many more players old good scores can drop out.
 
 The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 38512 (scores) and 27078 (signs of life, and finding an opponent for Pong) without login. 38512 is a free number of our own, not in the [registry of kinds](https://github.com/nostr-protocol/registry-of-kinds) in December 2026. Changing the constant `SCORE` starts an empty board.
@@ -94,6 +195,12 @@ you are 178.197.184.112, not sending          sharing: on
 OK                                            OK
 ```
 
+## Two players on one device
+
+"Two players on this device" splits the picture: each player sees the box from behind the own paddle, orange left and blue right. Orange plays with W A S D, blue with the arrow keys, both at the same time. On a phone or tablet each player drags a finger on the own half. In portrait format the halves lie above each other and the upper one is turned, so two people can sit opposite each other with the device in between. Nothing goes over a network. The game can be sent to the box like every other preset, the figures there turn to the front and to the back.
+
+All controls go through one function, `input(player, what, down)` in `static/app.js`: directions that are pressed and let go, or a position from 0 to 1. Other devices can use it too. A finger, a mouse or any other position moves the paddle at up to 24 LEDs per second, keys at 16.
+
 ## Pong against someone else
 
 "Look for an opponent" is the only press. Whoever waits is paired with somebody else who waits, both see 3, 2, 1, and the game begins. Each player sees the box from behind the own paddle, orange in front, blue at the back.
@@ -108,7 +215,7 @@ OK                                            OK
 * The opponent can learn your IP address, and you theirs. The page says so next to the button.
 * Two STUN servers, `stun.cloudflare.com:3478` and `stun.l.google.com:19302`, tell the browser its own public address. They see that address and nothing of the game. They are the list `STUN` in `static/peer.js`.
 
-**On the box.** Only a game between two players can be sent, from the countdown on, never the search and never practice. The box alternates between senders, so only one of the two can send: the host decides, the button of the other one is off until the first one stops. If somebody leaves, sending ends after 5 seconds, and 20 seconds after a finished game. The score stands in the box as solid figures, four LEDs deep, for 3 seconds after every point: first readable from the front, then from the back. The final score turns to all four sides. A page that does not send always shows the figures the right way round for its own player.
+**On the box.** A game against the computer can be sent like every other preset. If nobody plays yet, "Send to the box" begins one, so the box never shows the computer against itself or the search. Of two players only one can send, because the box alternates between senders: the host decides, the button of the other one is off until the first one stops. Whoever sends a game against the computer while looking goes on sending when an opponent is found, now with the real game. If both were sending, the host goes on and the other page stops. After a game between two people sending goes on too, 5 seconds later with a new game against the computer, until the player stops it or the time is over. The score stands in the box as solid figures, four LEDs deep, for 3 seconds after every point: first readable from the front, then from the back. The final score turns to all four sides. A page that does not send always shows the figures the right way round for its own player.
 
 **What does not work**
 
@@ -120,9 +227,40 @@ OK                                            OK
 
 `static/pair.js` is the pairing without any network, `static/peer.js` the direct connection and the check of its messages, `static/pong.js` the bar below the picture. A preset talks to the other player with `tell(data)` and `hear(data)`.
 
+## Sandbox
+
+**Pouring.** Choose a material and hold the mouse or a finger on the box. What falls comes down from the top onto the place you point at, on the floor or on whatever lies there. Fire, steam and smoke start right at that place, because they rise. The coloured patch on top and the white light below show where it goes. As long as you hold still, the place stays the same, also when the pile grows. To turn the view, drag beside the box, or use two fingers. The box itself shows the same picture.
+
+* By keys: arrow keys or W A S D move the place, Space pours, P pauses. "Keys" shows them on the screen.
+* Three brush sizes, an eraser, and up to four taps that go on pouring when you let go. Press on a tap again to close it.
+* "Shake" throws up everything loose, "Turn over" turns the world like an hourglass, "Pause" and "One step" let you look closely. While it is paused you can still pour.
+* On a phone, "Tilt the device" lets everything flow to where the phone leans. How you hold it when you press the button counts as upright. Tested only with simulated sensors.
+* Three worlds to start with: a volcano in the sea, a rainy garden, and an hourglass that turns itself over. The world stays while you look at another pattern, until the page is closed.
+* Twelve materials are there from the beginning, nine more come out when others meet. Press a question mark for a hint.
+
+**Add your own material.** Choose the Sandbox, open "Edit the code", and write one line into the first list:
+
+```js
+honey: { name: 'Honey', is: 'liquid', weight: 14, slow: 0.9, tint: [1, 0.6, 0] },
+```
+
+It appears in the palette while you type, and the world goes on. Then say in the second list what happens when it touches something else: the two materials, what each of them becomes, how fast (up to 100), and, if you like, what else comes out.
+
+```js
+['honey', 'water', 'nothing', 'water', 10],         // honey dissolves in water
+[hot, 'honey', 'same', 'sand', 5, 'smoke'],         // heat turns it into sugar
+```
+
+`same` stays what it is, `nothing` is an empty cell, `edge` are the walls of the box, and `hot` stands for fire, embers, lava and bang together. The words you can use for a material (weight, slow, lasts, becomes, glow, clear, drinks, pushes, tip) are explained above the lists. To keep a material for everybody, change `static/patterns.js`. The starting worlds are in `static/worlds.js`.
+
+**How it works.** 30 times per second every cell has its turn, layer by layer from below, in a new random order each time, so nothing drifts to one side. Cells only change places, or change in one of the ways in the list, so nothing gets lost by accident. Surfaces are bright and the inside of a pile is dim, so that a full box can still be looked into. `static/sandbox.js` is the world and knows nothing about the page. All that people do reaches it as plain messages with the name of a hand, so two people could pour into the same world later. `static/sandbox-bar.js` is the palette and the pointing.
+
+**Inspiration:** [Sandboxels](https://github.com/R74nCom/sandboxels) by R74n, a falling sand game in two dimensions with hundreds of elements. No code, texts, data or pictures were taken from it, everything here is written from scratch.
+
 ## Good to know
 
-* One frame is one UDP packet of 24000 bytes, byte offset `(x + y*20 + z*400)*3`. 30 frames per second use about 44 MB per minute.
+* A big halo around the picture means that the box shows you right now, a thin frame that you wait in the queue, a cyan frame that you send but the box does not say more. The page knows it from port 5006 through `server.py`, or from the WebSocket if the box sends the answer to `QUEUE` there as text.
+* One frame has 24000 bytes, as one binary WebSocket message on port 5007 (anything else ends the connection with code 1003) or as one UDP packet on port 5005, byte offset `(x + y*20 + z*400)*3`. 30 frames per second use about 44 MB per minute.
 * The box sorts senders by IP address. Two programs on one computer alternate and the picture flickers, so the app refuses to start then (checked on Linux, only for programs with a connected socket).
 * When several people send, the box gives each a turn of about 30 seconds and fades to the next one within a second (seen on its status port on 28 December 2026). Keep sending while you wait: in the public code of the box, whoever is silent for 100 ms loses the place.
 * Colours are corrected with gamma 2.2, because the firmware passes values on unchanged. The preview shows the corrected result.
@@ -132,11 +270,16 @@ OK                                            OK
 
 ```shell
 node tests/test.mjs    # patterns, Snake, Game of life, text, 3D files
+node tests/python.mjs  # every Python example against normal Python, error messages, learning page
+node tests/camera.mjs  # from a face or a depth map to the LEDs
+node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
+node tests/midi.mjs    # MIDI messages, layouts, assigning, places and players, without a device
 node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relays on this computer only
+node tests/sandbox.mjs # Sandbox: amounts, piles, levels, every reaction, light and time per step
 ```
 
 ## Sources
 
-Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)).
+Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Python: [MicroPython](https://github.com/micropython/micropython) 1.29.0-6 (npm package `@micropython/micropython-webassembly-pyscript`), unchanged, MIT (`static/python/LICENSE`). Camera: [MediaPipe](https://github.com/google-ai-edge/mediapipe) 0.10.35 with its models Face Landmarker (float16, version 1) and Selfie Segmenter (float16, version 1), unchanged, Apache 2.0 (`camera/mediapipe-LICENSE.txt` on the page), and its canonical face model in `tests/face.json`. [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) in 4 bits, unchanged, Apache 2.0, and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, unchanged, MIT (`camera/onnxruntime-LICENSE.txt` on the page). Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).

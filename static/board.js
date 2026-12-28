@@ -24,7 +24,7 @@ export function createBoard($, store) {
     const counted = link?.queue(since), real = told?.queue ?? link?.boxQueue(), ready = told || link?.state === 'ready'; // real: from the box, or counted among the visitors of this page
     const place = told ? now.live && told.position : real === undefined && counted?.place;
     put('queueCount', ready ? String(real ?? counted.sending) : '?');
-    put('queuePlace', !ready ? 'in the queue, connecting' : place ? `in the queue, you are number ${place}` : 'in the queue');
+    put('queuePlace', !ready ? 'in the queue, connecting' : real === undefined ? `sending from this page${place ? `, you are number ${place}` : ''}` : place ? `in the queue, you are number ${place}` : 'in the queue');
     if (!link) return;
     const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), looking = link.looking();
     put('boardPong', state !== 'ready' || !looking ? '' : `${looking === 1 ? '1 person is' : `${looking} people are`} looking for an opponent in Pong`);
@@ -49,8 +49,8 @@ export function createBoard($, store) {
   function pulse() { // tells the others when playing or sending starts or ends, and now and then in between
     checked = Date.now();
     const playing = now.snake && Boolean(game && !game.over) && checked - touched < AWAY, quiet = checked - sent.at;
-    const queue = playing || since ? told?.queue : undefined; // for visitors who cannot ask the box themselves
-    if (link?.state === 'ready' && (since !== sent.since || (playing !== sent.playing ? quiet > CALM : (playing || since) && quiet > (queue === sent.queue ? BEAT : CALM)))) {
+    const queue = told?.queue; // every page that knows it passes it on, for visitors who cannot ask the box themselves
+    if (link?.state === 'ready' && (since !== sent.since || (playing !== sent.playing ? quiet > CALM : (playing || since || told) && quiet > (queue === sent.queue ? BEAT : CALM)))) {
       sent = { playing, since, queue, at: checked };
       link.here(playing, since, queue);
     }
@@ -102,9 +102,11 @@ export function createBoard($, store) {
     publish();
   };
   $('boardForm').onsubmit = e => { e.preventDefault(); $('playerName').blur(); };
-  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => { touched = Date.now(); }, true);
+  const touch = () => { touched = Date.now(); };
+  for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, touch, true);
 
   return {
+    touch, // somebody is there, for controls that are neither keys nor touch
     get link() { return link; },
     join() { store.set('online', on = true); follow(); return link; }, // for a button that needs the servers, also if they were switched off
     sync(values) { // settings that matter here
