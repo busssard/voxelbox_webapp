@@ -359,7 +359,8 @@ start();` },
   { id: 'sandbox', name: 'Sandbox', code: `// A world of 20 x 20 x 20 cells. Pour something in and watch what it does to the rest.
 // Add your own material: one line here, and what it does to others in the list below.
 // is: powder, liquid, gas or solid. weight: heavier things sink in liquids. slow: 0 to 1, how lazily it moves.
-// lasts: seconds until it becomes something else. glow: always bright. clear: you can look through it.
+// lasts: how many seconds on average until it becomes something else. glow: always bright. clear: you can look through it.
+// pushes: throws up what is loose around it, that many cells far, when it ends. pour: how much comes out, 1 is normal.
 // drinks: grows with it, up to tall cells, with a flower on top, and dries up from the top after so many seconds.
 // tint: [red, green, blue] from 0 to 1, or a list of several. tip: stays hidden until somebody makes it.
 const materials = {
@@ -389,7 +390,8 @@ const materials = {
 const hot = ['fire', 'ember', 'lava', 'bang'];
 const reactions = [
   // where these two touch, they become this, how fast (up to 100), and what else comes out
-  ['lava', ['water', 'brine'], 'stone', 'steam', 50],
+  ['lava', 'water', 'stone', 'steam', 50],
+  ['lava', 'brine', 'stone', 'salt', 50, 'steam'],
   ['fire', 'water', 'nothing', 'steam', 60],
   ['ember', ['water', 'brine'], 'wood', 'same', 40],
   ['steam', 'edge', 'water', 'same', 2], // edge: the walls and the lid of the box

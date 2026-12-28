@@ -24,6 +24,7 @@ jobs:
       - run: node tests/test.mjs
       - run: node tests/online.mjs
       - run: node tests/pong.mjs
+      - run: node tests/sandbox.mjs
       - run: cp server.py static/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

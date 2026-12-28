@@ -429,8 +429,8 @@ export function createWorld({ materials, reactions, seed = 1, start = '', news =
       if (h.seen > 0 && !h.on) h.seen--;
       if (!h.seen && !h.on) continue;
       const c = colourOf(h.material), [x, , z] = h.hit;
-      mark(x, 0, z, h.size, c, 0.6);
       if (h.material === 'eraser') { mark(...h.hit, h.size, c, 0.8); continue; }
+      mark(x, 0, z, h.size, c, 0.6);
       let y = 0;
       while (y < N && !rests(at(x, y, z))) y++;
       mark(x, Math.max(0, y - 1), z, 1, [1, 1, 1], 0.7); // where it will land
