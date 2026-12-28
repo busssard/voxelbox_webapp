@@ -93,7 +93,7 @@ export function codeWindow(area, hint) {
     if (e.key === 'Enter') follow();
     if (e.key !== 'Shift') leaving = false;
   });
-  area.addEventListener('keyup', e => { if (e.key === 'Tab') hint.hidden = false; }); // came here by keyboard, or tries to leave
+  area.addEventListener('keyup', e => { if (e.key === 'Tab' && document.activeElement === area) hint.hidden = false; }); // came here by keyboard, or tries to leave
   area.addEventListener('blur', () => { hint.hidden = true; leaving = false; });
   return {
     mark,

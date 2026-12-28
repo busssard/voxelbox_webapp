@@ -2,6 +2,7 @@
 import { EXAMPLES } from './examples.js';
 import { paint } from './editor.js';
 import { createView } from './view.js';
+import * as landscape from './landscape.js';
 
 for (const kind of ['code', 'answer']) for (const pre of document.querySelectorAll(`[data-${kind}]`)) {
   const code = document.createElement('code');
@@ -23,7 +24,9 @@ const labels = [['0', [-1, -1, 0]], ['x 19', [21, 0, 0]], ['y 19', [-1.4, 19, 0]
   return { el, p };
 });
 try {
-  const view = createView(canvas, labels), sliders = [...finder.querySelectorAll('input')], where = document.getElementById('where');
+  const view = createView(canvas, labels);
+  view.world(landscape);
+  const sliders = [...finder.querySelectorAll('input')], where = document.getElementById('where');
   const show = () => {
     const leds = new Uint8Array(24000), [x, y, z] = sliders.map(s => +s.value), set = (a, b, c, ...colour) => leds.set(colour, (a + b * 20 + c * 400) * 3);
     for (let i = 0; i < 20; i++) { set(i, 0, 0, 30, 0, 0); set(0, i, 0, 0, 22, 0); set(0, 0, i, 0, 0, 60); }
@@ -42,8 +45,10 @@ try {
 } catch { canvas.remove(); names.remove(); } // no WebGL2, the picture stays
 
 // the lamp of the part you are reading is lit
-const links = new Map([...document.querySelectorAll('nav a')].map(a => [a.hash.slice(1), a]));
-const watch = new IntersectionObserver(list => {
-  for (const { target, isIntersecting } of list) if (isIntersecting) for (const [id, a] of links) a.toggleAttribute('aria-current', id === target.id);
-}, { rootMargin: '-30% 0px -69% 0px' });
-for (const id of links.keys()) watch.observe(document.getElementById(id));
+const links = [...document.querySelectorAll('nav a')], parts = links.map(a => document.querySelector(a.hash));
+const light = () => {
+  const now = Math.max(0, parts.findLastIndex(p => p.getBoundingClientRect().top < innerHeight * 0.35));
+  links.forEach((a, i) => { if (i === now) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+};
+addEventListener('scroll', light, { passive: true });
+light();

@@ -1,8 +1,10 @@
 // Runs in a worker: computes frames at a fixed rate, shows them, and sends them if asked.
 // A worker keeps its pace when the tab is in the background.
 import { makeModel } from './model.js';
-import { makeRelief } from './relief.js';
+import { letters, fontReady } from './letters.js';
+import { makeRelief, neon } from './relief.js';
 import { openBox } from './box.js';
+import { createWorld } from './sandbox.js';
 
 const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
@@ -59,68 +61,26 @@ function digits(text) {
   return cells;
 }
 
-// Any text, drawn once, 20 LEDs high and as large as it fits: { wide, signs, at }.
-// at(column, y, tint) gives the colour of one LED, or nothing. Emoji keep their own colours.
-// signs says where each letter is: { from, wide }, never wider than the box.
-const EMOJI = /\p{Emoji_Presentation}|\uFE0F/u, drawn = new Map();
-let family = 'sans-serif'; // the font of the device, until the page's own is loaded and for other alphabets
-const fontReady = globalThis.FontFace
-  ? new FontFace('BabelSans', 'url(fonts/BabelSans-Bold.ttf)', { weight: 'bold' }).load().then(f => { fonts.add(f); family = 'BabelSans, sans-serif'; drawn.clear(); }, () => {}) : Promise.resolve();
-function letters(text) {
-  text = String(text ?? '').trim();
-  if (!drawn.has(text)) {
-    if (drawn.size > 99) drawn.clear();
-    drawn.set(text, drawLetters(text));
-  }
-  return drawn.get(text);
-}
-function drawLetters(text) {
-  if (!text) return { wide: 0, signs: [], at() {} };
-  const all = (Intl.Segmenter ? [...new Intl.Segmenter().segment(text)].map(s => s.segment) : [...text]).slice(0, 200);
-  const g = new OffscreenCanvas(20, 20).getContext('2d', { willReadFrequently: true });
-  const measure = (sign, size) => {
-    g.font = `bold ${size}px ${family}`;
-    const m = g.measureText(sign);
-    return { up: m.actualBoundingBoxAscent, down: m.actualBoundingBoxDescent, left: m.actualBoundingBoxLeft, across: m.actualBoundingBoxLeft + m.actualBoundingBoxRight };
-  };
-  // the highest and the lowest letter decide the size, so a text in capitals fills all 20 LEDs
-  const { up, down } = measure('H' + all.filter(s => !EMOJI.test(s)).join(''), 100), base = Math.round(20 * up / (up + Math.max(0, down)));
-  const columns = []; // of 20 LEDs each
-  const signs = all.map(sign => {
-    const own = EMOJI.test(sign), from = columns.length && columns.push([], []); // two dark ones in between
-    let size = 100 * base / up, box = measure(sign, size), y = base;
-    if (own) { // as large as the box
-      box = measure(sign, size *= 20 / Math.max(box.up + box.down, box.across));
-      y = 10 + (box.up - box.down) / 2;
-    }
-    const narrow = Math.min(1, 20 / box.across), wide = sign.trim() ? Math.ceil(box.across * narrow) || 1 : 5;
-    g.resetTransform(); g.clearRect(0, 0, 20, 20);
-    g.setTransform(narrow, 0, 0, 1, box.left * narrow, y); g.fillStyle = '#fff'; g.fillText(sign, 0, 0);
-    const { data } = g.getImageData(0, 0, wide, 20);
-    for (let x = 0; x < wide; x++) columns.push(Array.from({ length: 20 }, (_, y) => {
-      const i = (x + y * wide) * 4, light = Math.min(1, data[i + 3] / 255 * 2 - 0.2); // bold, with sharp edges
-      return light > 0 && { light, own: own && [0, 1, 2].map(k => data[i + k] / 255 * light) };
-    }));
-    return { from, wide };
-  });
-  return { wide: columns.length, signs, at(column, y, tint) {
-    const dot = columns[column]?.[y];
-    if (dot) return dot.own || tint.map(v => v * dot.light);
-  } };
+let world = null; // of the Sandbox. It stays while something else is shown and while its code is edited
+function openWorld(materials, reactions, start) {
+  if (world) world.use({ materials, reactions });
+  else world = createWorld({ materials, reactions, start, seed: Date.now(), news: m => postMessage({ type: 'sandbox', ...m }) });
+  return world;
 }
 
 function compile(code, quiet, set = options) {
   const game = gameReport();
   const tell = data => { if (game.live) postMessage({ type: 'tell', data }); }; // to the other player
-  // score, digits, letters and tell are handed in one level further out, so that code with its own variables of these names still runs
-  const make = new Function('score', 'digits', 'letters', 'tell', `return function (hsv, dist, colour, say, options) { ${code}
+  const sandbox = quiet ? (materials, reactions, start) => createWorld({ materials, reactions, start }) : openWorld;
+  // score, digits, letters, tell and sandbox are handed in one level further out, so that code with its own variables of these names still runs
+  const make = new Function('score', 'digits', 'letters', 'tell', 'sandbox', `return function (hsv, dist, colour, say, options) { ${code}
 ;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null,
-  release: typeof release === 'function' ? release : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, tell);
+  release: typeof release === 'function' ? release : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, tell, sandbox);
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, set);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live
   const { key } = p;
-  if (key) p.key = name => { game.key(); key(name); };
+  if (key) p.key = (name, player) => { game.key(); key(name, player); };
   return Object.assign(p, { game });
 }
 
@@ -133,6 +93,7 @@ function modelProgram(model, coloured) { // a 3D file or the camera
     model.draw(set, dt, (i, level, y, r, g, b) => {
       if (model.shade && set.paint !== 'file') level *= model.shade(r, g, b);
       const c = set.paint === 'file' && coloured ? [r * level, g * level, b * level]
+        : set.paint === 'depth' ? ((near = 1 - Math.floor(i / 400) / (model.far ?? N - 1)) => neon(near).map(v => v * level * (0.5 + 0.5 * Math.max(0, near))))()
         : set.paint === 'one' ? colour.map(v => v * level) : hsv(y / 22 + time / 12, 1, level);
       for (let k = 0; k < 3; k++) out[i * 3 + k] = table[Math.min(1024, c[k] * 1024) | 0];
     });
@@ -235,9 +196,11 @@ onmessage = ({ data: m }) => {
     if ('brightness' in m.values) buildTable();
     program?.game?.watch();
   } else if (m.type === 'key') {
-    if (!state.paused) program?.key?.(m.name);
+    if (!state.paused) program?.key?.(m.name, m.player);
   } else if (m.type === 'release') { // also during a pause, or the key would be stuck after it
-    program?.release?.(m.name);
+    program?.release?.(m.name, m.player);
+  } else if (m.type === 'aim') {
+    program?.aim?.({ x: m.x, y: m.y }, m.player);
   } else if (m.type === 'hear') {
     program?.hear?.(m.data);
   } else if (m.type === 'box') {

@@ -8,7 +8,7 @@
   --truss: #755200; --stop: #b01c14; --line: #17191b; --pink: #17191b; --violet: #17191b;
   --chip: #1f2123; --gold: #dcae48; --copper: #a67a1f;
   --sunset: linear-gradient(#ecc969, #d3a03a); --neon: linear-gradient(#17191b 0 0); --title: linear-gradient(#17191b 0 0);
-  --ink: #17191b; --box: #fff; --box-over: #f3dc9c; --field: #fff; --tile: linear-gradient(#1f2123 0 0);
+  --ink: #17191b; --box: #fff; --box-over: #f3dc9c; --field: #fff; --tile: linear-gradient(#1f2123 0 0); --keys: linear-gradient(#34373a 0 0);
   --halo: inset 0 0 0 6px var(--gold), inset 0 0 90px 10px rgb(220 174 72 / .4);
   --bar: repeating-linear-gradient(90deg, var(--gold) 0 9px, transparent 9px 14px) 0 0 / 100% 9px no-repeat #f1f3f1;
   --side: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='350' height='800' fill='none' stroke='%23e2e6e2' stroke-width='4'%3E%3Cpath d='M335 0v210l-60 60v440M322 0v204l-60 60v300L152 674v66M309 0v198L120 387v313M296 0v192L24 464v252M283 0v186L20 449'/%3E%3Cg fill='%23f1f3f1'%3E%3Ccircle cx='275' cy='712' r='6'/%3E%3Ccircle cx='152' cy='742' r='6'/%3E%3Ccircle cx='120' cy='702' r='6'/%3E%3Ccircle cx='24' cy='718' r='6'/%3E%3Ccircle cx='12' cy='457' r='6'/%3E%3C/g%3E%3C/svg%3E") 0 0 no-repeat #f1f3f1;
@@ -17,7 +17,7 @@
   h1 img { filter: brightness(0) opacity(.9); }
   aside { border: 0; border-left: 1.5px solid var(--line); }
   main > .bar, main > .bar ~ .bar { border: 0; background: var(--bar); padding-top: 23px; }
-  #duel:not([hidden]) ~ .send { background: #f1f3f1; padding-top: 14px; }
+  .bar:not([hidden]) ~ .send { background: #f1f3f1; padding-top: 14px; }
 
   /* the picture is dark in every skin, so text on it is light */
   .stage { --text: #f4f5f2; --soft: #c9cdc9; --truss: #ffd56b; --hall: #0b0c0e; --line: #dcae48; color: var(--text); background: #0b0c0e; }
@@ -49,8 +49,9 @@
   input[type=checkbox]:checked { border-color: var(--line); }
   input[type=color] { border: 1.5px solid var(--line); background: #fff; }
   #handle { background: #ffd84a; box-shadow: 0 0 0 3px #0b0c0e, 0 0 0 4.5px #ffd84a; } /* the text calls it the yellow handle */
-  #pad :is(#pause, #pour), :is(.pong, .sandbox, .flight) #pad [data-key] { background: #34373a; color: #fff; }
+  #pad :is(#pause, #pour) { background: #34373a; }
 
+  #palette svg { padding: 2px; border-radius: 3px; background: var(--chip); }
   #board .me { background: #f3dc9c; box-shadow: inset 3px 0 var(--copper); }
   .codewindow .lines { background: #e8ebe8; color: var(--soft); }
   .codewindow pre.wrong { background-image: linear-gradient(#ffd9d6 0 0); }

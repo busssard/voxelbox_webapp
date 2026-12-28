@@ -103,14 +103,16 @@ export function createView(canvas, labels) {
   const cam = { ...home };
   const worlds = new Map(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   let world = null, dirty = true, room = [0, 0, 0], moved = 0, last = 0;
+  let split = null; // two players in front of one screen, each with an own half of the picture: { places, drag }
+  const stacked = () => canvas.clientHeight >= canvas.clientWidth; // they sit opposite each other, with the device in between
 
-  function matrix(aspect) {
+  function matrix(aspect, cam, over) { // over: upside down, for the one who sits opposite
     const f = 1 / Math.tan(FOV / 2), near = 1, far = 420;
     const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-    const d = cam.dist * Math.max(1, 1.25 / aspect); // step back on narrow screens
+    const d = cam.dist * Math.max(1, (cam.wide ?? 1.25) / aspect); // step back on narrow screens
     const view = [[cy, 0, -sy, 0], [-sy * sp, cp, -cy * sp, 0], [sy * cp, sp, cy * cp, -d]]; // rows
     const a = (far + near) / (near - far), b = (2 * far * near) / (near - far);
-    const rows = [view[0].map(v => v * f / aspect), view[1].map(v => v * f),
+    const way = over ? -f : f, rows = [view[0].map(v => v * way / aspect), view[1].map(v => v * way),
       view[2].map((v, i) => v * a + (i === 3 ? b : 0)), view[2].map(v => -v)];
     const m = new Float32Array(16);
     for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) m[c * 4 + r] = rows[r][c];
@@ -123,13 +125,21 @@ export function createView(canvas, labels) {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = true; }
     if (!dirty || !w || !h) return;
     dirty = false;
-    const m = matrix(w / h), px = h / 2 / Math.tan(FOV / 2);
-    gl.viewport(0, 0, w, h);
-    gl.depthMask(true); // or the clearing leaves the depth of the last picture
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const now = performance.now(), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2);
+    const now = performance.now();
     if (!calm.matches) moved += Math.min(100, now - last) * 0.0012;
     last = now;
+    gl.enable(gl.SCISSOR_TEST);
+    if (!split) return place(paint(0, 0, w, h, cam));
+    const [a, b] = split.places, tall = stacked(), x = tall ? 0 : w >> 1, y = tall ? h >> 1 : 0;
+    paint(0, 0, w - x, h - y, a);
+    paint(x, y, w - x, h - y, b, tall);
+  }
+  function paint(left, bottom, w, h, cam, over) {
+    const m = matrix(w / h, cam, over), px = h / 2 / Math.tan(FOV / 2);
+    gl.viewport(left, bottom, w, h); gl.scissor(left, bottom, w, h);
+    gl.depthMask(true); // or the clearing leaves the depth of the last picture
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2) * (over ? -1 : 1);
     world?.(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND);
     gl.clear(gl.DEPTH_BUFFER_BIT); // the box always stands in front, whatever a world leaves behind
@@ -148,6 +158,9 @@ export function createView(canvas, labels) {
     gl.bindVertexArray(ledVao);
     gl.useProgram(glow.p); gl.uniformMatrix4fv(glow.m, false, m); gl.uniform1f(glow.px, px); gl.uniform1f(glow.size, 1.9);
     gl.drawArrays(gl.POINTS, 0, LEDS);
+    return m;
+  }
+  function place(m) {
     for (const { el, p, margin = -Infinity } of labels) { // with a margin it never leaves the picture
       const [X, Y, Z] = at(...p), v = [0, 1, 3].map(r => m[r] * X + m[4 + r] * Y + m[8 + r] * Z + m[12 + r]);
       const inside = (share, size) => Math.max(margin, Math.min(size - margin, share * size));
@@ -155,22 +168,36 @@ export function createView(canvas, labels) {
     }
   }
 
-  const turn = (dx, dy) => { cam.yaw -= dx; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy)); dirty = true; };
+  let grip = null, holder = null; // grip: takes the presses on the box itself, see sandbox-bar.js. holder: the pointer that does it right now
+  const turn = (dx, dy) => { cam.yaw -= dx; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy)); dirty = true; grip?.turned(); };
   const zoom = f => { cam.dist = Math.max(14, Math.min(90, cam.dist * f)); dirty = true; };
   const touches = new Map();
-  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]); });
+  const letGo = (cancelled, e) => { if (holder !== null) { holder = null; grip?.up(cancelled, e); } };
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    const { left, top, width, height } = canvas.getBoundingClientRect(), who = stacked() ? Number(e.clientY < top + height / 2) : Number(e.clientX > left + width / 2);
+    touches.set(e.pointerId, [e.clientX, e.clientY, who]);
+    if (split) split.drag(who);
+    else if (touches.size > 1) letGo(true, e); // two fingers turn and zoom
+    else if (!e.button && grip?.down(e)) holder = e.pointerId;
+  });
   canvas.addEventListener('pointermove', e => {
     const old = touches.get(e.pointerId);
-    if (!old) return;
-    const now = [e.clientX, e.clientY];
-    if (touches.size === 1) turn((now[0] - old[0]) * 0.008, (now[1] - old[1]) * 0.008);
+    if (!old) return grip?.hover(e);
+    const now = [e.clientX, e.clientY, old[2]];
+    if (split) {
+      const { clientWidth: w, clientHeight: h } = canvas, far = 0.4 * (stacked() ? Math.min(h / 2, w / 1.25) : Math.min(h, w / 2.5)), way = stacked() && old[2] ? -far : far;
+      split.drag(old[2], (now[0] - old[0]) / way, (now[1] - old[1]) / way);
+    } else if (holder === e.pointerId) grip.move(e);
+    else if (touches.size === 1) turn((now[0] - old[0]) * 0.008, (now[1] - old[1]) * 0.008);
     else {
       const other = [...touches].find(([id]) => id !== e.pointerId)[1];
       zoom(Math.hypot(old[0] - other[0], old[1] - other[1]) / Math.max(1, Math.hypot(now[0] - other[0], now[1] - other[1])));
+      if (grip) turn((now[0] - old[0]) * 0.004, (now[1] - old[1]) * 0.004);
     }
     touches.set(e.pointerId, now);
   });
-  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => touches.delete(e.pointerId));
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => { touches.delete(e.pointerId); if (holder === e.pointerId) letGo(false, e); });
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
   canvas.addEventListener('keydown', e => {
     const k = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
@@ -198,7 +225,19 @@ export function createView(canvas, labels) {
       drawLines(LINES);
       dirty = true;
     },
-    frontView() { Object.assign(cam, home); dirty = true; },
+    frontView() { Object.assign(cam, home); dirty = true; grip?.turned(); },
+    // two places to look from, or nothing for one picture again. drag(0 or 1) when a finger or the mouse comes down on a half, and
+    // drag(0 or 1, x, y) when it moves, as this player sees it, 1 is the whole way of a paddle
+    split(places, drag) { split = places && { places, drag }; touches.clear(); dirty = true; },
+    grip(next) { letGo(true); grip = next; },
+    // the line from the eye through a point of the screen, or through the middle, in the numbers of the box: x, y down, z to the back
+    ray(clientX, clientY) {
+      const r = canvas.getBoundingClientRect(), aspect = r.width / r.height, t = Math.tan(FOV / 2), d = cam.dist * Math.max(1, 1.25 / aspect);
+      const X = clientX === undefined ? 0 : ((clientX - r.left) / r.width * 2 - 1) * t * aspect, Y = clientY === undefined ? 0 : (1 - (clientY - r.top) / r.height * 2) * t;
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const to = [cy * X - sy * sp * Y - sy * cp, cp * Y - sp, -sy * X - cy * sp * Y - cy * cp], far = Math.hypot(...to);
+      return { from: [9.5 + sy * cp * d, 9.5 - sp * d, 9.5 - cy * cp * d], way: [to[0] / far, -to[1] / far, -to[2] / far] };
+    },
     lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist
   };
 }

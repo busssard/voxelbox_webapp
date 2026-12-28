@@ -20,7 +20,7 @@
   const style = id => new Promise((done, failed) => {
     const href = `skins/${id}.css`;
     if (id === 'eighties' || document.querySelector(`link[href="${href}"]`)) return done();
-    document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: done, onerror: e => { e.target.remove(); failed(e); } }));
+    document.querySelector('link[rel=stylesheet]').before(Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: done, onerror: e => { e.target.remove(); failed(e); } })); // where the first one is written too
   });
   async function wear(id, view) {
     worn = id;
