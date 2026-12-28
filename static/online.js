@@ -12,6 +12,7 @@ const HERE = 27078; // ephemeral, relays pass it on and forget it: whether someo
 const SINCE = 1796083200; // December 2026, there was no leaderboard before
 const HEARD = 45, STALE = 60, AHEAD = 900, LONGEST = 86400; // seconds: shown without a sign of life, oldest such sign, clocks that run fast, longest time in the queue
 const PATIENCE = 10000, BURST = 800, PER_SECOND = 5; // per relay: ms to answer, messages read at first (it is asked for up to 600) and later
+const TOLD = 75, isCount = n => Number.isInteger(n) && n >= 0 && n <= 200; // the real queue of the box as others tell it: seconds it is believed, and what it can be
 const PLAYERS = 500; // people kept per list
 export const LOOKING = 20; // seconds: how long someone counts as looking for an opponent without saying so again
 const SEALED = 4000; // characters of a sealed message, a connection offer with ten addresses has about 2000
@@ -41,8 +42,8 @@ export async function sign(secret, draft) {
 }
 export const drafts = { // the only four things this page ever sends
   score: (board, name, score, at) => ({ created_at: at, kind: SCORE, tags: [['d', `${APP}-${board}`]], content: JSON.stringify({ name: cleanName(name), score }) }),
-  here: (playing, sending, at) => ({ created_at: at, kind: HERE, tags: [['d', APP]], // sending: when it started, in seconds, or 0
-    content: JSON.stringify({ playing, sending: sending && Math.min(at, Math.max(sending, at - LONGEST)) }) }),
+  here: (playing, sending, at, box) => ({ created_at: at, kind: HERE, tags: [['d', APP]], // sending: when it started, in seconds, or 0. box: length of the real queue, if known
+    content: JSON.stringify({ playing, sending: sending && Math.min(at, Math.max(sending, at - LONGEST)), ...(isCount(box) ? { box } : {}) }) }),
   look: (looking, at) => ({ created_at: at, kind: HERE, tags: [['d', LOOK]], content: JSON.stringify({ looking }) }),
   call: (to, sealed, at) => ({ created_at: at, kind: HERE, tags: [['d', CALL], ['p', to]], content: sealed }),
 };
@@ -82,7 +83,8 @@ export async function readEvent(e, now = seconds()) {
   } else if (e.kind === HERE && about === APP) {
     if (Math.abs(now - e.created_at) > STALE || typeof c?.playing !== 'boolean') return null;
     if (c.sending !== 0 && !(Number.isInteger(c.sending) && c.sending <= e.created_at && c.sending >= e.created_at - LONGEST)) return null;
-    got = { player: e.pubkey, playing: c.playing, sending: c.sending, at: e.created_at };
+    if (c.box !== undefined && !isCount(c.box)) return null;
+    got = { player: e.pubkey, playing: c.playing, sending: c.sending, box: c.box, at: e.created_at };
   } else if (e.kind === HERE && about === LOOK) {
     if (Math.abs(now - e.created_at) > STALE || typeof c?.looking !== 'boolean') return null;
     got = { player: e.pubkey, looking: c.looking, at: e.created_at };
@@ -222,7 +224,11 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
         },
       };
     },
-    async here(playing, sending) { (await send(at => drafts.here(playing, sending, at))).go(); },
+    boxQueue() { // the real queue, from the newest sign of life of somebody whose server.py asks the box, or undefined
+      const heardAt = p => p.until - HEARD;
+      return [...heard.values()].filter(p => p.player !== mine && p.box !== undefined && heardAt(p) > seconds() - TOLD).sort((a, b) => heardAt(b) - heardAt(a))[0]?.box;
+    },
+    async here(playing, sending, box) { (await send(at => drafts.here(playing, sending, at, box))).go(); },
     async publish(board, name, score) { // resolves with how many relays took it
       const { e, to, go } = await send(at => drafts.score(board, name, score, at)), open = new Set(to);
       let took = 0;

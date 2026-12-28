@@ -68,8 +68,15 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
     'negative start of sending': await here({ playing: false, sending: -1 }),
     'start of sending as text': await here({ playing: false, sending: String(t) }),
     'no start of sending': await here({ playing: true }),
+    'queue of the box below zero': await here({ playing: true, sending: 0, box: -1 }),
+    'queue of the box too long': await here({ playing: true, sending: 0, box: 201 }),
+    'half a person in the queue': await here({ playing: true, sending: 0, box: 1.5 }),
+    'queue of the box as text': await here({ playing: true, sending: 0, box: '<b>3</b>' }),
+    'queue of the box is null': await here({ playing: true, sending: 0, box: null }),
     'nothing': null, 'empty object': {}, 'text': 'x',
   };
+  const told = await Promise.all([0, 200, undefined, 201, 'x'].map(async n => (await readEvent(await sign(ann, drafts.here(true, 0, t, n)))).box));
+  check('the queue of the box is read from 0 to 200, and nothing else is sent', String(told) === '0,200,,,', String(told));
   const read = []; for (const [name, e] of Object.entries(wrong)) if (await readEvent(e).catch(() => 'threw') !== null) read.push(name);
   check('refuses wrong events', !read.length, read.length ? 'accepted: ' + read.join(', ') : Object.keys(wrong).join(', '));
   check('names', cleanName('  Ann \n Lee ') === 'Ann Lee' && cleanName('<b>Ann</b>') === 'bAnn/b' && cleanName('🐍'.repeat(20)) === '🐍'.repeat(16) && cleanName('a' + '\u0301'.repeat(30)).length < 4 && cleanName('\u200b\u202e') === '');
@@ -117,6 +124,13 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   check('the queue goes by starting time', queue.map(q => `${q.place} of ${q.sending}`).join(', ') === '2 of 4, 3 of 4, 0 of 3', queue.map(q => `${q.place} of ${q.sending}`).join(', '));
   check('sending without playing is not playing', page.others().playing === 1 && page.others().onBox === 1);
   await second.here(false, 0); check('who stops leaves the queue', await until(() => page.queue(s - 20).sending === 3));
+  // the real queue, told by those whose server.py asks the box
+  check('nobody told the real queue', second.boxQueue() === undefined);
+  b.pass(await sign(cat, drafts.here(true, s - 5, now() + 1, 4))); await until(() => second.boxQueue() === 4); await wait(1100);
+  await page.here(true, s - 20, 7);
+  check('the newest real queue counts, not the own one', await until(() => second.boxQueue() === 7) && await until(() => page.boxQueue() === 4), `${second.boxQueue()} and ${page.boxQueue()}`);
+  { const clock = Date.now, queue = []; for (const ahead of [73, 76]) { Date.now = () => clock() + ahead * 1000; queue.push(second.boxQueue()); Date.now = clock; }
+    check('it is believed for 75 seconds', queue[0] === 7 && queue[1] === undefined, String(queue)); }
   await page.here(true, s - 20); await until(() => second.others().playing === 2);
   const clock = Date.now; let ahead = 44; Date.now = () => clock() + ahead * 1000;
   const early = second.others().playing; ahead = 46; const late = second.others().playing, gone = second.queue(0).sending; Date.now = clock;

@@ -1,12 +1,15 @@
 import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
+import { codeWindow } from './editor.js';
+import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
+import { createCamera } from './camera.js';
 import { createSandbox } from './sandbox-bar.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
-// On GitHub Pages, sending goes through server.py on the visitor's own computer.
+// On GitHub Pages the page sends straight to the box (box.js). server.py on the visitor's own computer is the second way.
 const PUBLIC = location.protocol === 'https:', SERVER = PUBLIC ? 'http://127.0.0.1:8020' : '';
 const PACKET_MB = 24000 * 1.03 / 1e6; // a frame plus its network headers
 const store = {
@@ -15,8 +18,11 @@ const store = {
 };
 const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', options: {}, ...store.get('settings', {}) };
 if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
+const SCRIPT = PATTERNS.find(p => p.lang);
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
-const codeOf = p => store.get('code:' + p.id, p.code);
+const mine = () => store.get('code:mine', []); // programs of the visitor, the newest first
+const originOf = p => (p.lang && [...EXAMPLES, ...mine()].find(e => e.id === settings.example)?.code) || p.code; // what "Undo my changes" goes back to
+const codeOf = p => store.get('code:' + p.id, originOf(p));
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
 const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view }); // Pong against someone else
@@ -35,14 +41,16 @@ try { view = createView($('view'), [...labels, { el: $('handle'), p: [9.5, 20, -
 $('front').onclick = () => view?.frontView();
 
 // engine
-let engine, lastFrame = 0, stuckTimer;
+let engine, awake = false, lastFrame = 0, stuckTimer, answer = null; // answer: who waits for the connection to the box
 function startEngine() {
   engine?.terminate();
   engine = new Worker('engine.js', { type: 'module' });
   engine.onmessage = onEngine;
-  lastFrame = performance.now();
+  awake = false;
   board.report(null);
   pushSettings();
+  answer?.({ error: true });
+  if (live && direct) engine.postMessage({ type: 'box', on: true }); // the old one took its connection along
 }
 function pushSettings() {
   engine.postMessage({ type: 'set', values: { fps: FPS, speed: pong.playing ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
@@ -51,24 +59,29 @@ function pushSettings() {
   board.sync({ snake: p.id === 'snake', edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
 }
 function onEngine({ data: m }) {
+  awake = true;
   if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
-  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); }
+  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); watchPace(m.ms); if (current().id === 'camera') camera.note('box', m.ms); }
   else if (m.type === 'tell') pong.tell(m.data);
   else if (m.type === 'sandbox') sandbox.hear(m);
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
-  else if (m.type === 'codeOk') codeStatus('');
-  else if (m.type === 'codeError') codeStatus(m.text, true);
-  else if (m.type === 'sent') { showSent(m.sent, m.other); board.frameSent(); }
+  else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
+  else if (m.type === 'print') codeStatus({ said: m.text });
+  else if (m.type === 'codeError') codeStatus({ fault: m });
+  else if (m.type === 'sent') { if (live && !told) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
+  else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
+  else if (m.type === 'queue') { if (live) hear(told = m.status); }
+  else if (m.type === 'again') { if (live) status(`The connection to the box broke${m.text ? `, it says "${m.text}"` : ''}. Connecting again.`, true); }
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);
 }
 clearInterval(stuckTimer);
 stuckTimer = setInterval(() => { // an endless loop in someone's code must not freeze the page
-  if (document.hidden) { lastFrame = performance.now(); return; }
+  if (document.hidden || !awake) { lastFrame = performance.now(); return; } // a slow connection is not a slow program
   if (performance.now() - lastFrame < 3000 || !running) return;
   running = false;
   startEngine();
-  codeStatus('This code takes too long or never ends, so it was stopped. Change it to try again.', true);
+  codeStatus({ fault: { text: 'This code never ends or takes far too long, so it was stopped. Look at your "while" loops, then change something to try again.' } });
 }, 500);
 
 // patterns
@@ -92,13 +105,22 @@ function choose(restart) {
   pong.sync(p.id === 'pong');
   const code = !p.code ? '' : pong.playing ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
-  if ($('code').value !== code) $('code').value = code;
-  $('modelBox').hidden = $('handle').hidden = p.id !== 'model';
+  clearTimeout(typing);
+  editor.set(code, p.lang ?? 'js');
+  if (restart) codeStatus({ fault: null, slow: false, said: '' }); else if (p.lang) codeStatus({ said: '' });
+  $('pythonTools').hidden = $('pythonMore').hidden = !p.lang;
+  $('editor').classList.toggle('plain', Boolean(p.lang));
+  if (p.lang) $('editor').open = true;
+  const place = p.lang ? $('patterns') : $('board'); // someone who writes a program wants the window near the top
+  if ($('editor').previousElementSibling !== place) place.after($('editor'));
+  document.body.classList.toggle('coding', Boolean(p.lang));
+  $('handle').hidden = p.id !== 'model';
+  $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint
+  document.body.classList.toggle('camera', p.id === 'camera');
   $('speedRow').hidden = $('editor').hidden = !p.code || pong.playing;
   $('pause').hidden = pong.playing;
   for (const b of $('pad').children) if (!b.id) b.setAttribute('aria-label', `${pours || p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
-  $('brightnessRow').hidden = p.id === 'script';
-  $('reset').hidden = code === p.code;
+  $('reset').hidden = code === originOf(p);
   game = /\bfunction key\(/.test(code);
   document.body.classList.toggle('sandbox', pours);
   showPad();
@@ -111,11 +133,12 @@ function choose(restart) {
   store.set('settings', settings);
   running = true;
   lastFrame = performance.now();
+  camera.show(p.id === 'camera');
   if (p.id === 'model') { if (vol) engine.postMessage({ type: 'model', vol }); else openSample('heart'); }
-  else if (p.id === 'script') {
-    engine.postMessage({ type: 'script' });
-    $('say').textContent = scriptError || `Waiting for a script. Let it send to 127.0.0.1, port 5005${PUBLIC ? ', with server.py running' : ''}.`;
-  } else engine.postMessage({ type: 'code', code, restart });
+  else if (p.id === 'camera') engine.postMessage({ type: 'camera' });
+  else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
+  else engine.postMessage({ type: 'code', code, restart });
+  if (live) pong.sends(true); // the new program does not know yet
   if (pours) sandbox.sync(true);
 }
 
@@ -193,6 +216,13 @@ $('open').onclick = () => $('file').click();
 $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 for (const b of document.querySelectorAll('[data-sample]')) b.onclick = () => openSample(b.dataset.sample);
 
+// camera
+const camera = createCamera($, {
+  size: () => settings.size,
+  say: text => { said = text; $('say').textContent = text; },
+  show: (relief, glide) => engine.postMessage({ type: 'relief', relief, glide }),
+});
+
 // turning the model, in steps of 5 degrees around the axes of the box
 const STEP = 5;
 const turnModel = (axis, degrees) => engine.postMessage({ type: 'turn', axis, degrees });
@@ -239,30 +269,92 @@ $('upright').onclick = () => engine.postMessage({ type: 'reset' });
 window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
 window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
 window.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); openFile(e.dataTransfer.files[0]); });
-let typing;
-$('code').oninput = () => {
-  clearTimeout(typing);
-  typing = setTimeout(() => { store.set('code:' + settings.pattern, $('code').value); choose(false); }, 350);
+let typing, listen = !PUBLIC; // a public page asks before it talks to the visitor's computer
+const editor = codeWindow($('code'), $('codeKeys'));
+function keep(code) { // own work is never lost: before other code comes into the window, it goes on the list
+  const list = mine();
+  if (!code.trim() || [...PATTERNS, ...EXAMPLES, ...list].some(e => e.code === code)) return;
+  list.unshift({ id: 'mine' + Date.now(), code });
+  while (list.length) try { return store.set('code:mine', list); } catch { list.pop(); } // the browser's storage is full
+}
+function useExample(id) {
+  const to = [...EXAMPLES, ...mine()].find(e => e.id === id);
+  if (!to) return;
+  keep(codeOf(SCRIPT));
+  if (settings.pattern === 'script') editor.replace(to.code);
+  store.set('code:script', to.code);
+  Object.assign(settings, { pattern: 'script', example: id });
+  choose(true);
+}
+function listExamples() {
+  const group = (label, list) => { const g = document.createElement('optgroup'); g.label = label; g.append(...list); return g; };
+  const own = mine().map(({ id, code }) => {
+    const when = new Date(+id.slice(4)).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return new Option(`${when}, ${(/^\s*#+ *(.+)/m.exec(code)?.[1] ?? 'without a comment').slice(0, 30)}`, id);
+  });
+  $('example').replaceChildren(new Option('Examples', ''), ...(own.length ? [group('My own programs', own), group('Examples', EXAMPLES.map(e => new Option(e.name, e.id)))] : EXAMPLES.map(e => new Option(e.name, e.id))));
+}
+listExamples();
+$('example').onchange = e => { const { value } = e.target; if (value) useExample(value); listExamples(); };
+$('save').onclick = async () => {
+  const { asFile } = await import('./python.js'), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([asFile($('code').value)], { type: 'text/x-python' }));
+  a.download = 'my_visual.py';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); // some browsers read it a little later
 };
-$('reset').onclick = () => { localStorage.removeItem('code:' + settings.pattern); choose(true); };
-function codeStatus(text, bad = false) {
-  $('codeStatus').textContent = text || 'Changes show up as you type.';
-  $('codeStatus').classList.toggle('bad', bad);
-  if (bad) $('editor').open = true;
+$('listen').hidden = !PUBLIC;
+$('listen').onclick = () => { listen = true; $('listen').textContent = 'Watching for your script'; choose(false); };
+$('code').oninput = () => {
+  store.set('code:' + settings.pattern, $('code').value); // at once, so that nothing gets lost
+  if (about.fault) about.fault = { text: about.fault.text }; // its line may have moved
+  clearTimeout(typing);
+  typing = setTimeout(() => choose(false), 350);
+};
+$('reset').onclick = () => {
+  const p = current();
+  if (p.lang) keep(codeOf(p));
+  editor.replace(originOf(p));
+  localStorage.removeItem('code:' + p.id);
+  choose(true);
+  listExamples();
+};
+// one line below the code: what is wrong, else that it is slow, else what the program prints
+let pythonReady = false, pace = 0;
+const about = { fault: null, slow: false, said: '' };
+function codeStatus(news) {
+  Object.assign(about, news);
+  const { fault, slow, said } = about;
+  editor.mark(fault?.line ?? 0);
+  $('codeStatus').textContent = fault?.text || (current().lang && !pythonReady ? 'Starting Python'
+    : slow ? `One picture takes about ${Math.round(pace / 10) * 10} ms. After 100 ms without a picture the real box goes on to the next person. Work out as much as you can once in frame(), not 8000 times in voxel().`
+      : said ? `Your program says: ${said}` : 'Changes show up as you type.');
+  $('codeStatus').classList.toggle('bad', Boolean(fault));
+  $('codeStatus').classList.toggle('slow', slow && !fault);
+  if (fault) $('editor').open = true;
+}
+function watchPace(ms) {
+  pace += (ms - pace) * 0.15;
+  const slow = pace > (about.slow ? 80 : 100);
+  if (slow !== about.slow) codeStatus({ slow });
 }
 
 // settings
-function showOptions(p, code) { // the pattern's own checkboxes, as far as its code uses them
+function showOptions(p, code) { // the pattern's own settings, as far as its code uses them
   $('options').replaceChildren(...(p.options ?? []).filter(o => code.includes('options.' + o.id)).map(o => {
-    const label = document.createElement('label'), tick = document.createElement('input');
-    tick.type = 'checkbox';
-    tick.checked = optionsOf(p)[o.id];
-    tick.onchange = () => {
-      settings.options[p.id] = { ...settings.options[p.id], [o.id]: tick.checked };
+    const label = document.createElement('label'), field = document.createElement(o.type === 'choice' ? 'select' : 'input');
+    const value = o.type ? 'value' : 'checked'; // without a type it is a checkbox
+    if (o.type === 'choice') field.append(...o.choices.map(([id, name]) => new Option(name, id)));
+    else if (o.type === 'text') Object.assign(field, { type: 'text', maxLength: o.max, placeholder: o.hint });
+    else field.type = 'checkbox';
+    field[value] = optionsOf(p)[o.id];
+    field.oninput = () => {
+      settings.options[p.id] = { ...settings.options[p.id], [o.id]: field[value] };
       store.set('settings', settings);
+      showSettings();
       pushSettings();
     };
-    label.append(o.label, tick);
+    label.append(o.label, field);
     return label;
   }));
 }
@@ -271,10 +363,11 @@ function showSettings() {
   $('brightnessOut').value = `${Math.round(settings.brightness * 100)} %`;
   $('sizeOut').value = `${Math.round(settings.size * 100)} %`;
   $('spinOut').value = settings.spin || 'still';
-  const p = current(), filePaint = settings.paint === 'file' && vol?.colour;
-  $('paint').options[0].disabled = !vol?.colour;
+  const p = current(), film = p.id === 'camera', coloured = film || vol?.colour, filePaint = settings.paint === 'file' && coloured;
+  $('paint').options[0].disabled = !coloured;
+  $('paint').options[0].textContent = `Colours from the ${film ? 'camera' : 'file'}`;
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
-  $('colourRow').hidden = p.id === 'model' ? settings.paint !== 'one' : !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
+  $('colourRow').hidden = p.lang ? true : p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }
 for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint']) {
   $(key).value = settings[key];
@@ -287,35 +380,83 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 }
 
 // sending
-let live = false, starting = false, startedAt = 0, run = 0, box = 'the box';
+let live = false, starting = false, startedAt = 0, onBox = 0, counted = 0, run = 0, box = 'the box', direct = false; // direct: without server.py
 const ANDROID = /Android/.test(navigator.userAgent);
 $('android').hidden = !ANDROID;
 if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('command').textContent}`;
 const post = path => fetch(SERVER + path, { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': run } });
-const LIVE_NOTE = 'The box never answers, so look at it to check. If others send too, it switches after 1800 frames (1 minute).';
+const LIVE_NOTE = 'The box does not say whether it is your turn, so look at it to check. If others send too, it takes turns.';
+const NOT_LISTED = 'The box does not show you in its list. In mobile networks that can happen although your picture arrives, so look at the box to check.';
+let told = null; // the same over the direct connection
+let says = null; // what the box says about the queue, see understand() in server.py. Nothing if it does not answer
+function hear(news) {
+  const before = dark();
+  says = news ?? null;
+  board.box(says);
+  onAir();
+  if (!live && dark() !== before) restNote();
+}
+function dark() { // layers of the box that are not connected
+  const list = says?.missing ?? [], many = list.length > 1;
+  return list.length ? `${many ? `Layers ${list.slice(0, -1).join(', ')} and` : 'Layer'} ${list.at(-1)} of the box ${many ? 'are' : 'is'} dark at the moment. ` : '';
+}
+function turn() { // in plain words, once the box has us in its list
+  if (!says?.position) return '';
+  if (says.text) return `The box says: ${says.text}`;
+  const time = says.seconds === undefined ? '' : says.state === 'active' ? `, ${says.seconds} s left` : `, ${says.seconds} s to go`;
+  return (says.state === 'active' ? 'The box is playing your picture' : `Waiting for your turn, number ${says.position}`) + time;
+}
+// a halo around the picture: big while the box shows us, thin while we wait, calm if the box does not say
+let title = document.title;
+function onAir() {
+  const air = !live ? '' : says?.position && !says.text ? says.state : 'sending', time = says?.seconds;
+  if (document.body.dataset.air !== air) document.body.dataset.air = air;
+  const text = air === 'active' ? `On the box now${time === undefined ? '' : `, ${time} s left`}` : air === 'waiting' ? `Number ${says.position} in the queue${time === undefined ? '' : `, your turn in ${time} s`}` : '';
+  if ($('air').textContent !== text) $('air').textContent = text;
+  $('air').hidden = !text;
+  document.title = text ? `${text} | ${title}` : title;
+}
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
-function maySend() { // the rules of Pong: only during a game, and only one of the two players
+function restNote() {
+  $('note').classList.remove('bad');
+  $('note').textContent = pong.blocked ? '' : `${dark()}Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
+}
+function maySend() { // the rule of Pong: only one of two players
   if (live) { if (pong.silent) stop(); return; }
   $('send').disabled = starting || Boolean(pong.blocked);
   if (!starting) idle();
 }
 function idle() {
-  $('note').classList.remove('bad');
-  if (pong.blocked) { $('note').textContent = ''; return status(pong.blocked); }
-  status(PUBLIC ? 'Your own device can send this to the real box' : `Ready to send to ${box}`);
-  $('note').textContent = `Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
+  status(pong.blocked || `Ready to send to ${box}`);
+  restNote();
 }
+const askBox = () => new Promise(done => { answer = m => { answer = null; done(m); }; engine.postMessage({ type: 'box', on: true }); });
 async function start() {
   $('send').disabled = starting = true;
   if (!await pong.claim()) { starting = false; return maySend(); }
-  const asking = setTimeout(() => status(PUBLIC ? 'Looking for server.py on this device. If the browser asks, press "Allow".' : 'Connecting to the box'), 700);
+  const asking = setTimeout(() => status('Connecting to the box'), 700);
+  let reason = '';
   try {
-    const r = await post('/start');
+    const m = PUBLIC ? await askBox() : {};
     clearTimeout(asking);
-    if (!r.ok) throw new Error(r.status === 409 ? `Not started: ${await r.text()}.` : `${box} cannot be reached: ${await r.text()}.`);
-    ({ run, box } = await r.json());
+    direct = Boolean(m.box);
+    if (direct) box = m.box;
+    else {
+      if (PUBLIC) status('This page cannot reach the box directly right now, looking for server.py on this device. If the browser asks, press "Allow".');
+      reason = m.text;
+      const r = await post('/start');
+      if (!r.ok) throw new Error(r.status === 409 ? `Not started: ${await r.text()}.` : `${box} cannot be reached: ${await r.text()}.`);
+      ({ run, box } = await r.json());
+    }
+    if (!await pong.claim()) { // meanwhile an opponent was found who is sending already
+      if (direct) engine.postMessage({ type: 'box', on: false }); else post('/stop').catch(() => {});
+      throw new Error(pong.blocked || 'Not started, your opponent did not answer. Try again.');
+    }
     live = true;
-    startedAt = performance.now();
+    told = null;
+    onAir();
+    startedAt = counted = performance.now();
+    onBox = 0;
     $('send').textContent = 'Stop sending';
     $('send').classList.add('live');
     pushSettings();
@@ -323,34 +464,42 @@ async function start() {
   } catch (e) {
     clearTimeout(asking);
     pong.release();
-    if (e instanceof TypeError && PUBLIC) { idle(); $('helper').showModal(); }
+    if (e instanceof TypeError && PUBLIC) { idle(); $('why').textContent = reason ? `The box says: "${reason}".` : ''; $('helper').showModal(); }
     else status(e instanceof TypeError ? 'server.py is not running. Start it and try again.' : e.message, true);
   }
   starting = false;
   $('send').disabled = !live && Boolean(pong.blocked);
-  if (pong.silent) stop(); // the opponent left meanwhile
+  if (pong.silent) stop();
 }
 async function stop(error) {
   if (!live) return;
   live = false;
+  if (PUBLIC) hear(told = null); // the public page asks server.py only while it sends
   pushSettings();
   pong.sends(false);
+  onAir();
   $('send').textContent = 'Send to the box';
   $('send').classList.remove('live');
   $('send').disabled = Boolean(pong.blocked);
   if (error) status(error, true); else idle();
+  const straight = direct;
+  if (straight) engine.postMessage({ type: 'box', on: false }); // everything arrives in order there, so go dark at once
   await new Promise(r => setTimeout(r, 120)); // let frames on the way pass, then go dark
-  await post('/stop').catch(() => {});
+  if (!straight) await post('/stop').catch(() => {});
   if (!live && !starting) pong.release(); // only now the opponent may take over
 }
 function showSent(count, other) {
   if (!live) return;
-  $('note').textContent = other ? 'Another program on this computer sends to the box too. That makes it flicker, so stop one of them.' : LIVE_NOTE;
+  const now = performance.now(), s = (now - startedAt) / 1000, limit = +$('stopAfter').value, waiting = says?.position && says.state !== 'active';
+  if (!waiting) onBox += Math.min(1, (now - counted) / 1000); // waiting in the queue does not count
+  counted = now;
+  if (limit && onBox >= limit) return stop();
+  const left = !limit ? '' : waiting ? `, stops after ${Math.ceil(limit - onBox)} s on the box` : `, stops in ${Math.ceil(limit - onBox)} s`;
+  const sending = `Sending to ${box}: ${count} frames, ${Math.round(count * PACKET_MB)} MB${left}`;
+  status(turn() || sending);
+  $('note').textContent = other ? 'Another program on this computer sends to the box too. That makes it flicker, so stop one of them.'
+    : dark() + (!says ? LIVE_NOTE : turn() ? sending + '.' : s < 3 ? 'Waiting until the box shows you in its list.' : NOT_LISTED);
   $('note').classList.toggle('bad', other);
-  const s = (performance.now() - startedAt) / 1000, limit = +$('stopAfter').value;
-  if (limit && s >= limit) return stop();
-  const left = limit ? `, stops in ${Math.ceil(limit - s)} s` : '';
-  status(`Sending to ${box}: ${count} frames, ${Math.round(count * PACKET_MB)} MB${left}`);
 }
 $('copy').onclick = async () => {
   await navigator.clipboard.writeText($('command').textContent);
@@ -361,18 +510,22 @@ $('send').onclick = () => (live ? stop() : start());
 
 showSettings();
 startEngine();
-engine.postMessage({ type: 'thumbs', list: PATTERNS.filter(p => p.code).map(({ id, code }) => ({ id, code })) });
-choose(true);
+engine.postMessage({ type: 'thumbs', list: PATTERNS.filter(p => p.code && !p.lang).map(p => ({ id: p.id, code: p.code, ...p.thumb, options: { ...optionsOf(p), ...p.thumb?.options } })) });
+window.name = 'voxelbox'; // links on the learning page come back to this tab
+const link = new URL(location), wanted = link.searchParams.get('example');
+if (wanted !== null) { link.searchParams.delete('example'); history.replaceState(null, '', link); }
+if (EXAMPLES.some(e => e.id === wanted)) useExample(wanted); else choose(true);
 idle();
 let version;
 async function checkServer() { // reload when the app's own files change
   try {
     const i = await (await fetch('/info')).json();
     scriptError = i.script_error || '';
+    hear(i.status);
     if (box !== i.box) { box = i.box; if (!live) idle(); }
     if (version && i.version !== version && !live && document.activeElement !== $('code')) location.reload();
     version ??= i.version;
-  } catch { /* the server restarts, try again */ }
+  } catch { hear(null); /* the server restarts, try again */ }
   setTimeout(checkServer, 2000);
 }
 if (!PUBLIC) checkServer(); // a public page must not knock on the visitor's computer unasked

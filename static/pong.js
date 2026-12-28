@@ -1,11 +1,11 @@
 // Pong against someone else: the bar below the picture. pair.js finds the opponent, peer.js is the direct connection,
 // the game itself is the preset in patterns.js. Nobody is looked for and no direct connection is opened before the visitor presses the button.
 import { createPairing } from './pair.js';
-import { createPeer, readFast } from './peer.js';
+import { createPeer, goesOn, readFast } from './peer.js';
 
-const SERVERS = 20, OPENING = 15, QUIET = 1, LOST = 5, AWAY = 20, SEARCH = 900, SHOWN = 5, RESULT = 20;
+const SERVERS = 20, OPENING = 15, QUIET = 1, LOST = 5, AWAY = 20, SEARCH = 900, SHOWN = 5;
 // seconds: to reach a public server, to open the direct connection, silence until the game stands still and until it ends, how long the game waits
-// for a hidden page, how long to look for someone, how long the end stays in the picture and on the box if someone left, and if the game was finished
+// for a hidden page, how long to look for someone, how long the end stays in the picture after someone left
 const HOME = { yaw: 0.1, pitch: 0.22, dist: 42 }; // behind the own paddle, a little from above
 const VIEWS = { host: HOME, guest: { ...HOME, yaw: HOME.yaw + Math.PI } };
 const BEFORE = 'The two computers connect directly, so your opponent can learn your IP address. The public servers that bring you together see it too.';
@@ -24,9 +24,8 @@ export function createPong($, { board, engine, restart, changed, sending, view }
 
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; $(id).hidden = !text; };
   const own = () => (host ? 'host' : 'guest');
-  const blocked = () => (!active ? '' : stage !== 'playing' ? 'Pong can go to the box once two players are connected' // why this page may not start to send, or nothing
-    : holder && holder !== own() ? 'Your opponent is sending this game to the box' : '');
-  const silent = () => active && (stage === 'playing' ? over > 0 && clock() - over > RESULT : !ended || clock() - ended > SHOWN); // nothing of this may reach the box, also if it is sending already
+  const blocked = () => (active && stage === 'playing' && holder && holder !== own() ? 'Your opponent is sending this game to the box' : ''); // why this page may not start to send, or nothing
+  const silent = () => active && stage === 'playing' && holder !== own(); // nothing of this may reach the box, also if it is sending already
 
   function update() {
     const gone = Math.floor(clock() - since), others = board.link?.looking() ?? 0;
@@ -41,7 +40,7 @@ export function createPong($, { board, engine, restart, changed, sending, view }
             : hold ? 'Waiting for your opponent' : over ? (again[0] ? 'Waiting for your opponent to play again' : again[1] ? 'Your opponent wants to play again' : 'The game is over')
               : 'Connected with your opponent');
     put('duelNote', stage === 'idle' ? BEFORE
-      : stage === 'looking' ? `Keep this page in front. ${others ? `${people(others, 'is', 'are')} looking too.` : 'Nobody else is looking right now.'} You can practise against the computer until then.`
+      : stage === 'looking' ? `Keep this page in front. ${others ? `${people(others, 'is', 'are')} looking too.` : 'Nobody else is looking right now.'} You can play against the computer until then, also on the box.`
         : stage === 'opening' ? 'This takes a few seconds at most.'
           : !holder ? 'One of you can send this game to the box.' : holder === own() ? 'Your opponent sees that you are sending.' : 'You can take over sending when your opponent stops.');
     if (told !== (told = blocked() + silent())) changed();
@@ -70,7 +69,7 @@ export function createPong($, { board, engine, restart, changed, sending, view }
     const mine = search;
     peer?.close();
     const p = peer = createPeer({
-      opened: () => p === peer && mine === search && begin(),
+      sending, opened: (...sends) => p === peer && mine === search && begin(...sends),
       fast: text => p === peer && stage === 'playing' && receive(text),
       said: m => p === peer && listen(m),
       closed: () => p === peer && (stage === 'playing' ? finish('The connection to your opponent is gone.') : stage === 'opening' && finish(NO_WAY)),
@@ -84,11 +83,14 @@ export function createPong($, { board, engine, restart, changed, sending, view }
   }
 
   // playing
-  function begin() {
+  function begin(mine, theirs) { // whether the two were sending a game against the computer to the box
     meeting.leave(); meeting = pairing = null;
-    stage = 'playing'; heard = clock(); hold = null; otherAway = 0; over = 0; again = [false, false]; holder = ''; ended = 0;
+    stage = 'playing'; heard = clock(); hold = null; otherAway = 0; over = 0; again = [false, false]; ended = 0;
+    holder = host ? goesOn(mine, theirs) : goesOn(theirs, mine);
     restart(); // with the original code, so that both play by the same rules
     engine({ role: own() });
+    if (host) peer.say({ box: holder });
+    if (holder === own()) sending() ? engine({ cube: true }) : release(); // stopped just now
     if (document.hidden) { peer.say({ away: true }); document.title = `Opponent found, ${TITLE}`; }
     view()?.lookFrom(VIEWS[own()]);
     $('view').parentElement.scrollIntoView({ block: 'start' });
@@ -133,7 +135,7 @@ export function createPong($, { board, engine, restart, changed, sending, view }
     }
   }
   function claim() { // true once this page may send
-    if (!active) return true;
+    if (!active || stage !== 'playing' || holder === own()) return true;
     if (blocked()) return false;
     if (host) { holder = 'host'; peer.say({ box: 'host' }); update(); return true; }
     return new Promise(done => {
