@@ -16,7 +16,7 @@ const ICONS = {
   mirror: 'M12 2v20M9 6L3 18h6zM15 6l6 12h-6z', twin: 'M3 8l6-4v12l-6 4zM15 8l6-4v12l-6 4z', undo: 'M8 4L3 9l5 5M3 9h11a6 6 0 010 11h-4', redo: 'M16 4l5 5-5 5M21 9H10a6 6 0 000 11h4', clear: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
-const button = (id, name, tip = name) => `<button id="${id}" class="quiet" aria-label="${name}" title="${tip}">${icon(id.slice(4).toLowerCase())}</button>`;
+const button = (id, name, tip = name) => `<button id="${id}" aria-label="${name}" title="${tip}">${icon(id.slice(4).toLowerCase())}</button>`;
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
 export function createDraw($, { store, send, say, view }) {
@@ -27,7 +27,7 @@ export function createDraw($, { store, send, say, view }) {
     <div id="drawTints" role="radiogroup" aria-label="Colour">${Object.entries(TINTS).map(([name, c]) => `<button role="radio" data-tint="${c}" aria-label="${name}" title="${name}" style="--tint:${c}"></button>`).join('')}<label title="Any colour"><input type="color" id="drawTint" aria-label="Any colour"></label></div>
     <div id="drawTools">
       <span role="radiogroup" aria-label="Tool">${['Brush', 'Eraser', 'Fill'].map(t => button('draw' + t, t)).join('')}</span>
-      <span role="radiogroup" aria-label="Size of the brush">${SIZES.map(s => `<button class="quiet" role="radio" data-size="${s}" aria-label="${s} LED${s > 1 ? 's' : ''} wide" title="${s} LED${s > 1 ? 's' : ''} wide"></button>`).join('')}</span>
+      <span role="radiogroup" aria-label="Size of the brush">${SIZES.map(s => `<button role="radio" data-size="${s}" aria-label="${s} LED${s > 1 ? 's' : ''} wide" title="${s} LED${s > 1 ? 's' : ''} wide"></button>`).join('')}</span>
       <span>${button('drawMirror', 'Mirror left and right')}</span>
       <span>${button('drawUndo', 'Undo', 'Undo (Ctrl+Z)')}${button('drawRedo', 'Redo', 'Redo (Ctrl+Y)')}${button('drawClear', 'Clear')}</span>
     </div>
@@ -135,26 +135,28 @@ export function createDraw($, { store, send, say, view }) {
     if (pad.width !== wide) { pad.width = pad.height = wide; dirty = true; }
     if (!dirty || !wide) return;
     dirty = false;
-    const unit = wide / N, sheet = sheetOf((line?.now ?? picture).grid);
+    const unit = wide / N, sheet = sheetOf((line?.now ?? picture).grid), css = getComputedStyle(pad);
     g.clearRect(0, 0, wide, wide);
-    if (tool.mirror || look().way === 'wheel') { g.fillStyle = 'rgb(45 226 230 / .4)'; for (let y = 0; y < N; y += 0.5) g.fillRect(wide / 2 - unit * 0.03, y * unit, unit * 0.06, unit * 0.25); }
+    if (tool.mirror || look().way === 'wheel') { g.fillStyle = css.getPropertyValue('--line'); g.globalAlpha = 0.45; for (let y = 0; y < N; y += 0.5) g.fillRect(wide / 2 - unit * 0.03, y * unit, unit * 0.06, unit * 0.25); g.globalAlpha = 1; }
     if (look().way === 'wheel') shapes(sheet.map((v, c) => (v === NONE ? sheet[across(c)] : v)), unit, 0.22); // the other half of the body
     shapes(sheet, unit, 1);
     if (line?.curve && line.done.tool !== 'fill') {
       g.lineCap = g.lineJoin = 'round';
       g.lineWidth = unit * tool.size;
-      g.strokeStyle = tool.name === 'eraser' ? 'rgb(14 4 37 / .75)' : hex(tool.colour);
+      g.strokeStyle = tool.name === 'eraser' ? css.getPropertyValue('--field') : hex(tool.colour);
       g.beginPath();
       for (const [x, y] of line.curve) g.lineTo(x * unit, y * unit);
       if (line.curve.length === 1) g.lineTo(line.curve[0][0] * unit, line.curve[0][1] * unit);
       g.stroke();
     }
     for (let c = 0; c < N * N; c++) { // one dot for each LED, brighter where it is lit
-      g.fillStyle = sheet[c] === NONE ? 'rgb(200 180 238 / .22)' : 'rgb(255 255 255 / .55)';
+      g.fillStyle = sheet[c] === NONE ? css.color : '#fff';
+      g.globalAlpha = sheet[c] === NONE ? 0.24 : 0.55;
       g.beginPath();
       g.arc((c % N + 0.5) * unit, (Math.floor(c / N) + 0.5) * unit, unit * (sheet[c] === NONE ? 0.07 : 0.1), 0, 7);
       g.fill();
     }
+    g.globalAlpha = 1;
   }
 
   // tools
