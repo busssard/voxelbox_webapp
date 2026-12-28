@@ -2,7 +2,7 @@
 // The world itself runs in the worker, in sandbox.js. Everything goes there through send(data), as plain data.
 import { through } from './sandbox.js';
 
-const HOME = { yaw: 0.5, pitch: 0.48, dist: 50 }; // from above, so that the floor can be pointed at
+const HOME = { yaw: 0.5, pitch: 0.48, dist: innerWidth > 820 ? 50 : 45 }; // from above, so that the floor can be pointed at
 const WAIT = 90; // milliseconds: a second finger that comes within this time means turning, not pouring
 const ICONS = { // wireframes, one per kind, so that nobody has to tell materials apart by colour alone
   powder: 'M2 20L12 5l10 15zM12 5v15M7 12.5L12 20l5-7.5M7 12.5h10',
@@ -106,6 +106,10 @@ export function createSandbox($, { view, send, say, store }) {
     if (want) tell('Tilt your device and everything flows that way.');
   }
 
+  let tabbed = false;
+  window.addEventListener('keydown', e => { if (e.key === 'Tab') tabbed = true; }, true);
+  window.addEventListener('pointerdown', () => { tabbed = false; }, true);
+
   for (const b of $('brush').children) b.onclick = () => {
     size = +b.dataset.size;
     for (const o of $('brush').children) o.setAttribute('aria-checked', o === b);
@@ -125,7 +129,7 @@ export function createSandbox($, { view, send, say, store }) {
     get active() { return active; },
     get keys() { return keys; },
     toggleKeys() { keys = !keys; $('showKeys').setAttribute('aria-pressed', keys); },
-    ownsSpace: target => !target.matches?.('button:focus-visible, summary, a, input') || target.getAttribute('aria-checked') === 'true', // on a button that was reached by keys, Space presses it
+    ownsSpace: target => !target.matches?.(tabbed ? 'button, summary, a, input' : 'summary, a, input') || target.dataset.material === material, // on a button that was reached with Tab, Space presses it
     sync(now) { // chosen, left, or its code was changed
       if (now) send({ palette: true, found: [...found] });
       if (active === now) return;
@@ -134,7 +138,7 @@ export function createSandbox($, { view, send, say, store }) {
       view()?.lookFrom(now ? HOME : null);
       view()?.grip(now ? grip : null);
       $('view').style.cursor = '';
-      if (now) { grip.turned(); hint(); } else { clearTimeout(back); clearTimeout(pending); pending = 0; down = false; hand({ on: false, gone: true }); if ($('tilt').getAttribute('aria-pressed') === 'true') tilt(false); }
+      if (now) { grip.turned(); hand({}); hint(); } else { clearTimeout(back); clearTimeout(pending); pending = 0; down = false; hand({ on: false, gone: true }); if ($('tilt').getAttribute('aria-pressed') === 'true') tilt(false); }
     },
     paused(on) {
       $('hold').textContent = on ? 'Go on' : 'Pause';
