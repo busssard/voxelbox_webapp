@@ -35,11 +35,11 @@ A preset can have its own checkboxes: `options: [{ id: 'wrap', label: 'Fly throu
 The corner of the picture shows how many people are in the queue for the real box. Below the settings are the players and the leaderboard of Snake. There is no server of our own behind it: the page uses several public [Nostr](https://github.com/nostr-protocol/nips) relays at the same time, which are free servers run by other people. If one fails, the others are enough.
 
 * **Always on.** The page connects when it opens, so the relays see the visitor's IP address and the address of this page. "Switch this off" below the settings ends that, and the choice is remembered.
-* **Public:** the name and the best score of each board, sent by themselves after a game, and while playing or sending a sign of life every 20 seconds: whether Snake is played, and since when the page sends to the box. Relays keep scores, perhaps for years, and nobody can promise that they delete them. Signs of life are only passed on, whoever is silent for 45 seconds is no longer shown.
+* **Public:** the name and the best score of each board, sent by themselves after a game, and while playing or sending a sign of life every 20 seconds: whether Snake is played, since when the page sends to the box, and how long the real queue is, if the box told. Relays keep scores, perhaps for years, and nobody can promise that they delete them. Signs of life are only passed on, whoever is silent for 45 seconds is no longer shown.
 * **Identity:** a random key in the browser's storage. Whoever clears it starts as a new player.
 * **Two boards**, with and without walls. A game counts as without walls if the option was on at any moment. Games below normal speed, and games with changed Snake code, do not count.
 * **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665, then the box is full), a sensible date and a clean name. It is a board among friends, not proof.
-* **The queue** counts everyone who sends to the box from this page, whatever pattern they send, in the order they started. The box itself reports nothing, so people who send in another way are missing. The number is only a guide: the box plays one sender for 1800 frames (1 minute) and then goes on to the next, and nobody is kept from sending.
+* **The queue** is the real one if `server.py` runs on your computer and the box answers, see below. Everybody else, for example on a phone, sees the number that another visitor's page passes on, if one said it within the last 30 seconds. It cannot be checked, so only whole numbers from 0 to 200 count. If nobody tells, the page counts everyone who sends to the box from this page, whatever pattern they send, in the order they started. People who send in another way are missing then, so that number is only a guide.
 * Relays return the newest entries, not the best. Each is asked for the last 250 per board, so with many more players old good scores can drop out.
 
 The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 38512 (scores) and 27078 (signs of life, and finding an opponent for Pong) without login. 38512 is a free number of our own, not in the [registry of kinds](https://github.com/nostr-protocol/registry-of-kinds) in December 2026. Changing the constant `SCORE` starts an empty board.
@@ -47,6 +47,25 @@ The relays are the list `RELAYS` at the top of `static/online.js`. They have to 
 `static/online.js` is the only file that knows about relays, `static/board.js` is the panel. Another service only has to offer the same `connect()`.
 
 A game takes part by calling `score(points, over)`: `score(0)` at the start, `score(points)` when it changes, `score(points, true)` at the end. The board itself is only for Snake.
+
+## What the box says
+
+The box tells its queue on TCP port 5006 (`--status-port` changes the number). A browser cannot open such a connection, so `server.py` asks and puts the answer into the replies the page gets anyway.
+
+* While you send, the status line says whether the box is playing your picture or which number you are, and for how many seconds. The corner of the picture shows the real queue, on your own computer also before you send.
+* `server.py` asks `QUEUE` every second while you send and every 2 seconds while a page is open, and `STATUS` every 30 seconds for layers that are not connected. It says nothing else to the box, and hangs up when nobody sends and no page is open.
+* The box knows people by their address. In mobile networks pictures and questions can come from two different addresses, then the box does not find you in its list although your picture arrives.
+* The page gets the length of the queue, your own place, seconds and dark layers, never the addresses of other people.
+* Without an answer the page works as before and says that the box does not tell. The next tries come after 2, 4, 8, 16 and then every 30 seconds. Nothing on this port can hold up the pictures, it has its own thread.
+
+The answers look like this. `understand()` in `server.py` is the only place that knows them:
+
+```
+you are 178.197.184.112, not sending          sharing: on
+1 151.218.210.103 active, 14 s left           transition: fade 1000
+2 127.0.0.1 waiting, 14 s until its turn      planes missing: none
+OK                                            OK
+```
 
 ## Pong against someone else
 
@@ -78,15 +97,16 @@ A game takes part by calling `score(points, over)`: `score(0)` at the start, `sc
 
 * One frame is one UDP packet of 24000 bytes, byte offset `(x + y*20 + z*400)*3`. 30 frames per second use about 44 MB per minute.
 * The box sorts senders by IP address. Two programs on one computer alternate and the picture flickers, so the app refuses to start then (checked on Linux, only for programs with a connected socket).
-* The box gives a turn of 1800 frames when several people send, and drops a sender after 100 ms of silence.
+* When several people send, the box gives each a turn of about 30 seconds and fades to the next one within a second (seen on its status port on 28 December 2026). Keep sending while you wait: in the public code of the box, whoever is silent for 100 ms loses the place.
 * Colours are corrected with gamma 2.2, because the firmware passes values on unchanged. The preview shows the corrected result.
-* The box never answers. The app knows that packets left your computer, not that they were shown.
+* The box does not answer to pictures. The app knows that packets left your computer, and from the status port whose turn it is, but not that every picture was shown.
 
 ## Tests
 
 ```shell
 node tests/test.mjs    # patterns, Snake, 3D files
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
+python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relays on this computer only
 ```
 
