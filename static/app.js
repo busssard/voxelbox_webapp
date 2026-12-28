@@ -1,6 +1,7 @@
 import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
+import { ownPlace } from './online.js';
 import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
@@ -475,11 +476,22 @@ async function nearAllowed() {
   for (const name of ['loopback-network', 'local-network-access']) try { if ((await navigator.permissions.query({ name })).state === 'granted') return true; } catch { /* this browser does not know it */ }
   return false;
 }
+// Everybody else hears the queue from the messenger, and finds the own place by the time when it appeared.
+let fromMessenger = false, began = [], ownSince;
+setInterval(() => {
+  if (told || near || (live && !direct) || (says && !fromMessenger)) return;
+  const news = board.news();
+  if (!news) { if (fromMessenger) { fromMessenger = false; hear(null); } return; }
+  const found = ownPlace(news, live ? began : [], live ? ownSince : undefined);
+  ownSince = found.known;
+  fromMessenger = true;
+  hear(found.says);
+}, 1000);
 let renewed = -1e4; // when the connection was made new
 let listed = false, missed = 0, tries = 0; // listed: the box had us in its queue. missed: since when it does not any more. tries to come back
 function lost() { // the box answers, but we are not in its queue any more. True once that is certain
   if (!live || !says || says.position) { if (live && says?.position) { listed = true; tries = 0; } missed = 0; return false; }
-  if (!listed || starting) return false; // never seen there: in mobile networks that can happen although the picture arrives
+  if (!listed || starting || (performance.now() - renewed < 4000 && fromMessenger)) return false; // never seen there: in mobile networks that can happen although the picture arrives
   const now = performance.now();
   missed ||= now;
   if (now - missed > 2000 + tries * 5000) {
@@ -490,6 +502,7 @@ function lost() { // the box answers, but we are not in its queue any more. True
 }
 async function again() { // a new connection, so that the box takes us as somebody new
   renewed = performance.now();
+  began.push(Date.now() / 1000);
   if (direct) return engine.postMessage({ type: 'box', on: true });
   const r = await post('/start').catch(() => null);
   if (r?.ok && live) { ({ run } = await r.json()); pushSettings(); }
@@ -555,6 +568,7 @@ async function start() {
     told = null;
     onAir();
     listed = false; missed = tries = 0;
+    began = [Date.now() / 1000]; ownSince = undefined;
     startedAt = counted = performance.now();
     onBox = 0;
     $('send').textContent = 'Stop sending';
