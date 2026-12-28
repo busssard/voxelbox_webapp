@@ -2,7 +2,7 @@
 // A worker keeps its pace when the tab is in the background.
 import { makeModel } from './model.js';
 import { letters, fontReady } from './letters.js';
-import { makeRelief } from './relief.js';
+import { makeRelief, neon } from './relief.js';
 import { openBox } from './box.js';
 import { createWorld } from './sandbox.js';
 
@@ -93,6 +93,7 @@ function modelProgram(model, coloured) { // a 3D file or the camera
     model.draw(set, dt, (i, level, y, r, g, b) => {
       if (model.shade && set.paint !== 'file') level *= model.shade(r, g, b);
       const c = set.paint === 'file' && coloured ? [r * level, g * level, b * level]
+        : set.paint === 'depth' ? ((near = 1 - Math.floor(i / 400) / (model.far ?? N - 1)) => neon(near).map(v => v * level * (0.5 + 0.5 * Math.max(0, near))))()
         : set.paint === 'one' ? colour.map(v => v * level) : hsv(y / 22 + time / 12, 1, level);
       for (let k = 0; k < 3; k++) out[i * 3 + k] = table[Math.min(1024, c[k] * 1024) | 0];
     });
