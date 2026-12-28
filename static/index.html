@@ -7,6 +7,7 @@
 <meta name="description" content="Make animations for the VoxelBox, a cube of 8000 LEDs, and see them live in 3D.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="sandbox.css">
 </head>
 <body>
 <main>
@@ -20,6 +21,7 @@
     </button>
     <div id="pad" role="group" aria-label="Game keys" hidden>
       <button data-key="pause" id="pause" aria-keyshortcuts="P">Pause</button>
+      <button data-key="pour" id="pour" aria-keyshortcuts="Space" hidden>Pour</button>
       <button data-key="up" aria-label="Turn up" aria-keyshortcuts="ArrowUp W">▲</button>
       <button data-key="left" aria-label="Turn left" aria-keyshortcuts="ArrowLeft A">▲</button>
       <button data-key="down" aria-label="Turn down" aria-keyshortcuts="ArrowDown S">▲</button>
@@ -27,6 +29,32 @@
     </div>
     <p id="say" role="status"></p>
   </div>
+  <section class="bar" id="sandbox" aria-label="Materials and tools" hidden>
+    <div id="palette" role="radiogroup" aria-label="What to pour"></div>
+    <div class="tools">
+      <div class="tools">
+        <span id="brush" role="radiogroup" aria-label="Size of the brush">
+          <button data-size="1" role="radio" aria-checked="false" aria-label="1 cell wide"></button>
+          <button data-size="3" role="radio" aria-checked="true" aria-label="3 cells wide"></button>
+          <button data-size="5" role="radio" aria-checked="false" aria-label="5 cells wide"></button>
+        </span>
+        <button id="tapTool" class="quiet" aria-pressed="false">Leave a tap open</button>
+        <button id="closeTaps" class="quiet" data-order="closeTaps" hidden>Close all taps</button>
+        <button class="quiet" data-order="shake">Shake</button>
+        <button class="quiet" data-order="turn">Turn over</button>
+        <button id="tilt" class="quiet" aria-pressed="false" hidden>Tilt the device</button>
+        <button id="hold" class="quiet">Pause</button>
+        <button id="oneStep" class="quiet" data-order="step" hidden>One step</button>
+        <button id="showKeys" class="quiet" aria-pressed="false">Keys</button>
+      </div>
+      <div class="tools" role="group" aria-label="Start again with">
+        <button class="quiet" data-world="volcano">Volcano</button>
+        <button class="quiet" data-world="garden">Rainy garden</button>
+        <button class="quiet" data-world="hourglass">Hourglass</button>
+        <button class="quiet" data-order="empty">Empty the box</button>
+      </div>
+    </div>
+  </section>
   <section class="bar" id="duel" aria-label="Play against someone" hidden>
     <button id="duelGo">Look for an opponent</button>
     <div>

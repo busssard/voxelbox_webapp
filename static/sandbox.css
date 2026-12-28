@@ -1,0 +1,27 @@
+/* The Sandbox: palette and tools below the picture */
+#sandbox { display: grid; gap: 10px; padding: 12px 20px 4px; }
+#palette, .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#sandbox > .tools { gap: 10px 24px; }
+#palette button { display: flex; align-items: center; gap: 7px; padding: 4px 11px 4px 7px; font-size: 15px; line-height: 1.2; background: rgb(162 75 255 / .14); border: 1.5px solid transparent; }
+#palette button:hover { background: rgb(162 75 255 / .32); }
+#palette button[aria-checked=true] { background: linear-gradient(#3b1670, #3b1670) padding-box, var(--neon) border-box; box-shadow: 0 0 16px rgb(162 75 255 / .5); }
+#palette svg { width: 24px; height: 24px; flex: none; color: var(--tint); fill: color-mix(in srgb, var(--tint) 28%, transparent); filter: drop-shadow(0 0 4px color-mix(in srgb, var(--tint) 60%, transparent)); }
+#palette .secret { padding: 4px 0; width: 30px; min-height: 35px; justify-content: center; color: var(--soft); background: none; border: 1.5px dashed rgb(162 75 255 / .6); }
+#brush { display: flex; gap: 2px; }
+#brush button { width: 36px; height: 34px; background: none; border: 1.5px solid transparent; display: grid; place-items: center; }
+#brush button::before { content: ''; width: var(--dot); height: var(--dot); border: 1.5px solid var(--line); border-radius: 50%; }
+#brush button:nth-child(1) { --dot: 7px; } #brush button:nth-child(2) { --dot: 14px; } #brush button:nth-child(3) { --dot: 22px; }
+#brush button[aria-checked=true] { background: linear-gradient(#3b1670, #3b1670) padding-box, var(--neon) border-box; }
+#brush button[aria-checked=true]::before { background: var(--sunset); border-color: transparent; }
+.tools .quiet[aria-pressed=true] { background: var(--sunset); color: #1f0330; font-weight: 600; }
+
+@media (max-width: 820px) {
+  #sandbox { padding: 10px 12px 4px; }
+  .sandbox main { grid-template-rows: 46dvh auto auto; }
+  .sandbox.game main { grid-template-rows: calc(46dvh + var(--row)) auto auto; }
+  .sandbox .send { position: static; } /* or it would cover the palette */
+  .sandbox:not(.game) #say { bottom: 6px; font-size: 16px; }
+  #palette button { padding-block: 6px; }
+  #palette .secret { min-height: 39px; }
+  .tools .quiet { padding-block: 7px; }
+}

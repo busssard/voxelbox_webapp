@@ -1,6 +1,7 @@
 // Runs in a worker: computes frames at a fixed rate, shows them, and sends them if asked.
 // A worker keeps its pace when the tab is in the background.
 import { makeModel } from './model.js';
+import { createWorld } from './sandbox.js';
 
 const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
@@ -57,13 +58,21 @@ function digits(text) {
   return cells;
 }
 
+let world = null; // of the Sandbox. It stays while something else is shown and while its code is edited
+function openWorld(materials, reactions, start) {
+  if (world) world.use({ materials, reactions });
+  else world = createWorld({ materials, reactions, start, seed: Date.now(), news: m => postMessage({ type: 'sandbox', ...m }) });
+  return world;
+}
+
 function compile(code, quiet) {
   const game = gameReport();
   const tell = data => { if (game.live) postMessage({ type: 'tell', data }); }; // to the other player
-  // score, digits and tell are handed in one level further out, so that code with its own variables of these names still runs
-  const make = new Function('score', 'digits', 'tell', `return function (hsv, dist, colour, say, options) { ${code}
+  const sandbox = quiet ? (materials, reactions, start) => createWorld({ materials, reactions, start }) : openWorld;
+  // score, digits, tell and sandbox are handed in one level further out, so that code with its own variables of these names still runs
+  const make = new Function('score', 'digits', 'tell', 'sandbox', `return function (hsv, dist, colour, say, options) { ${code}
 ;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null,
-  release: typeof release === 'function' ? release : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, tell);
+  release: typeof release === 'function' ? release : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, tell, sandbox);
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, options);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live
