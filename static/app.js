@@ -112,6 +112,7 @@ function choose(restart) {
     engine.postMessage({ type: 'script' });
     $('say').textContent = scriptError || `Waiting for a script. Let it send to 127.0.0.1, port 5005${PUBLIC ? ', with server.py running' : ''}.`;
   } else engine.postMessage({ type: 'code', code, restart });
+  if (live) pong.sends(true); // the new program does not know yet
 }
 
 // games
@@ -305,7 +306,7 @@ function restNote() {
   $('note').classList.remove('bad');
   $('note').textContent = pong.blocked ? '' : `${dark()}Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
 }
-function maySend() { // the rules of Pong: only during a game, and only one of the two players
+function maySend() { // the rule of Pong: only one of two players
   if (live) { if (pong.silent) stop(); return; }
   $('send').disabled = starting || Boolean(pong.blocked);
   if (!starting) idle();
@@ -323,6 +324,10 @@ async function start() {
     clearTimeout(asking);
     if (!r.ok) throw new Error(r.status === 409 ? `Not started: ${await r.text()}.` : `${box} cannot be reached: ${await r.text()}.`);
     ({ run, box } = await r.json());
+    if (!await pong.claim()) { // meanwhile an opponent was found who is sending already
+      post('/stop').catch(() => {});
+      throw new Error(pong.blocked || 'Not started, your opponent did not answer. Try again.');
+    }
     live = true;
     startedAt = performance.now();
     $('send').textContent = 'Stop sending';
@@ -337,7 +342,7 @@ async function start() {
   }
   starting = false;
   $('send').disabled = !live && Boolean(pong.blocked);
-  if (pong.silent) stop(); // the opponent left meanwhile
+  if (pong.silent) stop();
 }
 async function stop(error) {
   if (!live) return;
