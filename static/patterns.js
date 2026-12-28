@@ -107,7 +107,7 @@ function start() {
   f = [0, 0, 1]; up = [0, -1, 0]; // flies away from you, its up is your up
   turns = []; wait = 0; over = false; grow = 0; eaten = 0;
   place();
-  say('0 eaten. The arrow keys steer from the point of view of the snake.');
+  say('0 eaten. The arrow keys steer from the point of view of the snake.'); score(0);
 }
 function place() { // food is a block of 2 x 2 x 2
   do food = [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 17));
@@ -128,12 +128,12 @@ function step() {
   const head = wrap(add(body[0], f));
   const rest = grow ? body : body.slice(0, -1); // the tail moves on, unless it is growing
   if (!inside(head) || rest.some(p => at(p) === at(head))) {
-    over = true;
+    over = true; score(eaten, true);
     return say('Game over, ' + eaten + ' eaten. Press an arrow key to play again.');
   }
   body = [head, ...rest];
   if (grow) grow--;
-  if (hits(head)) { eaten++; grow += 3; place(); say(eaten + ' eaten'); }
+  if (hits(head)) { eaten++; grow += 3; place(); say(eaten + ' eaten'); score(eaten); }
 }
 function frame(t, dt) {
   wait += dt;

@@ -23,13 +23,38 @@ function hsv(h, s, v) {
 }
 const dist = (x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c);
 
+// What a game tells the page: its points, whether it is over, and which options or slow motion were on at any moment of it.
+// Nothing is told before the program is live, and a game counts as started with its first report after that or the first key.
+function gameReport() {
+  let game = null, told = false;
+  const tell = () => { told = true; postMessage({ type: 'score', ...game, used: { ...game.used } }); };
+  const report = {
+    live: false,
+    score(points, over = false) {
+      if (!game || (!points && !over)) game = { used: {}, slow: false }; // score(0) starts a new game
+      game.points = Number(points); game.over = Boolean(over);
+      report.watch();
+      if (report.live) tell();
+    },
+    watch() {
+      if (!game || game.over) return;
+      for (const id in options) if (options[id]) game.used[id] = true;
+      if (state.speed > 0 && state.speed < 1) game.slow = true;
+    },
+    key() { if (game && !told) tell(); },
+  };
+  return report;
+}
+
 function compile(code, quiet) {
-  const make = new Function('hsv', 'dist', 'colour', 'say', 'options', `${code}
-;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null };`);
+  const game = gameReport();
+  // score is handed in one level further out, so that code with its own variable of that name still runs
+  const make = new Function('score', `return function (hsv, dist, colour, say, options) { ${code}
+;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null }; }`)(game.score);
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, options);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live
-  return p;
+  return Object.assign(p, { game });
 }
 
 function modelProgram(vol) {
@@ -122,7 +147,9 @@ onmessage = ({ data: m }) => {
     if (m.values.colour) m.values.colour.forEach((c, i) => { colour[i] = c; });
     if (m.values.options) Object.assign(options, m.values.options);
     if ('brightness' in m.values) buildTable();
+    program?.game?.watch();
   } else if (m.type === 'key') {
+    program?.game?.key();
     program?.key?.(m.name);
   } else if (m.type === 'tip') {
     program?.tip?.(m.way);
@@ -136,6 +163,7 @@ onmessage = ({ data: m }) => {
     listening++;
     try {
       program = compile(m.code);
+      program.game.live = true;
       if (m.restart) t = 0;
       postMessage({ type: 'codeOk' });
     } catch (e) {

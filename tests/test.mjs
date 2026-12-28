@@ -12,6 +12,7 @@ const check = (name, ok, info = '') => { console.log(ok ? 'ok  ' : 'FAIL', name,
 const inbox = [];
 globalThis.onmessage = null;
 globalThis.postMessage = m => inbox.push(m);
+globalThis.score = () => {}; // Snake reports its points, checked in online.mjs
 await import(dir + '/engine.js');
 const tell = m => globalThis.onmessage({ data: m });
 const { PATTERNS } = await import(dir + '/patterns.js');
