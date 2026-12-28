@@ -47,11 +47,11 @@ function pushSettings() {
   board.sync({ snake: p.id === 'snake', edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
 }
 function onEngine({ data: m }) {
+  if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
   if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); }
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') $('say').textContent = m.text;
-  else if (m.type === 'score') board.report(m);
-  else if (m.type === 'codeOk') { codeStatus(''); board.report(null); }
+  else if (m.type === 'codeOk') codeStatus('');
   else if (m.type === 'codeError') codeStatus(m.text, true);
   else if (m.type === 'sent') { showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);
