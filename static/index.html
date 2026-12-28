@@ -72,13 +72,14 @@
 </aside>
 <dialog id="helper">
   <h2>Send to the real box</h2>
-  <p>A website cannot reach the box directly. A small Python program on your computer passes the frames on.</p>
+  <p>Your own computer sends to the box. Browsers cannot do that alone, so a small Python program helps.</p>
   <ol>
-    <li><a href="server.py" download>Download server.py</a></li>
-    <li>Run <code>python3 server.py --no-open</code> in the folder it is in, and keep it open</li>
-    <li>Press "Send to the box" again. If the browser asks, allow this page to reach your local network</li>
+    <li>Open a terminal and run this line:
+      <code id="command">curl -O https://busssard.github.io/voxelbox_webapp/server.py &amp;&amp; python3 server.py --no-open</code>
+      <button id="copy" type="button" class="quiet">Copy the line</button></li>
+    <li>Leave the terminal open and press "Send to the box" again. If the browser asks, allow this page to reach your local network</li>
   </ol>
-  <p>Works in Chrome, Edge and Firefox on a computer with Python 3.9 or newer.</p>
+  <p>You need Python 3.9 or newer. You can also <a href="server.py" download>download server.py</a> and start it yourself.</p>
   <form method="dialog"><button class="quiet">Close</button></form>
 </dialog>
 <script type="module" src="app.js"></script>

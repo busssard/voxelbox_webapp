@@ -238,7 +238,7 @@ const LIVE_NOTE = 'The box never answers, so look at it to check. If others send
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
 function idle() {
   $('note').classList.remove('bad');
-  status(PUBLIC ? 'Sending to the real box needs a small helper on your computer' : `Ready to send to ${box}`);
+  status(PUBLIC ? 'Your own computer can send this to the real box' : `Ready to send to ${box}`);
   $('note').textContent = `Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
 }
 async function start() {
@@ -277,6 +277,11 @@ function showSent(count, other) {
   const left = limit ? `, stops in ${Math.ceil(limit - s)} s` : '';
   status(`Sending to ${box}: ${count} frames, ${Math.round(count * PACKET_MB)} MB${left}`);
 }
+$('copy').onclick = async () => {
+  await navigator.clipboard.writeText($('command').textContent);
+  $('copy').textContent = 'Copied';
+  setTimeout(() => { $('copy').textContent = 'Copy the line'; }, 2000);
+};
 $('send').onclick = () => (live ? stop() : start());
 
 showSettings();
