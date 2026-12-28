@@ -1,4 +1,4 @@
-// Other people: the leaderboard and players of Snake, and the queue for the box next to the send button. online.js talks to the servers.
+// Other people: the leaderboard and players of Snake, who looks for an opponent in Pong, and the queue for the box next to the send button. online.js talks to the servers.
 // Nothing connects before the visitor presses the button.
 import { connect, cleanName, newSecret, MAX_SCORE } from './online.js';
 
@@ -23,6 +23,8 @@ export function createBoard($, store) {
     put('queue', link.state !== 'ready' ? '' : `${!sending ? 'Nobody from this page is sending right now.' : place && sending === 1 ? 'You are the only one sending from this page.'
       : `${sending === 1 ? '1 person from this page is' : `${sending} people from this page are`} sending${place ? `. You are number ${place}.` : ' right now.'}`} People who send without this page are not counted.`);
     const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), offer = offered();
+    const looking = link.looking();
+    put('boardPong', state !== 'ready' || !looking ? '' : `${looking === 1 ? '1 person is' : `${looking} people are`} looking for an opponent in Pong`);
     put('boardPlayers', state !== 'ready' ? '' : !playing ? 'Nobody else is playing right now'
       : playing === 1 ? `1 other person is playing${onBox ? ', on the real box' : ''}`
         : `${playing} others are playing${onBox ? `, ${onBox === 1 ? 'one' : onBox} of them on the real box` : ''}`);
@@ -89,6 +91,8 @@ export function createBoard($, store) {
   for (const type of ['keydown', 'pointerdown']) window.addEventListener(type, () => { touched = Date.now(); }, true);
 
   return {
+    get link() { return link; },
+    join() { store.set('online', on = true); follow(); return link; }, // for another button that needs the servers
     sync(values) { // settings that matter here
       if (values.wrap !== now.wrap || values.snake !== now.snake) shown = values.wrap || (game && !game.over && game.used.wrap) ? 'open' : 'walls';
       now = values;

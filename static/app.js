@@ -1,6 +1,7 @@
 import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
+import { createPong } from './pong.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
@@ -17,6 +18,7 @@ const current = () => PATTERNS.find(p => p.id === settings.pattern);
 const codeOf = p => store.get('code:' + p.id, p.code);
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
+const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view }); // Pong against someone else
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // preview
@@ -41,7 +43,7 @@ function startEngine() {
   pushSettings();
 }
 function pushSettings() {
-  engine.postMessage({ type: 'set', values: { fps: FPS, speed: settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live,
+  engine.postMessage({ type: 'set', values: { fps: FPS, speed: pong.playing ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
     model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run, server: SERVER } });
   const p = current();
   board.sync({ snake: p.id === 'snake', edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
@@ -49,6 +51,7 @@ function pushSettings() {
 function onEngine({ data: m }) {
   if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
   if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); }
+  else if (m.type === 'tell') pong.tell(m.data);
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') codeStatus('');
@@ -81,16 +84,20 @@ for (const p of PATTERNS) {
   $('patterns').append(b);
 }
 function choose(restart) {
-  const p = current(), code = p.code ? codeOf(p) : '';
+  const p = current();
+  pong.sync(p.id === 'pong');
+  const code = !p.code ? '' : pong.playing ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   if ($('code').value !== code) $('code').value = code;
   $('modelBox').hidden = $('handle').hidden = p.id !== 'model';
-  $('speedRow').hidden = $('editor').hidden = !p.code;
+  $('speedRow').hidden = $('editor').hidden = !p.code || pong.playing;
+  $('pause').hidden = pong.playing;
   $('brightnessRow').hidden = p.id === 'script';
   $('reset').hidden = code === p.code;
   game = /\bfunction key\(/.test(code);
   $('pad').hidden = !game;
   document.body.classList.toggle('game', game);
+  document.body.classList.toggle('pong', p.id === 'pong');
   said = '';
   setPause(false);
   showOptions(p, code);
@@ -108,12 +115,15 @@ function choose(restart) {
 
 // games
 let game = false, paused = false, said = '', scriptError = '';
+const held = new Set(); // keys that are down
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
 function press(name) {
-  if (name !== 'pause') return engine.postMessage({ type: 'key', name }); // the engine drops it during a pause
+  if (name !== 'pause') { held.add(name); return engine.postMessage({ type: 'key', name }); } // the engine drops it during a pause
+  if (pong.playing) return; // the opponent does not stand still
   setPause(!paused);
   pushSettings();
 }
+function letGo(names) { for (const name of names) if (held.delete(name)) engine.postMessage({ type: 'release', name }); }
 function setPause(on) {
   paused = on;
   document.body.classList.toggle('paused', on);
@@ -126,10 +136,15 @@ window.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();
   if (name !== 'pause' || !e.repeat) press(name);
 }, true);
+window.addEventListener('keyup', e => { const name = KEYS[e.key?.toLowerCase()]; if (name) letGo([name]); }, true);
+window.addEventListener('blur', () => letGo([...held])); // the end of a key press goes to the other window
 for (const b of $('pad').children) {
+  const name = b.dataset.key;
   let down = 0;
-  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; press(b.dataset.key); } }; // at once, not when let go
-  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) press(b.dataset.key); }; // Enter, Space and screen readers
+  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; b.setPointerCapture(e.pointerId); press(name); } }; // at once, not when let go
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => letGo([name]);
+  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { press(name); setTimeout(() => letGo([name]), 150); } }; // Enter, Space and screen readers
+  b.oncontextmenu = e => e.preventDefault(); // a long touch
 }
 $('pause').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
 
@@ -256,20 +271,27 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 }
 
 // sending
-let live = false, startedAt = 0, run = 0, box = 'the box';
+let live = false, starting = false, startedAt = 0, run = 0, box = 'the box';
 const ANDROID = /Android/.test(navigator.userAgent);
 $('android').hidden = !ANDROID;
 if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('command').textContent}`;
 const post = path => fetch(SERVER + path, { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': run } });
 const LIVE_NOTE = 'The box never answers, so look at it to check. If others send too, it switches after 1800 frames (1 minute).';
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
+function maySend() { // the rules of Pong: only during a game, and only one of the two players
+  if (live) { if (pong.silent) stop(); return; }
+  $('send').disabled = starting || Boolean(pong.blocked);
+  if (!starting) idle();
+}
 function idle() {
   $('note').classList.remove('bad');
+  if (pong.blocked) { $('note').textContent = ''; return status(pong.blocked); }
   status(PUBLIC ? 'Your own device can send this to the real box' : `Ready to send to ${box}`);
   $('note').textContent = `Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
 }
 async function start() {
-  $('send').disabled = true;
+  $('send').disabled = starting = true;
+  if (!await pong.claim()) { starting = false; return maySend(); }
   const asking = setTimeout(() => status(PUBLIC ? 'Looking for server.py on this device. If the browser asks, press "Allow".' : 'Connecting to the box'), 700);
   try {
     const r = await post('/start');
@@ -281,22 +303,29 @@ async function start() {
     $('send').textContent = 'Stop sending';
     $('send').classList.add('live');
     pushSettings();
+    pong.sends(true);
   } catch (e) {
     clearTimeout(asking);
+    pong.release();
     if (e instanceof TypeError && PUBLIC) { idle(); $('helper').showModal(); }
     else status(e instanceof TypeError ? 'server.py is not running. Start it and try again.' : e.message, true);
   }
-  $('send').disabled = false;
+  starting = false;
+  $('send').disabled = !live && Boolean(pong.blocked);
+  if (pong.silent) stop(); // the opponent left meanwhile
 }
 async function stop(error) {
   if (!live) return;
   live = false;
   pushSettings();
+  pong.sends(false);
   $('send').textContent = 'Send to the box';
   $('send').classList.remove('live');
+  $('send').disabled = Boolean(pong.blocked);
   if (error) status(error, true); else idle();
   await new Promise(r => setTimeout(r, 120)); // let frames on the way pass, then go dark
-  post('/stop').catch(() => {});
+  await post('/stop').catch(() => {});
+  if (!live && !starting) pong.release(); // only now the opponent may take over
 }
 function showSent(count, other) {
   if (!live) return;

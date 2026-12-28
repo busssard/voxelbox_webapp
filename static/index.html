@@ -19,14 +19,22 @@
     </button>
     <div id="pad" role="group" aria-label="Game keys" hidden>
       <button data-key="pause" id="pause" aria-keyshortcuts="P">Pause</button>
-      <button data-key="up" aria-label="Turn up" aria-keyshortcuts="ArrowUp W">▲</button>
-      <button data-key="left" aria-label="Turn left" aria-keyshortcuts="ArrowLeft A">▲</button>
-      <button data-key="down" aria-label="Turn down" aria-keyshortcuts="ArrowDown S">▲</button>
-      <button data-key="right" aria-label="Turn right" aria-keyshortcuts="ArrowRight D">▲</button>
+      <button data-key="up" aria-label="Up" aria-keyshortcuts="ArrowUp W">▲</button>
+      <button data-key="left" aria-label="Left" aria-keyshortcuts="ArrowLeft A">▲</button>
+      <button data-key="down" aria-label="Down" aria-keyshortcuts="ArrowDown S">▲</button>
+      <button data-key="right" aria-label="Right" aria-keyshortcuts="ArrowRight D">▲</button>
     </div>
     <p id="say" role="status"></p>
   </div>
-  <section class="send" aria-label="Send to the box">
+  <section class="bar" id="duel" aria-label="Play against someone" hidden>
+    <button id="duelGo">Look for an opponent</button>
+    <div>
+      <p id="duelStatus" role="status"></p>
+      <p id="duelNote"></p>
+    </div>
+    <button id="duelAgain" class="quiet" hidden>Play again</button>
+  </section>
+  <section class="bar send" aria-label="Send to the box">
     <button id="send">Send to the box</button>
     <div>
       <p id="status" role="status"></p>
@@ -77,6 +85,7 @@
     </div>
     <div id="boardBody" hidden>
       <p id="boardState" role="status" hidden></p>
+      <p id="boardPong" role="status" hidden></p>
       <div id="boardSnake" hidden>
         <p id="boardPlayers" role="status" hidden></p>
         <table aria-labelledby="boardTitle"><tbody id="boardList"></tbody></table>
