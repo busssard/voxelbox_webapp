@@ -1,12 +1,16 @@
 // Gets the files of a camera mode: from the browser's storage, from this page, or from the public page. Used in the workers.
+import { FILES } from './camera-files.js';
+
 const HOMES = [...new Set([new URL('camera/', import.meta.url).href, 'https://busssard.github.io/voxelbox_webapp/camera/'])];
 
 export async function load(files, progress) {
   const total = files.reduce((s, f) => s + f.bytes, 0), store = await caches.open('voxelbox-camera').catch(() => null); // no storage in some private windows
+  const known = new Set(Object.values(FILES).flat().map(f => address(f)));
+  for (const old of await store?.keys() ?? []) if (!known.has(old.url)) store.delete(old); // files of earlier versions
   let done = 0;
   const out = {};
   for (const f of files) {
-    const key = new URL('camera/' + f.sha256, import.meta.url).href;
+    const key = address(f);
     let bytes = await (await store?.match(key))?.arrayBuffer();
     if (!bytes) {
       bytes = await download(f, n => progress((done + n) / total));
@@ -17,6 +21,7 @@ export async function load(files, progress) {
   }
   return out;
 }
+const address = f => new URL('camera/' + f.sha256, import.meta.url).href;
 async function download(f, progress) {
   for (const home of HOMES) {
     try {

@@ -16,7 +16,7 @@ const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
 };
-const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', options: {}, ...store.get('settings', {}) };
+const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', reach: 0.6, options: {}, ...store.get('settings', {}) };
 if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
 const SCRIPT = PATTERNS.find(p => p.lang);
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
@@ -235,8 +235,8 @@ $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 for (const b of document.querySelectorAll('[data-sample]')) b.onclick = () => openSample(b.dataset.sample);
 
 // camera
-const camera = createCamera($, {
-  size: () => settings.size,
+const camera = createCamera($, store, {
+  settings: () => ({ size: settings.size, reach: settings.reach }),
   say: text => { said = text; $('say').textContent = text; },
   show: (relief, glide) => engine.postMessage({ type: 'relief', relief, glide }),
 });
@@ -386,6 +386,7 @@ function showSettings() {
   $('brightnessOut').value = `${Math.round(settings.brightness * 100)} %`;
   $('sizeOut').value = `${Math.round(settings.size * 100)} %`;
   $('spinOut').value = settings.spin || 'still';
+  $('reachOut').value = `${Math.round(settings.reach * 100)} %`;
   const p = current(), film = p.id === 'camera', coloured = film || vol?.colour, filePaint = settings.paint === 'file' && coloured;
   $('paint').options[0].disabled = !coloured;
   $('paint').options[0].textContent = `Colours from the ${film ? 'camera' : 'file'}`;
@@ -398,7 +399,7 @@ function take(...keys) { // from the fields into the settings
   showSettings();
   pushSettings();
 }
-for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint']) {
+for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint', 'reach']) {
   $(key).value = settings[key];
   $(key).oninput = () => take(key);
 }
