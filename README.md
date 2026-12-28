@@ -23,6 +23,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
 * **Pong** in 3D for two players on two computers or phones, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
+* **Rock belt**: fly through space and dodge what comes out of the depth. Arrow keys, W A S D or the keys below the picture move the ship, held down. It plays by itself until somebody presses a key. See [below](#rock-belt).
 * **Text**: type a text of up to 60 characters and it appears in the box at once. It runs around the four sides like a news ticker (readable from every side), across the front, or comes letter by letter from the back to the front. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Camera**: your face in the cube, live and in relief, like a mirror. See [below](#camera).
 * **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
@@ -46,6 +47,16 @@ A preset can have its own settings in `options`. The code reads for example `opt
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
 
+## Rock belt
+
+The front of the cube is your window. Rocks, walls with a gap, tunnels that bend, a turning bar and a slow giant come towards you, faster and closer together with every wave. Every ring is 10 points, 5 LEDs of flight are 1. Three hits and the ship is lost, five rings repair one. After a hit nothing can touch you for 2 seconds. The three light blue pairs at the bottom are the shield.
+
+**How to read the depth.** Things are dark blue far away, then red, and orange in front of you. A beam from the nose shows where you are heading, up to the first thing in the way. 0.8 seconds before something arrives, its outline appears around the ship. The colours stay apart for colour blind people, and `tests/rocks.mjs` measures that.
+
+**Always a way through.** The way depends only on a random number at the start. The test flies 2000 waves up to the highest speed, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.25 seconds, can still get past it. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more.
+
+The code is `static/rocks.js`. A preset can also take positions instead of keys, from a knob for example: `aim({ x, y })` with values from 0 to 1. `view: { yaw, pitch, dist }` next to its `code` is the place of the camera.
+
 ## Camera
 
 Press "Start camera" and look into it. The page follows the largest face in the picture and builds a relief from it: the nose comes forward, and when you turn, tilt or nod, the head in the cube does the same, mirrored. Eyes, brows and mouth are drawn larger and with more contrast than they are, uneven light on the face is evened out, and hair and outline come from the picture. Skin keeps its own colour and brightness: only the exposure of the room is corrected, measured on the whole picture. Without a face the cube fades to dark.
@@ -60,13 +71,13 @@ The files are not in the repo. The workflow downloads them in fixed versions, ch
 
 ## Players, queue and leaderboard
 
-The corner of the picture shows how many people are in the queue for the real box. Below the settings are the players and the leaderboard of Snake. There is no server of our own behind it: the page uses several public [Nostr](https://github.com/nostr-protocol/nips) relays at the same time, which are free servers run by other people. If one fails, the others are enough.
+The corner of the picture shows how many people are in the queue for the real box. Below the settings are the players and the leaderboards of Snake and Rock belt. There is no server of our own behind it: the page uses several public [Nostr](https://github.com/nostr-protocol/nips) relays at the same time, which are free servers run by other people. If one fails, the others are enough.
 
 * **Always on.** The page connects when it opens, so the relays see the visitor's IP address and the address of this page. "Switch this off" below the settings ends that, and the choice is remembered.
-* **Public:** the name and the best score of each board, sent by themselves after a game, and while playing or sending a sign of life every 20 seconds: whether Snake is played, since when the page sends to the box, and how long the real queue is, if the box told. Relays keep scores, perhaps for years, and nobody can promise that they delete them. Signs of life are only passed on, whoever is silent for 45 seconds is no longer shown.
+* **Public:** the name and the best score of each board, sent by themselves after a game, and while playing or sending a sign of life every 20 seconds: whether one of these games is played, since when the page sends to the box, and how long the real queue is, if the box told. Relays keep scores, perhaps for years, and nobody can promise that they delete them. Signs of life are only passed on, whoever is silent for 45 seconds is no longer shown.
 * **Identity:** a random key in the browser's storage. Whoever clears it starts as a new player.
-* **Two boards**, with and without walls. A game counts as without walls if the option was on at any moment. Games below normal speed, and games with changed Snake code, do not count.
-* **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665, then the box is full), a sensible date and a clean name. It is a board among friends, not proof.
+* **Three boards**: Snake with and without walls, and Rock belt. A game of Snake counts as without walls if the option was on at any moment. Games below normal speed, and games with changed code, do not count.
+* **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665 in Snake, then the box is full, and 1 to 9999 in Rock belt), a sensible date and a clean name. It is a board among friends, not proof.
 * **The queue** is the real one if `server.py` runs on your computer and the box answers, see below. Everybody else, for example on a phone, sees the number that another visitor's page passes on, if one said it within the last 30 seconds. It cannot be checked, so only whole numbers from 0 to 200 count. If nobody tells, the page counts everyone who sends to the box from this page, whatever pattern they send, in the order they started. People who send in another way are missing then, so that number is only a guide.
 * Relays return the newest entries, not the best. Each is asked for the last 250 per board, so with many more players old good scores can drop out.
 
@@ -74,7 +85,7 @@ The relays are the list `RELAYS` at the top of `static/online.js`. They have to 
 
 `static/online.js` is the only file that knows about relays, `static/board.js` is the panel. Another service only has to offer the same `connect()`.
 
-A game takes part by calling `score(points, over)`: `score(0)` at the start, `score(points)` when it changes, `score(points, true)` at the end. The board itself is only for Snake.
+A game takes part by calling `score(points, over)`: `score(0)` at the start, `score(points)` when it changes, `score(points, true)` at the end. A preset gets its own board with one line in `BOARDS` in `static/online.js`, and its names in the first lines of `static/board.js`.
 
 ## What the box says
 
@@ -135,6 +146,7 @@ OK                                            OK
 node tests/test.mjs    # patterns, Snake, text, 3D files
 node tests/camera.mjs  # from a face to the LEDs
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
+node tests/rocks.mjs   # Rock belt: always a way through, hits, rings, no flicker, colours
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relays on this computer only

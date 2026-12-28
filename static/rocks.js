@@ -24,7 +24,7 @@ function launch(from) { // the next wave
   wave++; speed = Math.min(FAST, SLOW + QUICKER * (wave - 1));
   let at = from + 18;
   for (let i = 0; i < 6 + Math.min(wave, 8); i++) {
-    const kind = i ? (rnd() < 0.4 ? rocks : pick(KINDS.slice(0, wave + 1))) : KINDS[wave] ?? pick(KINDS);
+    const kind = !i && phase === 'fly' ? KINDS[wave] ?? pick(KINDS) : rnd() < 0.4 ? rocks : pick(KINDS.slice(0, wave + 1));
     at = kind(at) + speed * Math.max(0.8, 1.3 - wave * 0.05);
   }
   end = at + speed * 1.5; // a short break
@@ -49,7 +49,7 @@ function ring(at) { // with a rock on the way to it
   return at + 6;
 }
 function plate(at, size, more) { // a wall over the whole box. Its gap is always where the ship can get to in time from the last one
-  const far = (at - door.at - 6) * MOVE / speed, gap = size.map((s, i) => Math.round(clamp(whole(21 - s), door.gap[i] + door.gap[i + 2] - s - far, door.gap[i] + far)));
+  const far = Math.max(0, at - door.at - 6) * MOVE / speed, gap = size.map((s, i) => Math.round(clamp(whole(21 - s), door.gap[i] + door.gap[i + 2] - s - far, door.gap[i] + far)));
   things.push({ at, v: 1, x: 9.5, y: 9.5, wide: 10, half: 1.5, gap: [...gap, ...size], ...more });
   door = { at, gap: [...gap, ...size] };
   return gap;
@@ -111,10 +111,10 @@ function fill(o, x, y, deep) {
 
 // flying
 function start(play, from = 1 + Math.floor(Math.random() * 2147483645)) {
-  phase = play ? 'fly' : 'demo'; seed = from; wave = play ? 0 : 2; // the demo shows more kinds from the start
+  phase = play ? 'fly' : 'demo'; seed = from; wave = play ? 0 : 3; // the demo shows more kinds from the start
   way = since = safe = rings = told = 0; shield = SHIELD; things = []; sparks = []; door = { at: -99, gap: [0, 0, 20, 20] };
   ship.x = 9.5; ship.y = 10;
-  launch(0);
+  launch(play ? 0 : -14); // the demo begins with something in sight
   if (play) score(0);
 }
 const points = () => Math.min(MOST, Math.floor(way / 5) + rings * 10);
@@ -279,5 +279,5 @@ function voxel(x, y, z) {
   const o = (x + y * 20 + z * 400) * 3;
   return [light[o], light[o + 1], light[o + 2]];
 }
-start(false);
+start(false, 71271); // a flight that looks good on the small picture
 say('Press an arrow key to fly. Dodge the rocks, fly through the rings.');`;
