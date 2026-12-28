@@ -1,6 +1,5 @@
 // Draws the box with plain WebGL2: hanging LED strands, rods on top, a truss on each side.
 // Same axes as the simulator in the VoxelBox repo: x to the right, y down, z away from you.
-import { createLandscape } from './landscape.js';
 
 const N = 20, LEDS = N * N * N, FOV = Math.PI / 4.6;
 
@@ -71,36 +70,39 @@ export function createView(canvas, labels) {
   const colours = buffer(new Uint8Array(LEDS * 3), gl.DYNAMIC_DRAW);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.UNSIGNED_BYTE, true, 0, 0);
 
-  const lines = [];
-  const add = (a, b, c) => lines.push(...a, ...c, ...b, ...c);
-  const strand = [0.55, 0.40, 0.95, 0.10], rod = [0.18, 0.89, 0.92, 0.45], truss = [1.0, 0.18, 0.62, 0.5];
-  for (let z = 0; z < N; z++) {
-    add(at(-0.7, -1, z), at(19.7, -1, z), rod);
-    for (let x = 0; x < N; x++) add(at(x, -1, z), at(x, 19.6, z), strand);
-  }
-  for (const x of [-12.6, 12.6]) {
-    const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, b * 1.0]);
-    for (let i = 0; i < 4; i++) {
-      const [p, q] = [c[i], c[(i + 1) % 4]];
-      add([p[0], 11.2, p[1]], [p[0], -11.2, p[1]], truss);
-      for (let k = 0; k < 11; k++) {
-        const y = 11.2 - k * 2.036;
-        add([p[0], y, p[1]], [q[0], y, q[1]], truss);
-        add([p[0], y, p[1]], [q[0], y - 2.036, q[1]], truss);
-      }
-    }
-  }
-  const lineVao = gl.createVertexArray();
+  const lineVao = gl.createVertexArray(), lineBuffer = gl.createBuffer();
   gl.bindVertexArray(lineVao);
-  buffer(new Float32Array(lines), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
   gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 28, 12);
+  let lines = [];
+  function drawLines({ strand, rod, truss }) {
+    lines = [];
+    const add = (a, b, c) => lines.push(...a, ...c, ...b, ...c);
+    for (let z = 0; z < N; z++) {
+      add(at(-0.7, -1, z), at(19.7, -1, z), rod);
+      for (let x = 0; x < N; x++) add(at(x, -1, z), at(x, 19.6, z), strand);
+    }
+    for (const x of [-12.6, 12.6]) {
+      const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x + a, b * 1.0]);
+      for (let i = 0; i < 4; i++) {
+        const [p, q] = [c[i], c[(i + 1) % 4]];
+        add([p[0], 11.2, p[1]], [p[0], -11.2, p[1]], truss);
+        for (let k = 0; k < 11; k++) {
+          const y = 11.2 - k * 2.036;
+          add([p[0], y, p[1]], [q[0], y, q[1]], truss);
+          add([p[0], y, p[1]], [q[0], y - 2.036, q[1]], truss);
+        }
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lines), gl.STATIC_DRAW);
+  }
 
   const front = { yaw: 0.32, pitch: 0.16, dist: 45 };
   let home = front;
   const cam = { ...home };
-  const landscape = createLandscape(gl, program, line, buffer), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let dirty = true, room = [0, 0, 0], moved = 0, last = 0;
+  const worlds = new Map(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let world = null, dirty = true, room = [0, 0, 0], moved = 0, last = 0;
 
   function matrix(aspect) {
     const f = 1 / Math.tan(FOV / 2), near = 1, far = 420;
@@ -127,7 +129,7 @@ export function createView(canvas, labels) {
     const now = performance.now(), cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), t = Math.tan(FOV / 2);
     if (!calm.matches) moved += Math.min(100, now - last) * 0.0012;
     last = now;
-    landscape(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
+    world?.(m, { right: [cy * t * w / h, 0, -sy * t * w / h], up: [-sy * sp * t, cp * t, -cy * sp * t], ahead: [-sy * cp, -sp, -cy * cp], height: cam.dist * sp }, room, moved); // the box lights the sky a little
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     gl.bindVertexArray(ledVao);
     gl.useProgram(core.p); gl.uniformMatrix4fv(core.m, false, m); gl.uniform1f(core.px, px); gl.uniform1f(core.size, 0.36);
@@ -186,6 +188,13 @@ export function createView(canvas, labels) {
     rightAxis() {
       const c = Math.cos(cam.yaw), s = -Math.sin(cam.yaw);
       return Math.abs(c) >= Math.abs(s) ? [Math.sign(c), 0, 0] : [0, 0, Math.sign(s)];
+    },
+    // the surroundings of the box, a module like landscape.js
+    world({ createWorld, LINES }) {
+      if (!worlds.has(createWorld)) worlds.set(createWorld, createWorld(gl, program, line, buffer));
+      world = worlds.get(createWorld);
+      drawLines(LINES);
+      dirty = true;
     },
     frontView() { Object.assign(cam, home); dirty = true; },
     lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist

@@ -1,5 +1,7 @@
 // The world around the box, as the eighties imagined it: a wireframe floor, mountains and a striped sun.
 // It stays darker than the LEDs, so that they are always the brightest thing in the picture.
+// Every world, here or in skins/, exports LINES (the colours of the box itself) and createWorld.
+export const LINES = { strand: [0.55, 0.40, 0.95, 0.10], rod: [0.18, 0.89, 0.92, 0.45], truss: [1.0, 0.18, 0.62, 0.5] };
 const SKY_VS = `#version 300 es
 uniform vec3 right, up, ahead; out vec3 ray;
 void main() {
@@ -24,7 +26,7 @@ void main() {
 }`;
 const FLOOR = -11.4, STEP = 5, REACH = 170;
 
-export function createLandscape(gl, program, line, buffer) {
+export function createWorld(gl, program, line, buffer) {
   const sky = program(SKY_VS, SKY_FS).p, at = Object.fromEntries(['right', 'up', 'ahead', 'room', 'drop'].map(n => [n, gl.getUniformLocation(sky, n)]));
   const make = data => {
     const vao = gl.createVertexArray();
