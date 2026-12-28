@@ -13,6 +13,13 @@ const inbox = [];
 globalThis.onmessage = null;
 globalThis.postMessage = m => inbox.push(m);
 globalThis.score = () => {}; // Snake reports its points, checked in online.mjs
+globalThis.OffscreenCanvas = class { // node cannot draw: every sign is a solid block, half as wide as it is high
+  getContext() {
+    let size;
+    return { set font(f) { size = parseFloat(f.split(' ')[1]); }, clearRect() {}, resetTransform() {}, setTransform() {}, fillText() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }),
+      measureText: text => ({ actualBoundingBoxAscent: size, actualBoundingBoxDescent: 0, actualBoundingBoxLeft: 0, actualBoundingBoxRight: text.trim() && size / 2 }) };
+  }
+};
 await import(dir + '/engine.js');
 const tell = m => globalThis.onmessage({ data: m });
 const { PATTERNS } = await import(dir + '/patterns.js');
@@ -23,6 +30,7 @@ const frames = async n => { inbox.length = 0; while (inbox.filter(m => m.type ==
 // every pattern compiles, lights something, and is fast enough for 30 fps
 for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   inbox.length = 0;
+  tell({ type: 'set', values: { options: Object.fromEntries((p.options ?? []).map(o => [o.id, o.default])) } });
   tell({ type: 'code', code: p.code, restart: true });
   const err = inbox.find(m => m.type === 'codeError'), f = await frames(12), ms = f.map(m => m.ms).sort((a, b) => a - b)[6];
   check('pattern ' + p.id, !err && f.at(-1).data.length === 24000 && f.at(-1).data.some(v => v) && ms < 25, err ? err.text : `${ms.toFixed(1)} ms per frame`);
@@ -141,6 +149,83 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   let n = 0;
   for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) n += on(x, y);
   check('a solid 7', n === 7 * 9 && on(6, 3) && on(12, 3) && on(12, 15) && !on(6, 15), n + ' LEDs on the front');
+}
+
+// text: where every column of it goes. This letters() gives an object that answers with the column and row it was asked for.
+{
+  const { code, options: declared } = PATTERNS.find(p => p.id === 'text'), rows = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const run = (options, wide, signs = []) => {
+    const asked = [], line = { wide, signs, at: (column, y) => ({ map: shade => [column, y, shade(1)] }) };
+    return { asked, ...new Function('letters', 'hsv', 'say', 'options', 'colour', code + ';return { frame, voxel };')(t => { asked.push(t); return line; }, () => [1, 1, 1], () => {}, options, [1, 1, 1]) };
+  };
+  // the outer LEDs of one side, from left to right for someone who stands outside and looks at it. Same room as in view.js
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const seen = side => {
+    const right = cross(side.map(v => -v), [0, 1, 0]), room = ([x, z]) => [x - 9.5, 0, 9.5 - z];
+    return rows(400, i => [i % 20, Math.floor(i / 20)]).filter(p => dot(room(p), side) === 9.5).sort((a, b) => dot(room(a), right) - dot(room(b), right));
+  };
+  const SIDES = { front: [0, 0, 1], right: [1, 0, 0], back: [0, 0, -1], left: [-1, 0, 0] };
+  const follows = (list, loop) => list.slice(1).map((v, i) => (list[i] + 1) % loop === v);
+
+  for (const [name, wide, loop] of [['short', 48, 76], ['long', 300, 314]]) {
+    const p = run({ text: name, way: 'around' }, wide);
+    for (let i = 0; i < 7; i++) p.frame(0, 1 / 30);
+    for (const side in SIDES) {
+      const at = seen(SIDES[side]), columns = at.map(([x, z]) => p.voxel(x, 5, z, 0)[0]), from = side === 'left' && wide > 62 ? 1 : 0; // a long text begins and ends at the corner at the back left
+      check(`${name} text reads from left to right from the ${side}`, at.length === 20 && follows(columns.slice(from), loop).every(v => v), `columns ${columns[0]}, ${columns[1]} to ${columns[19]}`);
+    }
+    const ring = Object.values(SIDES).flatMap(s => seen(s).slice(0, -1)), columns = [...ring, ring[0]].map(([x, z]) => p.voxel(x, 5, z, 0)[0]), breaks = follows(columns, loop).map((v, i) => (v ? -1 : i)).filter(i => i >= 0);
+    check(`${name} text has no gap at the corners`, ring.length === 76 && String(breaks) === (wide > 62 ? '57' : ''), wide > 62 ? 'it can only start and end somewhere: at the corner at the back left' : 'all 76 LEDs around the box in one line, closed');
+    check(`${name} text stands upright`, ring.every(([x, z]) => rows(20, y => p.voxel(x, y, z, 0)[1]).every((row, y) => row === y)));
+  }
+  for (const [way, wide, loop] of [['around', 48, 76], ['around', 62, 76], ['around', 63, 77], ['around', 300, 314], ['across', 48, 68], ['across', 300, 320]]) {
+    const p = run({ text: 'a', way }, wide), passed = [];
+    for (let i = 0; i < loop * 3 + 30; i++) { p.frame(0, 1 / 30); passed.push(p.voxel(3, 5, 0, 0)[0]); }
+    const steps = passed.slice(3).map((v, i) => (v - passed[i] + loop) % loop);
+    check(`${way}, ${wide} wide, runs on without a jump`, steps.every(v => v === 1) && new Set(passed).size === loop, `one LED every 3 frames, also from the end to the start, with ${loop - wide} dark ones in between`);
+  }
+  {
+    const p = run({ text: 'a', way: 'across' }, 48); p.frame(0, 0.01);
+    check('across starts at once and gets darker behind', follows(rows(20, x => p.voxel(x, 5, 0, 0)[0]), 68).every(v => v) && p.voxel(0, 5, 0, 0)[0] === 0 && String(rows(5, z => p.voxel(0, 5, z, 0)?.[2])) === '1,0.8,0.65,0.5,');
+  }
+  { // letter by letter
+    const signs = [{ from: 0, wide: 13 }, { from: 15, wide: 20 }, { from: 37, wide: 1 }], p = run({ text: 'abc', way: 'letters' }, 38, signs), film = [];
+    for (let i = 0; i < 190; i++) { // almost 4 times 1.6 seconds, before it starts again
+      p.frame(0, 1 / 30);
+      const z = rows(20, n => n).find(n => rows(20, x => p.voxel(x, 5, n, 0)).some(v => v));
+      film.push(z === undefined ? null : { z, line: rows(20, x => p.voxel(x, 5, z, 0)?.[0] ?? '') });
+    }
+    const flights = signs.map(s => film.filter(f => f?.line.includes(s.from)));
+    check('each letter flies from the back to the front', flights.every(f => f[0].z >= 14 && f.at(-1).z === 0 && f.every((v, i) => !i || v.z <= f[i - 1].z)), `${flights.map(f => f.length)} frames, of them ${flights.map(f => f.filter(v => v.z === 0).length)} in front`);
+    check('one letter at a time, in the middle', signs.every((s, i) => flights[i].every(f => f.line.join() === rows(20, x => { const c = x - Math.floor((20 - s.wide) / 2); return c >= 0 && c < s.wide ? s.from + c : ''; }).join())));
+    check('a pause after the last letter', film.slice(-40).every(f => !f));
+  }
+  {
+    const p = run({}, 48); p.frame(0, 0.01);
+    check('without any options it still runs', p.asked[0] === 'Hello' && p.voxel(0, 5, 0, 0)[0] === 0, 'Hello, around the box');
+    check('defaults fit their own options', PATTERNS.flatMap(p => p.options ?? []).every(o => (o.type === 'choice' ? o.choices.some(([id]) => id === o.default) : o.type === 'text' ? o.default.length <= o.max : o.default === Boolean(o.default))));
+  }
+
+  // in the running engine
+  const set = options => tell({ type: 'set', values: { options } }), middle = list => list.map(m => m.ms).sort((a, b) => a - b)[list.length >> 1].toFixed(1);
+  const said = () => inbox.filter(m => m.type === 'say').map(m => m.text), wrong = () => inbox.some(m => m.type === 'codeError');
+  set({ text: '  ', way: 'around', rainbow: false }); inbox.length = 0; tell({ type: 'code', code, restart: true });
+  const hint = said().join();
+  check('an empty text is a dark box and a hint', (await frames(3)).every(f => !f.data.some(v => v)) && hint === 'Write a text and it appears here.', hint);
+  inbox.length = 0; set({ text: 'Hi' });
+  await new Promise(r => setTimeout(r, 100));
+  check('typing shows up at once, without a restart', inbox.filter(m => m.type === 'frame').at(-1).data.some(v => v) && said().join() === '' && !wrong());
+  for (const way of ['around', 'across', 'letters']) for (const rainbow of [false, true]) {
+    set({ text: 'W'.repeat(5000), way, rainbow });
+    const f = await frames(40);
+    check(`very long text, ${way}${rainbow ? ', rainbow' : ''}`, !wrong() && f.at(-1).data.some(v => v) && middle(f) < 10, `${middle(f)} ms per frame, all letters as solid blocks`);
+  }
+  inbox.length = 0;
+  tell({ type: 'code', code: `const a = letters('A\\u0308o\\u0308ü 👩‍👩‍👧🇩🇪'), b = letters('W'.repeat(5000)); say([a.signs.length, letters('x') === letters('x'), b.signs.length, a.at(-1, 0, [1, 1, 1]), a.at(0, 0, [0.5, 0, 0])].join()); function voxel() {}` });
+  check('letters() takes accents and emoji as one sign', said().join() === '6,true,200,,0.5,0,0', 'the same text is drawn only once, at most 200 signs');
+  inbox.length = 0;
+  tell({ type: 'code', code: 'const letters = 3; function voxel(x) { return x === letters && [1, 1, 1]; }' });
+  check('code with its own variable called letters still runs', !wrong() && (await frames(2)).at(-1).data.some(v => v));
 }
 
 // file readers, all with the same cube of side 2
