@@ -281,7 +281,7 @@ export function createPong($, { board, engine, restart, changed, sending, view, 
     tell(data) { // every frame of the running game
       if (stage === 'local' && data.aims) seen(data);
       if (stage === 'four' && !data.aims) four.tell(data);
-      if (stage !== 'playing' || data.aims) return;
+      if (stage !== 'playing' || data.aims || data.echoes || host !== Boolean(data.phase)) return; // or the last words of the game before this one
       if (host) follow(data);
       peer.fast(data);
     },
