@@ -14,8 +14,12 @@
     <canvas id="view" tabindex="0" aria-label="Preview of the box. Drag or use the arrow keys to turn it, scroll to zoom."></canvas>
     <div id="labels" aria-hidden="true"></div>
     <button id="front" class="quiet">Front view</button>
-    <div id="pad" hidden>
-      <button data-key="up" aria-label="Up">▲</button><button data-key="left" aria-label="Left">▲</button><button data-key="right" aria-label="Right">▲</button><button data-key="down" aria-label="Down">▲</button>
+    <div id="pad" role="group" aria-label="Game keys" hidden>
+      <button data-key="pause" id="pause" aria-keyshortcuts="P">Pause</button>
+      <button data-key="up" aria-label="Turn up" aria-keyshortcuts="ArrowUp W">▲</button>
+      <button data-key="left" aria-label="Turn left" aria-keyshortcuts="ArrowLeft A">▲</button>
+      <button data-key="down" aria-label="Turn down" aria-keyshortcuts="ArrowDown S">▲</button>
+      <button data-key="right" aria-label="Turn right" aria-keyshortcuts="ArrowRight D">▲</button>
     </div>
     <p id="say" role="status"></p>
   </div>

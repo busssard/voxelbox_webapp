@@ -17,7 +17,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
-* **Snake**: the arrow keys turn relative to the head. Red light is its left, green its right, blue its up. Tick "Fly through walls to the opposite side" to play without walls, also during a game.
+* **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game.
 * **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 

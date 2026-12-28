@@ -1,7 +1,7 @@
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
 // runs once before each frame. x: left to right, y: top to bottom, z: front to back.
-// key(name) is optional and gets the arrow keys: left, right, up, down. say(text) shows a line.
+// key(name) is optional and gets the turning keys: left, right, up, down. say(text) shows a line.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
   { id: 'sphere', name: 'Pulsing sphere', code: `// The radius swings between 2.5 and 9.5 LEDs.
@@ -107,7 +107,7 @@ function start() {
   f = [0, 0, 1]; up = [0, -1, 0]; // flies away from you, its up is your up
   turns = []; wait = 0; over = false; grow = 0; eaten = 0;
   place();
-  say('0 eaten. The arrow keys steer from the point of view of the snake.');
+  say('0 eaten. Steer from the point of view of the snake: arrow keys, W A S D or the coloured keys.');
 }
 function place() { // food is a block of 2 x 2 x 2
   do food = [0, 0, 0].map(() => 1 + Math.floor(Math.random() * 17));
