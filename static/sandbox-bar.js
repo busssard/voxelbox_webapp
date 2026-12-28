@@ -138,7 +138,7 @@ export function createSandbox($, { view, send, say, store }) {
       view()?.lookFrom(now ? HOME : null);
       view()?.grip(now ? grip : null);
       $('view').style.cursor = '';
-      if (now) { grip.turned(); hint(); } else { clearTimeout(back); clearTimeout(pending); pending = 0; down = false; hand({ on: false, gone: true }); if ($('tilt').getAttribute('aria-pressed') === 'true') tilt(false); }
+      if (now) { grip.turned(); hand({}); hint(); } else { clearTimeout(back); clearTimeout(pending); pending = 0; down = false; hand({ on: false, gone: true }); if ($('tilt').getAttribute('aria-pressed') === 'true') tilt(false); }
     },
     paused(on) {
       $('hold').textContent = on ? 'Go on' : 'Pause';
