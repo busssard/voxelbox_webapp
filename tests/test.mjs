@@ -142,6 +142,89 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   check('a saved copy without the option still runs', !inbox.some(m => m.type === 'codeError') && (await frames(2)).at(-1).data.some(v => v));
 }
 
+// Game of life
+{
+  const { code, options: [{ choices: rules }, { choices: starts }] } = PATTERNS.find(p => p.id === 'life'), said = [];
+  const run = (rule, start) => { // the pattern with a door to its inside. put(cells) replaces the world
+    const options = { rule, start };
+    return { options, ...new Function('dist', 'say', 'options', code + `;return { frame, voxel, key, next, neighbours, at, shape, RULES, get: () => ({ cells, generation, rest, level }),
+      put: list => { frame(0, 1 / 30); cells.fill(0); seen.clear(); generation = 0; for (const p of list) cells[at(...p)] = 1; } };`)((x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), t => said.push(t), options) };
+  };
+  const list = w => [...w.get().cells].flatMap((c, i) => (c ? [i] : [])), ids = (w, cells, by = [0, 0, 0]) => cells.map(p => w.at(...p.map((v, i) => v + by[i]))).sort((a, b) => a - b), same = (a, b) => String(a) === String(b);
+  const steps = (w, n) => { for (let i = 0; i < n; i++) w.next(); return list(w); };
+  const cube = Array.from({ length: 27 }, (_, k) => [k % 3 - 1, Math.floor(k / 3) % 3 - 1, Math.floor(k / 9) - 1]), round = cube.filter(p => p.some(v => v));
+
+  { // neighbours, also through all sides, edges and corners, against counting them the slow way
+    const w = run('sparks', 'cloud'), world = Uint8Array.from({ length: 8000 }, () => Math.random() < 0.3);
+    let wrong = 0;
+    for (let i = 0; i < 8000; i++) {
+      const p = [i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400)], n = round.filter(d => { const [x, y, z] = p.map((v, a) => (v + d[a] + 20) % 20); return world[x + y * 20 + z * 400]; }).length;
+      wrong += w.neighbours(i, world) !== n;
+    }
+    const one = new Uint8Array(8000); one[0] = 1; // one cell in the corner
+    const near = Array.from(one, (_, i) => w.neighbours(i, one));
+    check('life counts neighbours through the sides', !wrong && near[0] === 0 && near[7999] === 1 && near[19] === 1 && near.reduce((a, b) => a + b) === 26, '8000 cells, 26 neighbours each');
+  }
+  const block = [0, 1].flatMap(z => [0, 1].flatMap(y => [0, 1].map(x => [x, y, z]))), star = round.filter(p => Math.abs(p[0]) + Math.abs(p[1]) + Math.abs(p[2]) === 1), bar = [0, 1].flatMap(z => [0, 1, 2].map(x => [x, 0, z])), hook = [[0, 0, 0], [1, 0, 0], [0, 1, 0]];
+  const known = { sparks: [star, 1, 'a star of 6 stands still'], blocks: [bar, 2, 'a bar turns, two layers thick'], embers: [star, 1, 'a star of 6 stands still'], coral: [hook, 1, 'a hook of 3 stands still'] };
+  const BORN = { sparks: '4,5/5', blocks: '5,6,7/6', embers: '4,5,10/5', coral: '2,5,6,7/6,9' };
+  for (const [rule] of rules) {
+    const w = run(rule, 'cloud'), found = [1, 0].map(alive => Array.from({ length: 27 }, (_, n) => n).filter(n => { // a cell in the corner with n neighbours
+      if (n > 26) return false;
+      w.put([...(alive ? [[0, 0, 0]] : []), ...round.slice(0, n)]); w.next();
+      return w.get().cells[0];
+    }).join()).join('/');
+    const [cells, period, name] = known[rule];
+    w.put(cells.map(p => p.map(v => v - 1))); // across the corner
+    const before = list(w), after = Array.from({ length: period }, () => steps(w, 1));
+    const still = run(rule, 'cloud'); still.put(block); const blockStays = same(steps(still, 1), ids(still, block));
+    check(`life ${rule}`, found === BORN[rule] && same(after.at(-1), before) && (period === 1 || !same(after[0], before)) && blockStays === /7/.test(BORN[rule].split('/')[0]), `${found}, ${name}, a block of 8 ${blockStays ? 'stays' : 'does not'}`);
+
+    const g = run(rule, 'cloud'), glider = g.shape(g.RULES[rule][2]); // the same shape again, one LED further along two axes, and home after a trip through two walls
+    g.put(glider);
+    const moved = steps(g, 4), way = cube.find(d => same(ids(g, glider, d), moved));
+    check(`life ${rule}, its glider flies`, glider.length === 10 && way?.filter(v => v).length === 2 && !same(steps(g, 36), ids(g, glider)) && same(list(g), ids(g, glider, way.map(v => v * 10))) && same(steps(g, 40), ids(g, glider)), `10 cells, moves ${way} every 4 generations, back home after 80`);
+  }
+
+  // a finished world fades out and the next one comes by itself
+  const film = (w, seconds, dt = 1 / 30) => Array.from({ length: Math.round(seconds * 30) }, () => { w.frame(0, dt); return w.get(); });
+  for (const [name, cells, words, wait] of [['dies out', [[5, 5, 5]], /died out after 1 generations/, 5], ['stands still', block, /stands still after 1 generations/, 8], ['repeats itself', bar, /repeats itself every 2 generations/, 8]]) {
+    const w = run('blocks', 'cloud'); w.put(cells); said.length = 0;
+    const f = film(w, wait), low = f.findIndex(s => s.level === 0 && s.generation === 0), up = f.at(-1);
+    check(`life ${name}, then a new world`, words.test(said[0]) && /new world/.test(said[1]) && low > 0 && up.level === 1 && list(w).length > 100, `${said[0]} After ${(low / 30).toFixed(1)} s.`);
+  }
+  for (const [rule] of rules) for (const [start] of starts.slice(1)) { // two minutes each, with nobody there
+    const w = run(rule, start), ends = [];
+    let dark = 0, longest = 0, most = 0, last = 0, jump = 0, slow = 0; said.length = 0;
+    for (let i = 0; i < 3600; i++) {
+      const before = performance.now(); w.frame(0, 1 / 30);
+      let light = 0, lit = 0;
+      for (let v = 0; v < 8000; v++) { const c = w.voxel(v % 20, Math.floor(v / 20) % 20, Math.floor(v / 400)); if (c) { const l = Math.max(...c); light += l; lit += l > 0.1; } }
+      slow += performance.now() - before;
+      dark = lit ? 0 : dark + 1; longest = Math.max(longest, dark); most = Math.max(most, lit); if (i) jump = Math.max(jump, Math.abs(light - last)); last = light;
+    }
+    const worlds = said.filter(t => /^Press/.test(t)).length;
+    check(`life ${rule}, ${start}, two minutes alone`, worlds > 1 && longest < 90 && most < 2800 && jump < 160 && slow / 3600 < 5, `${worlds} worlds, dark for ${(longest / 30).toFixed(1)} s at most, ${Math.round(most / 80)} % of the LEDs lit at most, light changes by ${(jump / 80).toFixed(1)} % per frame at most, ${(slow / 3600).toFixed(2)} ms per frame`);
+  }
+  {
+    const w = run('embers', 'turns'), kinds = [];
+    for (let i = 0; i < 6; i++) { while (w.get().level < 1) w.frame(0, 1 / 30); kinds.push(list(w).length > 50); w.key('space'); film(w, 1.7); }
+    check('life takes turns with its starts', kinds.join() === 'true,true,false,true,true,false', 'cloud, mirrors, gliders');
+    const m = run('coral', 'mirror'); film(m, 3);
+    check('life with mirrors stays the same on both sides', list(m).length > 50 && list(m).every(i => m.get().cells[m.at(19 - i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400))] && m.get().cells[m.at(i % 20, Math.floor(i / 20) % 20, 19 - Math.floor(i / 400))]));
+    const h = run('embers', 'cloud'); film(h, 3); const held = Array.from({ length: 300 }, () => { h.key('space'); h.frame(0, 0.1); return h.get().level; }); // Space held down at three times the speed
+    const dips = held.filter((v, i) => i && v === 0 && held[i - 1] > 0).length;
+    check('life never flashes', dips <= 20, `Space held down for 10 s at full speed: ${dips} new worlds`);
+    const fast = run('embers', 'gliders'); film(fast, 1, 0.1); const from = fast.get().generation; film(fast, 5, 0.1);
+    check('life stays below 6 generations per second', fast.get().generation - from === 30, `${(fast.get().generation - from) / 5} per second at three times the speed`);
+    const o = run('sparks', 'cloud'); film(o, 4); o.options.rule = 'coral'; const f = film(o, 2);
+    check('life with another rule starts a new world', f.some(s => s.level === 0) && f.at(-1).generation < 5);
+  }
+  tell({ type: 'set', values: { options: { rule: 'coral', start: 'cloud' } } }); tell({ type: 'code', code, restart: true });
+  const ms = (await frames(90)).map(m => m.ms).sort((a, b) => a - b);
+  check('life in the engine', !inbox.some(m => m.type === 'codeError') && ms[85] < 25, `${ms[45].toFixed(1)} ms per frame, ${ms[85].toFixed(1)} in the slowest of 20, with the rule that has the most cells`);
+}
+
 // solid digits
 {
   tell({ type: 'code', restart: true, code: 'let a; function frame() { a = new Set(digits(7).map(p => p.join())); } function voxel(x, y, z) { return z === 5 && a.has(x + "," + y) && [1, 1, 1]; }' });
@@ -153,7 +236,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
 
 // text
 {
-  const { letters } = await import(dir + '/letters.js'), { code, options: declared } = PATTERNS.find(p => p.id === 'text'), rows = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const { letters, pages } = await import(dir + '/letters.js'), { code } = PATTERNS.find(p => p.id === 'text'), rows = (n, f) => Array.from({ length: n }, (_, i) => f(i));
   const picture = (line, high) => rows(high, y => rows(line.wide, x => (line.at(x, y, [1, 1, 1]) ? '#' : '.')).join('')).join('\n');
 
   // the small capitals
@@ -166,7 +249,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   // Where it goes. run() takes the place of the page, with the real letters or with one long line that answers with the column and row it was asked for.
   const run = (options, wide, signs = []) => {
     const line = { wide, signs, at: (column, y) => ({ map: shade => [column, y, shade(1)] }) }, asked = [];
-    return { asked, ...new Function('letters', 'hsv', 'say', 'options', 'colour', code + ';return { frame, voxel };')(wide ? t => { asked.push(t); return line; } : letters, () => [1, 1, 1], () => {}, { rainbow: false, ...options }, [1, 1, 1]) };
+    return { asked, ...new Function('letters', 'pages', 'hsv', 'say', 'options', 'colour', code + ';return { frame, voxel };')(wide ? t => { asked.push(t); return line; } : letters, pages, n => [1, n, 1], t => asked.push(t), { rainbow: false, ...options }, [1, 1, 1]) };
   };
   // the outer LEDs of one side, from left to right for someone who stands outside and looks at it. Same room as in view.js
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -189,12 +272,22 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
     const waits = [0, 1].map(side => Math.max(...rows(84, from => Math.max(film.findIndex((f, i) => i >= from && f[side * 2]), film.findIndex((f, i) => i >= from && f[side * 2 + 1])) - from)) / 30);
     check('"Hello 40C3" can be read within 2 seconds', waits.every(w => w <= 2.05), `from one side alone and whenever someone looks up: at most ${waits.map(w => w.toFixed(1)).join(' and ')} s until both words have been there as a whole`);
   }
-  { // on the front, standing still
-    const p = run({ text: 'Hello 40C3', way: 'across', size: 6 }); p.frame(0, 0.01);
-    const before = look(p, 'front', 0, 20).join('\n');
-    check('on the front the whole text stands still in two rows', shows(look(p, 'front', 0, 9), 'HELLO', 9) && shows(look(p, 'front', 11, 9), '40C3', 9));
-    for (let i = 0; i < 40; i++) p.frame(0, 1 / 30);
-    check('and does not move', look(p, 'front', 0, 20).join('\n') === before);
+  { // all at once
+    const rowsOf = text => pages(text).map(p => p.rows.join('/') + ' ' + p.high).join(' + ');
+    const wanted = { A: 'A 20', Hello: 'Hello 12', 'Hello 40C3': 'Hello/40C3 9', 'I love LEDs': 'I love/LEDs 9', 'Hello World': 'Hello/World 9', 'yes we can': 'yes/we/can 6', Welcome: 'Wel-/come 9', VoxelBox: 'Voxel/Box 9', 'Grüß Gott': 'Grüß/Gott 8', 'Welcome to the VoxelBox': 'Wel-/come/to 6 + the/Voxel/Box 6' };
+    const wrong = Object.keys(wanted).filter(t => rowsOf(t) !== wanted[t]);
+    check('all at once: rows and size', !wrong.length, wrong.map(t => `${t}: ${rowsOf(t)}`).join('; ') || Object.values(wanted).slice(1, 6).join(', '));
+    const p = run({ text: 'Hello 40C3', way: 'all', size: 6, rainbow: true }), leds = () => rows(8000, i => p.voxel(i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400), 0)); p.frame(0, 0.01);
+    const lit = leds().map(Boolean).join();
+    check('the whole text stands in front', shows(look(p, 'front', 0, 9), 'HELLO', 9) && shows(look(p, 'front', 11, 9), '40C3', 9) && leds().every((v, i) => !v || i < 800), 'and nothing is behind it');
+    const film = rows(90, i => { p.frame(i / 30, 1 / 30); return rows(8000, k => p.voxel(k % 20, Math.floor(k / 20) % 20, Math.floor(k / 400), i / 30)); });
+    check('it stands still, only its light moves', film.every(f => f.map(Boolean).join() === lit) && String(film[0].find(Boolean)) !== String(film[89].find(Boolean)), '3 seconds');
+    const long = 'we are at the 40C3 and have fun with a box of 8000 LEDs, wow', all = pages(long), q = run({ text: long, way: 'all', size: 6 }), seenPages = new Map();
+    check('a long text keeps every letter, on pages of readable size', all.map(p => p.rows.join(' ')).join(' ') === long && all.every(p => p.high >= 5 && p.rows.length < 4), `${all.length} pages: ${all.map(p => p.rows.join('/')).join(', ')}`);
+    const face = i => rows(20, y => rows(20, x => (all[i].at(x, y, [1]) ? '#' : '.')).join('')).join();
+    for (let i = 0; i < all.length * 90; i++) { q.frame(0, 1 / 30); const now = look(q, 'front', 0, 20).join(), n = all.findIndex((_, k) => face(k) === now); if (n >= 0) seenPages.set(n, (seenPages.get(n) ?? 0) + 1); }
+    check('every page stands still in front, and the page says so', all.every((_, n) => seenPages.get(n) >= 70) && q.asked.some(t => t.includes(`in ${all.length} parts`)), `${Math.min(...seenPages.values())} frames or more each. ${q.asked.at(-1)}`);
+    check('any text finds a place', ['', '-', 'W'.repeat(60), 'ÄÖÜ ÄÖÜ ÄÖÜ', 'a b c d e f g h', '👩‍👩‍👧'.repeat(9), 'x'.repeat(3000)].every(t => pages(t).every(p => p && p.high > 4)) && [7, 9, 12].every(n => pages('Hello 40C3', n)[0].high <= n), 'also with a size set by hand');
   }
   { // sizes
     const high = (options, seconds = 0) => { const p = run(options); p.frame(0, 0.01); const lit = rows(20, y => y).filter(y => rows(400, i => p.voxel(i % 20, y, Math.floor(i / 20), 0)).some(v => v)); return lit.at(-1) - lit[0] + 1; };
@@ -229,7 +322,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   }
   {
     const p = run({ text: 'a', way: 'across', size: 20 }, 48); p.frame(0, 0.01);
-    check('across starts at once and gets darker behind', follows(rows(20, x => p.voxel(x, 5, 0, 0)[0]), 60).every(v => v) && p.voxel(0, 5, 0, 0)[0] === 0 && String(rows(5, z => p.voxel(0, 5, z, 0)?.[2])) === '1,0.8,0.65,0.5,');
+    check('across starts at once and gets darker behind', follows(rows(20, x => p.voxel(x, 5, 0, 0)[0]), 60).every(v => v) && p.voxel(0, 5, 0, 0)[0] === 0 && String(rows(5, z => p.voxel(0, 5, z, 0)?.[2]).map((v, _, all) => v && +(v / all[0]).toFixed(3))) === '1,0.8,0.65,0.5,');
   }
   { // letter by letter
     const signs = [{ from: 0, wide: 13 }, { from: 15, wide: 20 }, { from: 37, wide: 1 }], p = run({ text: 'abc', way: 'letters', size: 6 }, 38, signs), film = [];
@@ -245,7 +338,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   }
   {
     const p = run({}, 48); p.frame(0, 0.01);
-    check('settings from before the size existed still run', p.asked.includes('Hello') && p.voxel(0, 3, 0, 0)[0] === 0, 'automatic size');
+    check('settings from before the size existed still run', p.asked.includes('Hello') && rows(400, i => p.voxel(i % 20, Math.floor(i / 20), 0, 0)).some(Boolean), 'all at once, automatic size');
     check('every setting is used, or the page would hide it', PATTERNS.every(p => (p.options ?? []).every(o => p.code.includes('options.' + o.id))));
     check('defaults fit their own options', PATTERNS.flatMap(p => p.options ?? []).every(o => ({ choice: () => o.choices.some(([id]) => id === o.default), text: () => o.default.length <= o.max, slider: () => o.default >= o.min && o.default <= o.max })[o.type]?.() ?? o.default === Boolean(o.default)));
   }
@@ -253,14 +346,14 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   // in the running engine
   const set = options => tell({ type: 'set', values: { options } }), middle = list => list.map(m => m.ms).sort((a, b) => a - b)[list.length >> 1].toFixed(1);
   const said = () => inbox.filter(m => m.type === 'say').map(m => m.text), wrong = () => inbox.some(m => m.type === 'codeError');
-  set({ text: '  ', way: 'around', size: 6, rainbow: false }); inbox.length = 0; tell({ type: 'code', code, restart: true });
+  set({ text: '  ', way: 'all', size: 6, rainbow: false }); inbox.length = 0; tell({ type: 'code', code, restart: true });
   const hint = said().join();
   check('an empty text is a dark box and a hint', (await frames(3)).every(f => !f.data.some(v => v)) && hint === 'Write a text and it appears here.', hint);
   inbox.length = 0; set({ text: 'Hi' });
   await new Promise(r => setTimeout(r, 100));
   check('typing shows up at once, without a restart', inbox.filter(m => m.type === 'frame').at(-1).data.some(v => v) && said().join() === '' && !wrong());
   const long = 'we are at the 40C3 and have fun with a box of 8000 LEDs, wow'; // 60 characters
-  for (const [text, way, size] of [[long, 'around', 6], [long, 'across', 6], [long, 'letters', 6], [long, 'around', 20], ['W'.repeat(5000), 'around', 6], ['W'.repeat(5000), 'across', 20]]) {
+  for (const [text, way, size] of [[long, 'all', 6], [long, 'around', 6], [long, 'across', 6], [long, 'letters', 6], [long, 'around', 20], ['W'.repeat(5000), 'around', 6], ['W'.repeat(5000), 'across', 20]]) {
     set({ text, way, size, rainbow: true });
     const f = await frames(40);
     check(`${text.length} characters, ${way}, ${size > 6 ? size + ' high' : 'automatic'}`, !wrong() && f.some(m => m.data.some(v => v)) && middle(f) < 10, `${middle(f)} ms per frame, ${Math.max(...f.map(m => m.ms)).toFixed(1)} ms the slowest`);

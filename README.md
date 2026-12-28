@@ -20,13 +20,15 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 ## What it does
 
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
+* **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors or five gliders. When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
-* **Pong** in 3D for two players on two computers or phones, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
+* **Pong** in 3D for two players on two computers or phones, for four, one on each side of the box, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
+* **Rock belt**: fly through space and dodge what comes out of the depth. Arrow keys, W A S D or the keys below the picture move the ship, held down. It plays by itself until somebody presses a key. See [below](#rock-belt).
 * **Sandbox**: pour sand, water, lava, seeds and more into a world of 20 x 20 x 20 cells and watch what they do to each other. See [Sandbox](#sandbox).
-* **Text**: type a text of up to 60 characters and it appears in the box at once. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. A word with more than about 5 letters does not fit on one side, then the text runs like a news ticker. **On the front**: the whole text stands still if it fits in two rows, otherwise it runs. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
+* **Text**: type a text of up to 60 characters and it appears in the box at once. **All at once** (the standard): the whole text stands still in front, in up to three rows and as large as possible, and gets smaller as it gets longer. About 15 letters fit. A longer text turns page by page over the front and the right side, and the page says so. A word with more than about 5 letters is cut, at a hyphen or a capital if it has one. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. If a word is too long for one side, the text runs like a news ticker. **Across the front**: runs from right to left. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs, for "All at once" that is the largest size allowed. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Camera**: your face in the cube, live and in relief, like a mirror. Or everything that is near the camera, cut out by its distance. See [below](#camera).
-* **MIDI controllers**: play Snake and Pong with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
+* **MIDI controllers**: play the games with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
 * **Live from a script**: write Python in the page and see it at once, see [Python in the page](#python-in-the-page). Any script on your computer that sends to `127.0.0.1:5005` is shown too, and wins over the window while it sends. Both are passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 
@@ -34,9 +36,11 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 
 Every design goes into `static/patterns.js`: one entry with `id`, `name` and `code`. The code defines `voxel(x, y, z, t)` and returns `[red, green, blue]` from 0 to 1, or nothing for off. x runs left to right, y top to bottom, z front to back. `sandbox(materials, reactions, start)` returns the world of the Sandbox. `digits(text)` returns the LEDs of a filled number as a list of `[x, y]`, centred on the front, for up to four digits or ':'.
 
-`letters(text, high, broad)` draws any text, `high` LEDs high (20 if left out). It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). Instead of a colour, `at` also takes a function that gets the number of the letter and returns its colour. Up to 12 LEDs it uses the small capitals in `static/letters.js`, there `broad` is the width of a letter, 3 or 4 LEDs. Larger letters come from BabelSans Bold. A text is drawn once and kept, so it can be called in every frame.
+`letters(text, high, broad)` draws any text, `high` LEDs high (20 if left out). It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). Instead of a colour, `at` also takes a function that gets the number of the letter and returns its colour. Up to 12 LEDs it uses the small capitals in `static/letters.js`, there `broad` is the width of a letter, 3 or 4 LEDs (2 stands for 3 LEDs, also for M, N, W and Q). Larger letters come from BabelSans Bold. A text is drawn once and kept, so it can be called in every frame.
 
-Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
+`pages(text, most)` puts a whole text into rows on one side, as large as it fits but not higher than `most`. It returns a list, usually with one page: `{ high, rows, at(x, y, colour) }`. More pages only if the text would be too small to read.
+
+Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Code that mentions `'space'` also gets the Space bar. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
 
 A MIDI controller works in every preset that has `key(name)`, without anything to add. Knobs and faders also send places: a preset that defines `aim({ x, y }, player)` gets them, from 0 left to 1 right and from 0 top to 1 bottom, one of the two may be missing.
 
@@ -50,6 +54,31 @@ A preset can have its own settings in `options`. The code reads for example `opt
 | `'slider'` | slider with its value | `min`, `max`, `step` (1 if left out), `unit`, `names` for special values | `{ id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, unit: 'LEDs', names: { 6: 'automatic' }, default: 6 }` |
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
+
+## Rules of the Game of life
+
+The first numbers say with how many living neighbours a cell stays alive, the second with how many a new one is born. The flat original is 2,3/3. How long worlds live is measured in 200 random clouds each (the middle one, and the range of 8 out of 10), at 3 generations per second.
+
+| Name | Rule | A cloud lives for | Why it is here |
+|---|---|---|---|
+| Sparks | 4,5/5 | 40 generations (29 to 50) | Carter Bays, 1987 |
+| Blocks | 5,6,7/6 | 24 generations (19 to 31) | Carter Bays, 1987. Conway's glider, two layers thick, flies here too. Often leaves small blocks |
+| Embers | 4,5,10/5 | 80 generations (56 to 114) | Sparks, but crowded cells with 10 neighbours survive, so it lives twice as long |
+| Coral | 2,5,6,7/6,9 | 93 generations (74 to 129) | Blocks with two more numbers. Half of the worlds leave a shape that stands still |
+
+Bays looked for rules that have a glider and do not grow forever ([Candidates for the Game of Life in Three Dimensions](https://wpmedia.wolfram.com/sites/13/2018/02/01-3-1.pdf), [later rules](https://content.wolfram.com/sites/13/2018/02/16-4-7.pdf)). The other two come from trying several hundred variations of his rules in this box and keep his gliders. In all four a glider of 10 cells moves by one LED along two axes every 4 generations, and is back where it started after 80.
+
+A world that is still busy after 600 generations also has to go. There are never more than 6 generations per second, whatever the speed slider says, so that nothing flashes more than 3 times per second. To try your own rule, change the numbers in `RULES` in the code.
+
+## Rock belt
+
+The front of the cube is your window. Rocks, walls with a gap, tunnels that bend, a turning bar and a slow giant come towards you, faster and closer together with every wave. Every ring is 10 points, 5 LEDs of flight are 1. Three hits and the ship is lost, five rings repair one. After a hit nothing can touch you for 2 seconds. The three light blue pairs at the bottom are the shield.
+
+**How to read the depth.** Things are dark blue far away, then red, and orange in front of you. A beam from the nose shows where you are heading, up to the first thing in the way. 0.8 seconds before something arrives, its outline appears around the ship. The colours stay apart for colour blind people, and `tests/rocks.mjs` measures that.
+
+**Always a way through.** The way depends only on a random number at the start. The test flies 2000 waves up to the highest speed, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.25 seconds, can still get past it. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more.
+
+The code is `static/rocks.js`. A preset can also take positions instead of keys, from a knob for example: `aim({ x, y })` with values from 0 to 1. `view: { yaw, pitch, dist }` next to its `code` is the place of the camera.
 
 ## Skins
 
@@ -116,7 +145,7 @@ Press "Start camera". There are two ways to use it, and next to the camera pictu
 | | My face | Everything near |
 |---|---|---|
 | Finds | 478 points in 3D (MediaPipe Face Landmarker) and the hair (Selfie Segmenter) | how near each pixel is (Depth Anything V2 Small, with ONNX Runtime) |
-| Loads at the first start | 8 MB, later from the browser's storage | 26 MB, or 35 MB if the graphics chip has no half precision |
+| Loads at the first start | 7 MB, later from the browser's storage | 25 MB, or 33 MB if the graphics chip has no half precision |
 | Runs on | processor | graphics chip through WebGPU, else processor |
 | Files | `static/face-worker.js`, `static/face.js` | `static/near-worker.js`, `static/near.js` |
 | Time per picture | 17 ms for the points, 5 ms to cut out the head, 9 ms for the hair (every second picture), 1 ms for the relief: 30 per second | 37 ms for the depth, 6 ms to cut, 5 ms for the relief: 21 per second. Without WebGPU 240 ms for the depth: 4 per second |
@@ -144,9 +173,9 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Control | What it does |
 |---|---|
 | Marker ◀, Stop, Play, Record | player 1 up, left, down, right. They lie like the arrow keys of a computer |
-| Knob 1, fader 1 | paddle of player 1: left and right, up and down |
+| Knob 1, fader 1 | position of player 1, left and right, up and down: the paddle in Pong, the ship in Rock belt |
 | M 7, R 6, R 7, R 8 | player 2 up, left, down, right |
-| Knob 8, fader 8 | paddle of player 2 |
+| Knob 8, fader 8 | position of player 2 |
 | Cycle | pause |
 | Fader 2, 3, 4 | speed, brightness, colour |
 | Fader 5, 6 | size and turns per minute of a 3D model |
@@ -161,8 +190,8 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Keys C, D, E and the black ones between them | left, down, right and up. Below middle C for player 1, from middle C on for player 2 |
 | Key G | pause |
 | Pads 36 to 51 on channel 10, four in a row from the bottom left | the first three of the bottom row are left, down, right, the second one of the row above is up, the fourth is pause. The two rows above that are the same for player 2 |
-| Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | paddle left and right, paddle up and down, speed, brightness, colour, size, and the paddle of player 2 |
-| Pitch wheel | paddle up and down |
+| Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | position left and right, position up and down, speed, brightness, colour, size, and the position of player 2 |
+| Pitch wheel | position up and down |
 | Program 1, 2, 3 | the patterns in the order of the page |
 
 **Assign a control.** Choose in the list what it should do, then move a knob or press a key. In brackets the list shows which controls do it already. "Switch a control off" is at the end of the list. This is saved in the browser for this device, "Back to the default layout" undoes all of it.
@@ -182,21 +211,21 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 
 ## Players, queue and leaderboard
 
-The corner of the picture shows how many people are in the queue for the real box. Below the settings are the players and the leaderboard of Snake. There is no server of our own behind it: the page uses several public [Nostr](https://github.com/nostr-protocol/nips) relays at the same time, which are free servers run by other people. If one fails, the others are enough.
+The corner of the picture shows how many people are in the queue for the real box. Below the settings are the players and the leaderboards of Snake and Rock belt. There is no server of our own behind it: the page uses several public [Nostr](https://github.com/nostr-protocol/nips) relays at the same time, which are free servers run by other people. If one fails, the others are enough.
 
 * **Always on.** The page connects when it opens, so the relays see the visitor's IP address and the address of this page. "Switch this off" below the settings ends that, and the choice is remembered.
-* **Public:** the name and the best score of each board, sent by themselves after a game, and while playing or sending a sign of life every 20 seconds: whether Snake is played, since when the page sends to the box, and how long the real queue is, if the box told. Relays keep scores, perhaps for years, and nobody can promise that they delete them. Signs of life are only passed on, whoever is silent for 45 seconds is no longer shown.
+* **Public:** the name and the best score of each board, sent by themselves after a game, and while playing or sending a sign of life every 20 seconds: whether one of these games is played, since when the page sends to the box, and how long the real queue is, if the box told. Relays keep scores, perhaps for years, and nobody can promise that they delete them. Signs of life are only passed on, whoever is silent for 45 seconds is no longer shown.
 * **Identity:** a random key in the browser's storage. Whoever clears it starts as a new player.
-* **Two boards**, with and without walls. A game counts as without walls if the option was on at any moment. Games below normal speed, and games with changed Snake code, do not count.
-* **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665, then the box is full), a sensible date and a clean name. It is a board among friends, not proof.
+* **Three boards**: Snake with and without walls, and Rock belt. A game of Snake counts as without walls if the option was on at any moment. Games below normal speed, and games with changed code, do not count.
+* **Scores can be faked.** They come from the visitor's browser, and anyone can send a number of their choice. The page only checks that an entry is signed, has a possible score (1 to 2665 in Snake, then the box is full, and 1 to 9999 in Rock belt), a sensible date and a clean name. It is a board among friends, not proof.
 * **The queue** is the real one if `server.py` runs on your computer and the box answers, see below. Everybody else, for example on a phone, sees the number that another visitor's page passes on, if one said it within the last 75 seconds. Every open page that knows the number passes it on. Without it the corner says how many are "sending from this page". It cannot be checked, so only whole numbers from 0 to 200 count. If nobody tells, the page counts everyone who sends to the box from this page, whatever pattern they send, in the order they started. People who send in another way are missing then, so that number is only a guide.
 * Relays return the newest entries, not the best. Each is asked for the last 250 per board, so with many more players old good scores can drop out.
 
-The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 38512 (scores) and 27078 (signs of life, and finding an opponent for Pong) without login. 38512 is a free number of our own, not in the [registry of kinds](https://github.com/nostr-protocol/registry-of-kinds) in December 2026. Changing the constant `SCORE` starts an empty board.
+The relays are the list `RELAYS` at the top of `static/online.js`. They have to accept event kinds 38512 (scores) and 27078 (signs of life, and finding people for Pong) without login. 38512 is a free number of our own, not in the [registry of kinds](https://github.com/nostr-protocol/registry-of-kinds) in December 2026. Changing the constant `SCORE` starts an empty board.
 
 `static/online.js` is the only file that knows about relays, `static/board.js` is the panel. Another service only has to offer the same `connect()`.
 
-A game takes part by calling `score(points, over)`: `score(0)` at the start, `score(points)` when it changes, `score(points, true)` at the end. The board itself is only for Snake.
+A game takes part by calling `score(points, over)`: `score(0)` at the start, `score(points)` when it changes, `score(points, true)` at the end. A preset gets its own board with one line in `BOARDS` in `static/online.js`, and its names in the first lines of `static/board.js`.
 
 ## What the box says
 
@@ -222,6 +251,14 @@ OK                                            OK
 "Two players on this device" splits the picture: each player sees the box from behind the own paddle, orange left and blue right. Orange plays with W A S D, blue with the arrow keys, both at the same time. On a phone or tablet each player drags a finger on the own half. In portrait format the halves lie above each other and the upper one is turned, so two people can sit opposite each other with the device in between. Nothing goes over a network. The game can be sent to the box like every other preset, the figures there turn to the front and to the back.
 
 All controls go through one function, `input(player, what, down)` in `static/app.js`: directions that are pressed and let go, or a position from 0 to 1. Other devices can use it too. A finger, a mouse or any other position moves the paddle at up to 24 LEDs per second, keys at 16.
+
+## Pong for four
+
+One player on each side of the box: orange in front, pink on the right, blue at the back, green on the left. At the real box, stand where your paddle is. Everybody has three lives and loses one when the ball leaves on the own side. A side without lives becomes a wall, the last one wins. If a round takes longer, a second ball joins after 8 seconds and a third one after 18. The lights on the upper edge are the lives. After a lost life the box shows how many are left, in the colour of that side and turned to each side in turn. The number 1 in the colour of the winner ends the game. Each paddle has its own pattern too, for those who cannot tell the colours apart.
+
+"Look for a game of four" gathers people, everybody sees "3 of 4 found". "My side of the box" is a wish, the first one gets it. After 20 seconds "Start now" appears, the computer plays the empty sides then. It also plays for somebody who has hidden the page, is silent for a second or has left. If the player who calculates the game leaves, it is over. Only one of the four can send to the box.
+
+Everybody begins as the host of a group of one and invites others over the relays, with the same sealed messages as for two. If two hosts meet, the group with more people goes on, with equal numbers the one with the smaller key, and the other one dissolves into it. The host has a direct connection to each guest, so the three others learn the IP address of the host and the host learns theirs, but the guests not of each other. Somebody who cannot be reached directly does not hold up the others. `static/group.js` is the gathering without any network, `static/four.js` the connections, the sides and who sends.
 
 ## Pong against someone else
 
@@ -291,10 +328,11 @@ It appears in the palette while you type, and the world goes on. Then say in the
 ## Tests
 
 ```shell
-node tests/test.mjs    # patterns, Snake, text, 3D files
+node tests/test.mjs    # patterns, Snake, Game of life, text, 3D files
 node tests/python.mjs  # every Python example against normal Python, error messages, learning page
 node tests/camera.mjs  # from a face or a depth map to the LEDs
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
+node tests/rocks.mjs   # Rock belt: always a way through, hits, rings, no flicker, colours
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/skins.mjs   # every skin has its files, the address wins, the main colours can be read

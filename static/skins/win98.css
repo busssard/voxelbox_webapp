@@ -25,7 +25,7 @@
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath d='M1 4h10v10H1z' fill='%23ff0'/%3E%3Cpath d='M1 4l4-3h10l-4 3z' fill='%23fff'/%3E%3Cpath d='M11 4l4-3v10l-4 3z' fill='%23f80'/%3E%3C/svg%3E") 6px center / 16px no-repeat, var(--title); }
   main::after { content: ''; z-index: -1; background: #c0c0c0; box-shadow: var(--out); }
   body { isolation: isolate; }
-  .stage { margin: 34px 4px 4px; --text: #fff; --soft: #dfdfdf; --hall: #000; --truss: #ffe45e; --line: #dfdfdf; color: var(--text); background: #000; }
+  .stage { margin: 34px 4px 4px; --text: #fff; --soft: #dfdfdf; --hall: #000; --truss: #ffe45e; --stop: #ff5a5a; --line: #dfdfdf; color: var(--text); background: #000; }
   #say { font-size: 16px; }
   .stage::after { content: ''; position: absolute; inset: 0; box-shadow: var(--in); pointer-events: none; }
   .stage > button, .stage > #queue { --text: #000; --truss: #000080; color: var(--text); }
@@ -51,6 +51,7 @@
   #queue { background: #c0c0c0; }
   #queueCount { font-size: 16px; }
   #air { border: 0; background: #c0c0c0; color: #000; font-size: 16px; box-shadow: var(--out); }
+  [data-air=lost] #air { color: #a00000; }
   #pictures > * { box-shadow: 0 0 0 2px #c0c0c0; }
 
   /* the desktop */

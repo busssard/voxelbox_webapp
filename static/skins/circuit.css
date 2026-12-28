@@ -20,7 +20,7 @@
   .bar:not([hidden]) ~ .send { background: #f1f3f1; padding-top: 14px; }
 
   /* the picture is dark in every skin, so text on it is light */
-  .stage { --text: #f4f5f2; --soft: #c9cdc9; --truss: #ffd56b; --hall: #0b0c0e; --line: #dcae48; color: var(--text); background: #0b0c0e; }
+  .stage { --text: #f4f5f2; --soft: #c9cdc9; --truss: #ffd56b; --stop: #ff8f86; --hall: #0b0c0e; --line: #dcae48; color: var(--text); background: #0b0c0e; }
   .stage > button, .stage > #queue { --text: #17191b; --truss: #755200; color: var(--text); }
   .stage > button:focus-visible, #pad button:focus-visible { outline-color: #ffd56b; }
 

@@ -44,7 +44,8 @@ main > .bar ~ .bar { border-top: 0; background: #150631; }
 #duel { padding-bottom: 0; flex-wrap: wrap; gap: 8px 20px; }
 #duel > div { flex: 1 1 300px; }
 #duel > .choices { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 8px; }
-#duelGo, #duelAgain, #duelLocal { padding: 12px 16px; }
+#duelGo, .choices .quiet { padding: 12px 16px; }
+.choices label { align-self: center; color: var(--soft); }
 #duelGo:not(.quiet) { font-size: 16px; }
 #duelStatus { font-weight: 600; font-variant-numeric: tabular-nums; }
 #duelNote { color: var(--soft); font-size: 15px; }
@@ -58,6 +59,8 @@ main > .bar ~ .bar { border-top: 0; background: #150631; }
 [data-air=active] #halo { opacity: 1; animation: breathe 2.4s ease-in-out infinite alternate; }
 [data-air=waiting] #halo { opacity: 1; box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--truss) 80%, transparent); }
 [data-air=sending] #halo { opacity: 1; box-shadow: inset 0 0 0 3px var(--line), inset 0 0 50px 4px color-mix(in srgb, var(--line) 40%, transparent); }
+[data-air=lost] #halo { opacity: 1; box-shadow: inset 0 0 0 5px var(--stop); }
+[data-air=lost] #air { background: #2a0716; border: 1.5px solid var(--stop); color: var(--stop); font-size: 17px; }
 @keyframes breathe { from { opacity: .78; } }
 @media (prefers-reduced-motion: reduce) { [data-air=active] #halo { animation: none; } }
 #air { position: absolute; z-index: 1; top: 14px; left: 50%; transform: translateX(-50%); padding: 7px 20px; border-radius: var(--round); white-space: nowrap; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -114,6 +117,10 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 #cameraMode button { flex: 1; }
 #cameraMode [aria-checked=true] { --fill: var(--box-over); font-weight: 600; }
 #mirror.flip { scale: -1 1; }
+@media (max-width: 820px) { /* one row below the box, and the text above it */
+  #pictures { width: auto; grid-template-columns: 88px 88px; align-items: end; bottom: 10px; }
+  .camera #say { bottom: 106px; }
+}
 #cameraInfo { font-weight: 600; }
 #cameraInfo:empty { display: none; }
 #cameraInfo.bad { color: var(--stop); }
