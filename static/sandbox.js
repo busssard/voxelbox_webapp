@@ -410,7 +410,7 @@ export function createWorld({ materials, reactions, seed = 1, start = '', news =
   }
   function draw() {
     pictures++;
-    const done = 1 - turning / TURN, angle = turning ? Math.PI * done * done * (3 - 2 * done) : 0, cos = Math.cos(angle), sin = Math.sin(angle), m = (N - 1) / 2;
+    const part = 1 - turning / TURN, angle = turning ? Math.PI * part * part * (3 - 2 * part) : 0, cos = Math.cos(angle), sin = Math.sin(angle), m = (N - 1) / 2;
     let o = 0;
     for (const c of inside) {
       let from = c;
