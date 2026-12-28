@@ -11,7 +11,7 @@ It needs Python 3.9 or newer and a browser with WebGL2, nothing to install. The 
 
 ## Public page
 
-Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp/ (`.github/workflows/pages.yml`), after the tests pass. Simulating, Snake and 3D files work there without installing anything. A website cannot send UDP, so sending to the box goes through `server.py` on the visitor's own computer, which accepts only its own page and this public page.
+Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp/ (`.github/workflows/pages.yml`), after the tests pass. Simulating, Snake and 3D files work there without installing anything. A website cannot send UDP, so sending to the box goes through `server.py` on the visitor's own computer, which accepts only its own page and this public page. Chrome and Firefox ask the visitor for permission once. On Android the same line runs in Termux (not tested on a real phone yet). iPhones and iPads cannot send.
 
 ## What it does
 

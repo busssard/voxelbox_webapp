@@ -72,12 +72,13 @@
 </aside>
 <dialog id="helper">
   <h2>Send to the real box</h2>
-  <p>Your own computer sends to the box. Browsers cannot do that alone, so a small Python program helps.</p>
+  <p>Your own device sends to the box. Browsers cannot do that alone, so a small Python program helps.</p>
   <ol>
-    <li>Open a terminal and run this line:
+    <li id="android" hidden>Install the free app <a href="https://f-droid.org/packages/com.termux/">Termux</a>, it is the terminal for Android</li>
+    <li>Open the terminal and run this line:
       <code id="command">curl -O https://busssard.github.io/voxelbox_webapp/server.py &amp;&amp; python3 server.py --no-open</code>
       <button id="copy" type="button" class="quiet">Copy the line</button></li>
-    <li>Leave the terminal open and press "Send to the box" again. If the browser asks, allow this page to reach your local network</li>
+    <li>Leave the terminal open and press "Send to the box" again. If the browser asks whether this page may reach your device or local network, press "Allow"</li>
   </ol>
   <p>You need Python 3.9 or newer. You can also <a href="server.py" download>download server.py</a> and start it yourself.</p>
   <form method="dialog"><button class="quiet">Close</button></form>

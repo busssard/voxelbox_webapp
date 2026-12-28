@@ -233,6 +233,9 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 
 // sending
 let live = false, startedAt = 0, run = 0, box = 'the box';
+const ANDROID = /Android/.test(navigator.userAgent);
+$('android').hidden = !ANDROID;
+if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('command').textContent}`;
 const post = path => fetch(SERVER + path, { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': run } });
 const LIVE_NOTE = 'The box never answers, so look at it to check. If others send too, it switches after 1800 frames (1 minute).';
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
@@ -243,8 +246,10 @@ function idle() {
 }
 async function start() {
   $('send').disabled = true;
+  const asking = setTimeout(() => status(PUBLIC ? 'Looking for server.py on this device. If the browser asks, press "Allow".' : 'Connecting to the box'), 700);
   try {
     const r = await post('/start');
+    clearTimeout(asking);
     if (!r.ok) throw new Error(r.status === 409 ? `Not started: ${await r.text()}.` : `${box} cannot be reached: ${await r.text()}.`);
     ({ run, box } = await r.json());
     live = true;
@@ -253,7 +258,8 @@ async function start() {
     $('send').classList.add('live');
     pushSettings();
   } catch (e) {
-    if (e instanceof TypeError && PUBLIC) $('helper').showModal();
+    clearTimeout(asking);
+    if (e instanceof TypeError && PUBLIC) { idle(); $('helper').showModal(); }
     else status(e instanceof TypeError ? 'server.py is not running. Start it and try again.' : e.message, true);
   }
   $('send').disabled = false;
