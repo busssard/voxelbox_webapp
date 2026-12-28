@@ -51,7 +51,7 @@ function pushSettings() {
 }
 function onEngine({ data: m }) {
   if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
-  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); if (current().id === 'camera') camera.note('box', m.ms); }
+  if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); midi?.frame(); if (current().id === 'camera') camera.note('box', m.ms); }
   else if (m.type === 'tell') pong.tell(m.data);
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
@@ -293,15 +293,29 @@ function showSettings() {
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
   $('colourRow').hidden = p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }
+function take(...keys) { // from the fields into the settings
+  for (const key of keys) settings[key] = $(key).type === 'range' ? +$(key).value : $(key).value;
+  store.set('settings', settings);
+  showSettings();
+  pushSettings();
+}
 for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint']) {
   $(key).value = settings[key];
-  $(key).oninput = e => {
-    settings[key] = e.target.type === 'range' ? +e.target.value : e.target.value;
-    store.set('settings', settings);
-    showSettings();
-    pushSettings();
-  };
+  $(key).oninput = () => take(key);
 }
+
+// MIDI controllers: loaded for people who open the panel or have connected one before
+let midi = null, midiComing;
+function loadMidi() {
+  const pick = at => { if (!pong.playing) $('patterns').children[at]?.click(); }; // nobody leaves an opponent by accident
+  midiComing ??= import('./midi.js').then(m => {
+    midi = m.createMidi($, store, { presets: PATTERNS, take, show: id => pick(PATTERNS.findIndex(p => p.id === id)), step: by => pick((PATTERNS.indexOf(current()) + by + PATTERNS.length) % PATTERNS.length),
+      input: (player, what, down) => input(pong.local ? player : 1, what, down), // alone, both halves of a controller are yours
+      turn: (axis, degrees) => ({ turn: sideways, tilt: forwards, roll: d => turnModel([0, 0, 1], -d) })[axis](degrees) });
+  });
+}
+$('midi').addEventListener('toggle', loadMidi, { once: true });
+if (store.get('midi')) loadMidi();
 
 // sending
 let live = false, starting = false, startedAt = 0, run = 0, box = 'the box';

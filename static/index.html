@@ -84,6 +84,25 @@
     <label id="brightnessRow">Brightness <output id="brightnessOut"></output><input id="brightness" type="range" min="0.1" max="1" step="0.01"></label>
     <label id="colourRow">Colour <input id="colour" type="color"></label>
   </div>
+  <details id="midi">
+    <summary>MIDI controller</summary>
+    <div class="settings">
+      <p class="hint">Play and change the settings with the keys, pads, knobs and faders of a MIDI device.</p>
+      <button id="midiGo" class="quiet wide">Connect a MIDI device</button>
+      <p id="midiState" role="status" hidden></p>
+      <div id="midiBody" class="settings" hidden>
+        <ul id="midiDevices" aria-label="Connected devices"></ul>
+        <p id="midiLast"><span id="midiName"></span><span id="midiDoes"></span></p>
+        <div id="midiAssign">
+          <label for="midiAction">Assign a control</label>
+          <select id="midiAction"></select>
+          <p id="midiNews" role="status"></p>
+          <button id="midiStop" class="quiet" hidden>Cancel</button>
+        </div>
+        <button id="midiOff">Disconnect</button>
+      </div>
+    </div>
+  </details>
   <section id="board" aria-labelledby="boardTitle">
     <h2 id="boardTitle">Other people</h2>
     <div id="boardBody" hidden>
