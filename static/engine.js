@@ -1,6 +1,7 @@
 // Runs in a worker: computes frames at a fixed rate, shows them, and sends them if asked.
 // A worker keeps its pace when the tab is in the background.
 import { makeModel } from './model.js';
+import { letters, fontReady } from './letters.js';
 import { makeRelief } from './relief.js';
 
 const N = 20, LEDS = N * N * N;
@@ -56,56 +57,6 @@ function digits(text) {
     for (let y = 0; y < 5 * high; y++) for (let x = 0; x < 3 * wide; x++) if (DIGITS[c][Math.floor(y / high)] >> (2 - Math.floor(x / wide)) & 1) cells.push([left + i * (3 * wide + gap) + x, 2 + y]);
   });
   return cells;
-}
-
-// Any text, drawn once, 20 LEDs high and as large as it fits: { wide, signs, at }.
-// at(column, y, tint) gives the colour of one LED, or nothing. Emoji keep their own colours.
-// signs says where each letter is: { from, wide }, never wider than the box.
-const EMOJI = /\p{Emoji_Presentation}|\uFE0F/u, drawn = new Map();
-let family = 'sans-serif'; // the font of the device, until the page's own is loaded and for other alphabets
-const fontReady = globalThis.FontFace
-  ? new FontFace('BabelSans', 'url(fonts/BabelSans-Bold.ttf)', { weight: 'bold' }).load().then(f => { fonts.add(f); family = 'BabelSans, sans-serif'; drawn.clear(); }, () => {}) : Promise.resolve();
-function letters(text) {
-  text = String(text ?? '').trim();
-  if (!drawn.has(text)) {
-    if (drawn.size > 99) drawn.clear();
-    drawn.set(text, drawLetters(text));
-  }
-  return drawn.get(text);
-}
-function drawLetters(text) {
-  if (!text) return { wide: 0, signs: [], at() {} };
-  const all = (Intl.Segmenter ? [...new Intl.Segmenter().segment(text)].map(s => s.segment) : [...text]).slice(0, 200);
-  const g = new OffscreenCanvas(20, 20).getContext('2d', { willReadFrequently: true });
-  const measure = (sign, size) => {
-    g.font = `bold ${size}px ${family}`;
-    const m = g.measureText(sign);
-    return { up: m.actualBoundingBoxAscent, down: m.actualBoundingBoxDescent, left: m.actualBoundingBoxLeft, across: m.actualBoundingBoxLeft + m.actualBoundingBoxRight };
-  };
-  // the highest and the lowest letter decide the size, so a text in capitals fills all 20 LEDs
-  const { up, down } = measure('H' + all.filter(s => !EMOJI.test(s)).join(''), 100), base = Math.round(20 * up / (up + Math.max(0, down)));
-  const columns = []; // of 20 LEDs each
-  const signs = all.map(sign => {
-    const own = EMOJI.test(sign), from = columns.length && columns.push([], []); // two dark ones in between
-    let size = 100 * base / up, box = measure(sign, size), y = base;
-    if (own) { // as large as the box
-      box = measure(sign, size *= 20 / Math.max(box.up + box.down, box.across));
-      y = 10 + (box.up - box.down) / 2;
-    }
-    const narrow = Math.min(1, 20 / box.across), wide = sign.trim() ? Math.ceil(box.across * narrow) || 1 : 5;
-    g.resetTransform(); g.clearRect(0, 0, 20, 20);
-    g.setTransform(narrow, 0, 0, 1, box.left * narrow, y); g.fillStyle = '#fff'; g.fillText(sign, 0, 0);
-    const { data } = g.getImageData(0, 0, wide, 20);
-    for (let x = 0; x < wide; x++) columns.push(Array.from({ length: 20 }, (_, y) => {
-      const i = (x + y * wide) * 4, light = Math.min(1, data[i + 3] / 255 * 2 - 0.2); // bold, with sharp edges
-      return light > 0 && { light, own: own && [0, 1, 2].map(k => data[i + k] / 255 * light) };
-    }));
-    return { from, wide };
-  });
-  return { wide: columns.length, signs, at(column, y, tint) {
-    const dot = columns[column]?.[y];
-    if (dot) return dot.own || tint.map(v => v * dot.light);
-  } };
 }
 
 function compile(code, quiet, set = options) {
