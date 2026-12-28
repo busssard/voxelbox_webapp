@@ -17,7 +17,8 @@ export function createBoard($, store) {
   const unsent = () => [shown, 'walls', 'open'].find(open);
 
   function update() {
-    $('boardAsk').hidden = on; $('boardBody').hidden = !on; $('boardSnake').hidden = !now.snake;
+    $('board').hidden = !on || !now.snake && !$('boardPong').textContent; // only where there is something to show
+    $('boardOn').hidden = on; $('boardOff').hidden = !on; $('boardBody').hidden = !on; $('boardSnake').hidden = !now.snake;
     put('boardTitle', on && now.snake ? `Leaderboard ${TITLES[shown]}` : 'Other people');
     $('queue').hidden = !link && !told;
     const counted = link?.queue(since), real = told?.queue ?? link?.boxQueue(), ready = told || link?.state === 'ready'; // real: from the box, or counted among the visitors of this page
@@ -30,9 +31,8 @@ export function createBoard($, store) {
     put('boardPlayers', state !== 'ready' ? '' : !playing ? 'Nobody else is playing right now'
       : playing === 1 ? `1 other person is playing${onBox ? ', on the real box' : ''}`
         : `${playing} others are playing${onBox ? `, ${onBox === 1 ? 'one' : onBox} of them on the real box` : ''}`);
-    put('boardState', state === 'connecting' ? 'Connecting to the public servers' : state === 'unreachable' ? 'None of the servers can be reached right now, trying again'
-      : !now.snake && real !== undefined ? `The queue in the corner of the picture comes from the box itself, with everyone who sends to it.${told ? '' : ' Another visitor of this page passes it on.'}`
-      : !now.snake ? 'The queue in the corner of the picture counts everyone who sends to the box from this page. People who send in another way are not counted.' : top.length ? '' : 'No scores yet, be the first');
+    put('boardState', !now.snake ? '' : state === 'connecting' ? 'Connecting to the public servers' : state === 'unreachable' ? 'None of the servers can be reached right now, trying again'
+      : top.length ? '' : 'No scores yet, be the first');
     if (rows !== (rows = JSON.stringify(top))) $('boardList').replaceChildren(...top.map((entry, i) => {
       const row = document.createElement('tr');
       row.classList.toggle('me', entry.me);
