@@ -2,13 +2,14 @@
 // A worker keeps its pace when the tab is in the background.
 import { makeModel } from './model.js';
 import { makeRelief } from './relief.js';
+import { openBox } from './box.js';
 
 const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
 
 const colour = [1, 0.3, 0.1], options = {}; // both change while a pattern runs
 const state = { fps: 30, speed: 1, paused: false, brightness: 0.8, sending: false, server: '', model: { size: 1, spin: 6, look: 'solid', paint: 'rainbow' } };
-let program = null, t = 0, next = 0, inFlight = 0, listening = 0, number = 0;
+let program = null, t = 0, next = 0, inFlight = 0, listening = 0, number = 0, box = null; // box: the direct connection, without it frames go to server.py
 
 const table = new Uint8Array(1025);
 function buildTable() {
@@ -199,7 +200,7 @@ function tick() {
       const dt = state.paused ? 0 : state.speed / state.fps; // a pause keeps showing and sending the same picture
       t += dt;
       const data = render(program, t, dt);
-      if (state.sending) send(data.slice());
+      if (state.sending) box ? box.send(data) : send(data.slice());
       postMessage({ type: 'frame', data, ms: performance.now() - now }, [data.buffer]);
     } catch (e) {
       program = null;
@@ -223,6 +224,9 @@ onmessage = ({ data: m }) => {
     program?.release?.(m.name);
   } else if (m.type === 'hear') {
     program?.hear?.(m.data);
+  } else if (m.type === 'box') {
+    box?.close();
+    box = m.on ? openBox(news => postMessage(news)) : null;
   } else if (m.type === 'turn') {
     program?.model?.turn(m.axis, m.degrees);
   } else if (m.type === 'hold') {
