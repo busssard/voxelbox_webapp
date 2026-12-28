@@ -28,7 +28,7 @@ void main() {
   float row = floor(at.y), behind = head - row, sign = floor(fract(sin(row * 92.1 + seed * 12.9898) * 43758.5453) * 32.0);
   vec2 cell = vec2(mod(sign, 8.0), floor(sign / 8.0)) + vec2(at.x, fract(at.y)) * 0.98 + 0.01, part = vec2(8.0, 4.0);
   float ink = textureGrad(signs, cell / part, dFdx(at) / part, dFdy(at) / part).r;
-  vec3 c = behind < 1.0 ? vec3(0.62, 1.0, 0.72) : vec3(0.06, 0.78, 0.30) * exp(-behind / 9.0);
+  vec3 c = behind < 1.0 ? vec3(0.60, 0.95, 0.70) : vec3(0.06, 0.78, 0.30) * exp(-behind / 9.0);
   o = vec4(c * ink * dim, 1.0);
 }`;
 
@@ -62,10 +62,11 @@ export function createWorld(gl, program, line, buffer) {
   return (m, cam, room, moved) => {
     gl.clearColor(0.004 + room[0] * 0.03, 0.022 + room[1] * 0.05, 0.012 + room[2] * 0.03, 1); // the box lights the dark a little
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); // signs behind each other do not add up, so they stay darker than the LEDs
     gl.useProgram(p); gl.uniformMatrix4fv(matrix, false, m);
     gl.uniform3fv(right, cam.right); gl.uniform1f(far, m[15]); gl.uniform1f(moving, moved + 40);
     gl.bindVertexArray(vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, COLUMNS);
+    gl.blendEquation(gl.FUNC_ADD);
   };
 }

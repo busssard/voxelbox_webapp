@@ -18,6 +18,7 @@
   body { font-size: 16px; }
   :focus-visible { outline: 2px dotted #000; outline-offset: 2px; }
   .stage :focus-visible { outline-color: #ff0; }
+  canvas#view:focus-visible { outline-offset: -6px; }
 
   /* the preview is a window of its own */
   main::before { content: 'VoxelBox'; content: 'VoxelBox' / ''; align-self: start; margin: 4px 4px 0; padding: 3px 6px 3px 28px; color: #fff; font-weight: 700; line-height: 20px;
