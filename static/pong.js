@@ -1,4 +1,4 @@
-// Pong against someone else: the bar below the picture. pair.js finds the opponent, peer.js is the direct connection,
+// Pong against someone else, somewhere else or on this device: the bar below the picture. pair.js finds the opponent, peer.js is the direct connection,
 // the game itself is the preset in patterns.js. Nobody is looked for and no direct connection is opened before the visitor presses the button.
 import { createPairing } from './pair.js';
 import { createPeer, goesOn, readFast } from './peer.js';
@@ -8,18 +8,23 @@ const SERVERS = 20, OPENING = 15, QUIET = 1, LOST = 5, AWAY = 20, SEARCH = 900, 
 // for a hidden page, how long to look for someone, how long the end stays in the picture after someone left
 const HOME = { yaw: 0.1, pitch: 0.22, dist: 42 }; // behind the own paddle, a little from above
 const VIEWS = { host: HOME, guest: { ...HOME, yaw: HOME.yaw + Math.PI } };
+const HALVES = [VIEWS.host, VIEWS.guest].map(v => ({ ...v, wide: 1 })); // each has only half of the picture, so the towers beside the box may be cut off
 const BEFORE = 'The two computers connect directly, so your opponent can learn your IP address. The public servers that bring you together see it too.';
 const NO_WAY = 'You found each other, but no direct connection came about. Some networks do not allow one, above all mobile ones, or the other page was closed. Try again, or use another network.';
+
+const FINGERS = matchMedia('(pointer: coarse)');
+const HOW = ['Orange plays with W A S D, blue with the arrow keys. Dragging with the mouse on a half works too.', 'Each player drags a finger on the own half. In portrait format you sit opposite each other, with the device in between.'];
 
 const clock = () => performance.now() / 1000;
 const people = (n, one, many) => (n === 1 ? `1 person ${one}` : `${n} people ${many}`);
 const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
 
 // engine(data) sends to the running game, restart() starts the preset again, sending() tells whether this page sends to the box, changed() is called when it may or may not
-export function createPong($, { board, engine, restart, changed, sending, view }) {
-  let active = false, stage = 'idle'; // idle, looking, opening, playing
+export function createPong($, { board, engine, restart, changed, sending, view, input }) {
+  let active = false, stage = 'idle'; // idle, looking, opening, playing, or local: two players on this device
   let link = null, meeting = null, pairing = null, peer = null, host = false, search = 0; // search: a number, so that late answers of an older search count for nothing
   let since = 0, heard = 0, hold = null, otherAway = 0, over = 0, again = [false, false], ended = 0, news = ''; // over, ended: when the game was won, and when the opponent was gone, or 0
+  let spots = [], wishes = []; // two players here: where the paddles are, and where their fingers want them, from 0 to 1
   let holder = '', asking = null, told = ''; // holder: who sends this game to the box, host, guest or nobody
 
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; $(id).hidden = !text; };
@@ -30,18 +35,21 @@ export function createPong($, { board, engine, restart, changed, sending, view }
   function update() {
     const gone = Math.floor(clock() - since), others = board.link?.looking() ?? 0;
     $('duel').hidden = !active;
-    $('duelGo').textContent = { looking: 'Stop looking', opening: 'Stop looking', playing: over ? 'Look for someone else' : 'Leave the game' }[stage] ?? (news ? 'Look for an opponent again' : 'Look for an opponent');
+    $('duelGo').textContent = { looking: 'Stop looking', opening: 'Stop looking', playing: over ? 'Look for someone else' : 'Leave the game', local: 'Stop this game' }[stage] ?? (news ? 'Look for an opponent again' : 'Look for an opponent');
     $('duelGo').classList.toggle('quiet', stage !== 'idle');
-    $('duelAgain').hidden = !(stage === 'playing' && over && !again[0]);
+    $('duelAgain').hidden = !(over && (stage === 'local' || (stage === 'playing' && !again[0])));
+    $('duelLocal').hidden = stage !== 'idle';
+    $('halves').hidden = $('front').hidden = false;
+    $(stage === 'local' ? 'front' : 'halves').hidden = true;
     put('duelStatus', stage === 'idle' ? news || (others ? `${people(others, 'is', 'are')} waiting for an opponent right now` : 'Play against someone on another computer or phone')
       : stage === 'looking' ? (!pairing ? 'Connecting to the public servers' : pairing.step === 'look' ? `Looking for an opponent, ${gone} s` : 'Found someone, asking for a game')
-        : stage === 'opening' ? 'Found an opponent, connecting directly'
+        : stage === 'opening' ? 'Found an opponent, connecting directly' : stage === 'local' ? 'Two players on this device'
           : otherAway ? `Your opponent has hidden the page. The game waits ${Math.max(0, Math.ceil(AWAY - (clock() - otherAway)))} s`
             : hold ? 'Waiting for your opponent' : over ? (again[0] ? 'Waiting for your opponent to play again' : again[1] ? 'Your opponent wants to play again' : 'The game is over')
               : 'Connected with your opponent');
     put('duelNote', stage === 'idle' ? BEFORE
       : stage === 'looking' ? `Keep this page in front. ${others ? `${people(others, 'is', 'are')} looking too.` : 'Nobody else is looking right now.'} You can play against the computer until then, also on the box.`
-        : stage === 'opening' ? 'This takes a few seconds at most.'
+        : stage === 'opening' ? 'This takes a few seconds at most.' : stage === 'local' ? HOW[FINGERS.matches ? 1 : 0]
           : !holder ? 'One of you can send this game to the box.' : holder === own() ? 'Your opponent sees that you are sending.' : 'You can take over sending when your opponent stops.');
     if (told !== (told = blocked() + silent())) changed();
   }
@@ -123,6 +131,29 @@ export function createPong($, { board, engine, restart, changed, sending, view }
     if (host) engine({ again: true }); // the guest sees it in the next message
   }
 
+  // two players on this device, nothing goes over a network
+  function together() {
+    stop();
+    stage = 'local'; news = ''; over = 0; ended = 0; spots = []; wishes = [];
+    restart();
+    engine({ role: 'both' });
+    view()?.split(HALVES, drag);
+    $('view').parentElement.scrollIntoView({ block: 'start' });
+    update();
+  }
+  function drag(who, x, y) { // a finger comes down (without x and y) or moves on the half of this player
+    if (x === undefined) { wishes[who] = { x: 0.5, y: 0.5, ...spots[who] }; return; }
+    const wish = wishes[who], limit = v => Math.max(0, Math.min(1, v));
+    wish.x = limit(wish.x + x); wish.y = limit(wish.y + y);
+    input(who + 1, wish);
+  }
+  function seen({ phase, points, aims }) { // the game tells this with every frame
+    spots = aims;
+    const begun = phase !== 'count' || points.some(Boolean), end = own => (phase !== 'over' ? '' : own ? ', you won' : ', you lost');
+    [0, 1].forEach(i => put(`half${i + 1}`, `${['Orange', 'Blue'][i]}${begun ? ` ${points[i]} to ${points[1 - i]}${end(points[i] > points[1 - i])}` : FINGERS.matches ? ', drag here' : [', W A S D', ', arrow keys'][i]}`));
+    follow({ phase });
+  }
+
   // Only one of the two may send. The host decides, so both can press at the same moment.
   function box(word) {
     if (host) {
@@ -158,6 +189,7 @@ export function createPong($, { board, engine, restart, changed, sending, view }
     asking?.(false);
     pairing = meeting = link = null; holder = ''; document.title = TITLE;
     if (stage === 'playing') { ended = clock(); engine({ hold: true }); }
+    if (stage === 'local') { over = 0; view()?.split(null); }
     stage = 'idle';
   }
   function finish(text) { stop(); news = text; update(); }
@@ -189,9 +221,11 @@ export function createPong($, { board, engine, restart, changed, sending, view }
 
   $('duelGo').onclick = () => {
     if (stage === 'idle' || (stage === 'playing' && over)) { look(); if (ended) practise(); }
-    else if (stage === 'playing') finish('You have left the game.'); else finish('');
+    else if (stage === 'playing') finish('You have left the game.');
+    else if (stage === 'local') { finish(''); practise(); } else finish('');
   };
-  $('duelAgain').onclick = () => { again[0] = true; peer.say({ again: true }); replay(); update(); };
+  $('duelLocal').onclick = together;
+  $('duelAgain').onclick = () => { if (stage === 'local') return engine({ again: true }); again[0] = true; peer.say({ again: true }); replay(); update(); };
   document.addEventListener('visibilitychange', () => {
     if (stage !== 'playing') return;
     document.title = TITLE;
@@ -201,7 +235,8 @@ export function createPong($, { board, engine, restart, changed, sending, view }
   window.addEventListener('pagehide', () => { if (active) finish(''); });
 
   return {
-    get playing() { return stage === 'playing'; },
+    get playing() { return stage === 'playing'; }, // against someone somewhere else
+    get original() { return stage === 'playing' || stage === 'local'; }, // two people play, so the rules are the original ones
     get local() { return stage === 'local'; }, // two players on this device
     get blocked() { return blocked(); },
     get silent() { return silent(); },
@@ -215,7 +250,8 @@ export function createPong($, { board, engine, restart, changed, sending, view }
       update();
     },
     tell(data) { // every frame of the running game
-      if (stage !== 'playing') return;
+      if (stage === 'local' && data.aims) seen(data);
+      if (stage !== 'playing' || data.aims) return;
       if (host) follow(data);
       peer.fast(data);
     },

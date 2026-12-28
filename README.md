@@ -18,7 +18,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
-* **Pong** in 3D for two players on two computers or phones, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
+* **Pong** in 3D for two players on two computers or phones, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away, and every hit makes it 7 % faster. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
 * **Text**: type a text of up to 60 characters and it appears in the box at once. It runs around the four sides like a news ticker (readable from every side), across the front, or comes letter by letter from the back to the front. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
@@ -29,7 +29,7 @@ Every design goes into `static/patterns.js`: one entry with `id`, `name` and `co
 
 `letters(text)` draws any text, 20 LEDs high and as large as it fits. It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). The text is drawn once and kept, so it can be called in every frame.
 
-Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Both are optional.
+Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
 
 A preset can have its own settings in `options`. The code reads for example `options.wrap` whenever it needs it, so a change works at once and nothing restarts. The page remembers it, and shows a setting only while the code uses it.
 
@@ -77,6 +77,12 @@ you are 178.197.184.112, not sending          sharing: on
 2 127.0.0.1 waiting, 14 s until its turn      planes missing: none
 OK                                            OK
 ```
+
+## Two players on one device
+
+"Two players on this device" splits the picture: each player sees the box from behind the own paddle, orange left and blue right. Orange plays with W A S D, blue with the arrow keys, both at the same time. On a phone or tablet each player drags a finger on the own half. In portrait format the halves lie above each other and the upper one is turned, so two people can sit opposite each other with the device in between. Nothing goes over a network. The game can be sent to the box like every other preset, the figures there turn to the front and to the back.
+
+All controls go through one function, `input(player, what, down)` in `static/app.js`: directions that are pressed and let go, or a position from 0 to 1. Other devices can use it too. A finger, a mouse or any other position moves the paddle at up to 24 LEDs per second, keys at 16.
 
 ## Pong against someone else
 
