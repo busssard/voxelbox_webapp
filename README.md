@@ -27,7 +27,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **Text**: type a text of up to 60 characters and it appears in the box at once. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. A word with more than about 5 letters does not fit on one side, then the text runs like a news ticker. **On the front**: the whole text stands still if it fits in two rows, otherwise it runs. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Camera**: your face in the cube, live and in relief, like a mirror. See [below](#camera).
 * **MIDI controllers**: play Snake and Pong with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
-* **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
+* **Live from a script**: write Python in the page and see it at once, see [Python in the page](#python-in-the-page). Any script on your computer that sends to `127.0.0.1:5005` is shown too, and wins over the window while it sends. Both are passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 
 ## Add a preset
@@ -50,6 +50,21 @@ A preset can have its own settings in `options`. The code reads for example `opt
 | `'slider'` | slider with its value | `min`, `max`, `step` (1 if left out), `unit`, `names` for special values | `{ id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, unit: 'LEDs', names: { 6: 'automatic' }, default: 6 }` |
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
+
+## Python in the page
+
+The tile "Live from a script" has a code window with Python, made for people from 13 on. The page [Code the cube](https://busssard.github.io/voxelbox_webapp/learn.html) (`static/learn.html`) teaches it step by step, from one lamp to snow. It is linked in the tile and can be printed.
+
+* The program defines `voxel(x, y, z, t)` and returns three numbers from 0 to 255, or nothing for off. `frame(t)` is optional and runs once before each picture. `distance(x, y, z, a, b, c)`, `rainbow(h, light)`, everything from `math`, and `random` and `randint` are already there.
+* **Mistakes** are explained in plain words, and the line is marked. The last version that worked keeps running. A program that never ends is stopped after 3 seconds, one that needs more than 100 MB of memory gets an error, and one that is too slow for the box (100 ms per picture) is told so.
+* **Nothing gets lost.** Before an example replaces a program of your own, it goes on the list "My own programs" in the browser's storage.
+* **Keys:** Tab and Shift+Tab move lines, Ctrl+Z also takes back a loaded example. Escape and then Tab leaves the window.
+* **"Save as a file"** gives a program for normal Python 3 that sends to `server.py`, or with `python3 my_visual.py voxelbox.coderdojo.red` straight to the box.
+* `./?example=sea` opens the app with this example.
+
+Inside runs [MicroPython](https://micropython.org) in the engine's worker (`static/python.js`). It is loaded only when the tile is used: 560 KB, about 230 KB compressed. There is one for all programs, because two at the same time crashed the browser tab. An empty program takes about 7 ms per picture on a laptop, the examples 8 to 35 ms.
+
+**Add an example:** one entry in `static/examples.js` with `id`, `name`, `code`, and `answer` for the task on the learning page. It is then in the list of the app and in the test, which runs it in the page's Python and in normal Python and compares every LED. For the learning page, copy a section in `static/learn.html`, put the `id` into `data-code`, `data-answer` and the link, and add a picture to `static/learn/`. The code on that page always comes from `static/examples.js`, the test fails if an example is missing there.
 
 ## Camera
 
@@ -228,6 +243,7 @@ It appears in the palette while you type, and the world goes on. Then say in the
 
 ```shell
 node tests/test.mjs    # patterns, Snake, text, 3D files
+node tests/python.mjs  # every Python example against normal Python, error messages, learning page
 node tests/camera.mjs  # from a face to the LEDs
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
@@ -239,4 +255,4 @@ node tests/sandbox.mjs # Sandbox: amounts, piles, levels, every reaction, light 
 
 ## Sources
 
-Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Camera: [MediaPipe](https://github.com/google-ai-edge/mediapipe) 0.10.35 with its models Face Landmarker (float16, version 1) and Selfie Segmenter (float16, version 1), unchanged, Apache 2.0 (`camera/mediapipe-LICENSE.txt` on the page), and its canonical face model in `tests/face.json`. Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).
+Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Python: [MicroPython](https://github.com/micropython/micropython) 1.29.0-6 (npm package `@micropython/micropython-webassembly-pyscript`), unchanged, MIT (`static/python/LICENSE`). Camera: [MediaPipe](https://github.com/google-ai-edge/mediapipe) 0.10.35 with its models Face Landmarker (float16, version 1) and Selfie Segmenter (float16, version 1), unchanged, Apache 2.0 (`camera/mediapipe-LICENSE.txt` on the page), and its canonical face model in `tests/face.json`. Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).

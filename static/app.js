@@ -557,6 +557,8 @@ async function checkServer() { // reload when the app's own files change
   try {
     const i = await (await fetch('/info')).json();
     scriptError = i.script_error || '';
+    $('scriptError').hidden = !scriptError;
+    $('scriptError').textContent = scriptError;
     hear(i.status);
     if (box !== i.box) { box = i.box; if (!live) idle(); }
     if (version && i.version !== version && !live && document.activeElement !== $('code')) location.reload();
