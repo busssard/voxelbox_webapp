@@ -169,13 +169,13 @@ function frame(t, dt) {
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
-  { id: 'pong', name: 'Pong', code: `// Pong for two (front and back, first to 7) or for four (one on each side, 5 lives each, the last one wins).
+  { id: 'pong', name: 'Pong', code: `// Pong for two (front and back, first to 7) or for four (one on each side, 3 lives each, the last one wins).
 // The arrow keys or W A S D move the paddle. The further outside it hits the ball, the more the ball turns away.
 // For two, the faint square on the walls is as deep in the box as the ball. Bright spots are straight beside the ball.
 // Without other players the computer plays. With them, the host calculates the game, the guests send their paddles. Or two play on one device.
-const WIN = 7, LIVES = 5, HALF = 3, MOVE = 16; // points for two, lives for four, half a paddle, LEDs per second of a paddle
+const WIN = 7, LIVES = 3, HALF = 3, MOVE = 16; // points for two, lives for four, half a paddle, LEDs per second of a paddle
 const SLOW = 11, FAST = 28, FASTER = 1.07; // LEDs per second of the ball at first and at most, and faster with every hit
-const MORE = [10, 25]; // for four: after so many seconds a second and a third ball join in
+const MORE = [8, 18]; // for four: after so many seconds a second and a third ball join in
 const LAST = { count: 3, ready: 0.8, point: 3, over: 1.5 }; // seconds, the last one until a key begins a new game
 // The sides: 0 front, 1 right, 2 back, 3 left. For each the axis it closes, whether it is at the high end of it, and whether its player has x or z growing to the right
 const AXIS = [2, 0, 2, 0], HIGH = [false, true, true, false], WAY = [1, 1, -1, -1], along = at => 2 - AXIS[at];

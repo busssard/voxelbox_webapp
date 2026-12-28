@@ -158,22 +158,22 @@ for (const [name, delay, jitter, loss] of [['a fast line', 0.005, 0.005, 0], ['6
 { // four players
   const g = make(), run = n => { for (let i = 0; i < n; i++) g.frame(0, DT); }, sides = ['computer', 'computer', 'computer', 'computer'];
   const begin = (by = sides) => { g.hear({ role: 'host', side: 0, four: true, by: [...by] }); };
-  begin(); check('four begin with five lives each', String(g.get().count) === '5,5,5,5' && g.get().phase === 'count');
+  begin(); check('four begin with three lives each', String(g.get().count) === '3,3,3,3' && g.get().phase === 'count');
   const to = [[9.5, 9.5, 2], [17, 9.5, 9.5], [9.5, 9.5, 17], [2, 9.5, 9.5]], way = [[0, 0, -10], [10, 0, 0], [0, 0, 10], [-10, 0, 0]];
   const back = to.map((p, at) => { Object.assign(g.pads[at], { x: 9.5, y: 9.5 }); put(g, p, way[at]); return g.fly(0.1) === -1 && way[at].every((v, i) => !v || Math.sign(g.ball.v[i]) === -Math.sign(v)); });
   const missed = to.map((p, at) => { Object.assign(g.pads[at], { x: 2.5, y: 2.5 }); put(g, p, way[at]); return g.fly(0.1); });
   check('each of the four paddles sends it back, and each side can miss', back.every(Boolean) && missed.join() === '0,1,2,3');
   const lose = at => { Object.assign(g.pads[at], { x: 2.5, y: 2.5 }); put(g, to[at], way[at]); for (let i = 0; i < 30 && g.get().phase === 'play'; i++) g.frame(0, DT); };
-  lose(1); check('a miss costs a life', String(g.get().count) === '5,4,5,5' && g.get().phase === 'point', spoken.at(-1));
-  for (let i = 0; i < 4; i++) lose(1);
+  lose(1); check('a miss costs a life', String(g.get().count) === '3,2,3,3' && g.get().phase === 'point', spoken.at(-1));
+  for (let i = 0; i < 2; i++) lose(1);
   put(g, to[1], way[1]); check('without lives the side is a wall', g.get().count[1] === 0 && g.fly(0.3) === -1 && g.ball.v[0] < 0, spoken.at(-1));
-  for (let i = 0; i < 5; i++) lose(3);
+  for (let i = 0; i < 3; i++) lose(3);
   let stuck = 0, seen = 0; for (let k = 0; k < 200; k++) { put(g, [9.5, 5 + random() * 9, 3 + random() * 13], [12, 0, 0]); let t = 0; while (g.fly(DT) === -1 && Math.abs(g.ball.v[2]) < 3 && t < 10) t += DT; seen = Math.max(seen, t); stuck += t >= 10; }
   check('a ball between two walls comes back to the players', !stuck, `after ${seen.toFixed(1)} s at most`);
-  for (let i = 0; i < 5; i++) lose(2); check('the last one wins', g.get().phase === 'over' && g.get().last === 0 && String(g.get().count) === '5,0,0,0', spoken.at(-1));
+  for (let i = 0; i < 3; i++) lose(2); check('the last one wins', g.get().phase === 'over' && g.get().last === 0 && String(g.get().count) === '3,0,0,0', spoken.at(-1));
   begin(['here', 'computer', 'computer', 'computer']); while (g.get().phase !== 'play') run(1);
   const amount = []; for (let i = 0; i < 30 * 30; i++) { const b = g.get().balls[0]; for (const [n, ball] of g.get().balls.entries()) { ball.p = [9.5, 9.5, 9.5 + n]; } run(1); amount.push(g.get().balls.length); }
-  check('a second and a third ball join in', amount[0] === 1 && amount.indexOf(2) / 30 > 9 && amount.indexOf(3) / 30 > 24 && Math.max(...amount) === 3, `after ${(amount.indexOf(2) / 30).toFixed(0)} and ${(amount.indexOf(3) / 30).toFixed(0)} s`);
+  check('a second and a third ball join in', amount[0] === 1 && amount.indexOf(2) / 30 > 7 && amount.indexOf(3) / 30 > 17 && Math.max(...amount) === 3, `after ${(amount.indexOf(2) / 30).toFixed(0)} and ${(amount.indexOf(3) / 30).toFixed(0)} s`);
   const right = [0, 1, 2, 3].map(at => { g.hear({ role: 'host', side: at, four: true, by: sides.map((_, i) => (i === at ? 'here' : 'computer')) }); g.key('right'); run(5); return Math.sign(g.pads[at].x - 9.5); });
   check('right is right from every side', right.join() === '1,1,-1,-1');
   g.hear({ role: 'host', side: 0, four: true, by: ['here', 'far', 'computer', 'computer'] }); while (g.get().phase !== 'play') run(1);
@@ -296,8 +296,8 @@ function world(keys, { delay = [0.05, 0.4], loss = 0, twice = 0.2 } = {}) {
     [pad, true], [{ ...state, phase: 'won' }, true], [{ ...state, points: [1, 8] }, true], [{ ...state, points: [1, 1.5] }, true], [{ ...state, points: [1] }, true], [{ ...state, points: { 0: 1, 1: 1, length: 2 } }, true], [{ ...state, p: [1, 2, 300] }, true], [{ ...state, v: [1, 2, 1e6] }, true], [{ ...state, v: [1, 2, null] }, true], [{ ...state, left: 99 }, true], [{ ...state, echo: 'x' }, true]];
   const taken = wrong.filter(([m, host]) => fast(m, Boolean(host)) !== null).map(w => JSON.stringify(w));
   check('refuses wrong messages of a game', !taken.length, taken.join(' ') || `${wrong.length} of them: outside the box, wrong types, impossible score, too long, not JSON`);
-  const four = { n: 5, at: 1, echo: 0, phase: 'play', left: 0, last: 3, count: [5, 0, 2, 1], balls: [{ p: [1, 2, 3], v: [4, 5, 6], tone: 1 }], pads: [pad, pad, pad, pad] }, ball = four.balls[0], as4 = m => readFast(JSON.stringify(m), true, true);
-  const wrong4 = [{ ...four, last: 4 }, { ...four, count: [5, 0, 2] }, { ...four, count: [6, 0, 2, 1] }, { ...four, count: [1.5, 0, 2, 1] }, { ...four, balls: [] }, { ...four, balls: [ball, ball, ball, ball] }, { ...four, balls: [{ ...ball, p: [1, 2] }] }, { ...four, balls: [null] }, { ...four, pads: [pad, pad, pad] }, { ...four, pads: [pad, pad, pad, { ...pad, x: 99 }] }, { ...four, phase: 'x' }, { ...four, n: '5' }, { ...four, x: 'y'.repeat(2000) }, state, pad, null].filter(m => as4(m) !== null);
+  const four = { n: 5, at: 1, echo: 0, phase: 'play', left: 0, last: 3, count: [3, 0, 2, 1], balls: [{ p: [1, 2, 3], v: [4, 5, 6], tone: 1 }], pads: [pad, pad, pad, pad] }, ball = four.balls[0], as4 = m => readFast(JSON.stringify(m), true, true);
+  const wrong4 = [{ ...four, last: 4 }, { ...four, count: [3, 0, 2] }, { ...four, count: [4, 0, 2, 1] }, { ...four, count: [1.5, 0, 2, 1] }, { ...four, balls: [] }, { ...four, balls: [ball, ball, ball, ball] }, { ...four, balls: [{ ...ball, p: [1, 2] }] }, { ...four, balls: [null] }, { ...four, pads: [pad, pad, pad] }, { ...four, pads: [pad, pad, pad, { ...pad, x: 99 }] }, { ...four, phase: 'x' }, { ...four, n: '5' }, { ...four, x: 'y'.repeat(2000) }, state, pad, null].filter(m => as4(m) !== null);
   check('the same for a game of four', as4(four)?.count[2] === 2 && as4(four).pads[3].x === 9.5 && !('hold' in as4({ ...four, hold: true })) && !wrong4.length, wrong4.map(m => JSON.stringify(m)).join(' ') || '16 wrong ones refused');
   const says = ['{"box":"mine"}', '{"box":1}', '{"away":"yes"}', '{"again":1}', '{"hello":5}', '{}', 'null', '5', 'x', '{"bye":' + ' '.repeat(300) + 'true}'].filter(t => readSay(t) !== null);
   check('refuses wrong words', !says.length && readSay('{"box":""}').box === '' && readSay('{"bye":true}').bye && readSay('{"hello":"a"}').sends === false && readSay('{"hello":"a","sends":1}').sends === false && readSay('{"hello":"a","sends":true}').sends, says.join(' '));

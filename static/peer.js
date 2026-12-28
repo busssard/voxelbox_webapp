@@ -6,7 +6,7 @@ import { ADDRESSES } from './pair.js';
 export const STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'];
 const COLLECT = 2500; // ms to collect the own addresses
 const FAST = 60, SAY = 5; // messages read per second, a game needs 30 and hardly any
-export const WIN = 7, LIVES = 5, PHASES = ['count', 'ready', 'play', 'point', 'over'];
+export const WIN = 7, LIVES = 3, PHASES = ['count', 'ready', 'play', 'point', 'over'];
 
 const within = (v, low, high) => typeof v === 'number' && v >= low && v <= high; // false for NaN too
 const parse = (text, most) => { try { return typeof text === 'string' && text.length <= most ? JSON.parse(text) : null; } catch { return null; } };
