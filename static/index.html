@@ -13,6 +13,7 @@
   <div class="stage">
     <canvas id="view" tabindex="0" aria-label="Preview of the box. Drag or use the arrow keys to turn it, scroll to zoom."></canvas>
     <div id="labels" aria-hidden="true"></div>
+    <video id="mirror" aria-label="Your camera" muted playsinline hidden></video>
     <button id="front" class="quiet">Front view</button>
     <p id="queue" role="status" hidden><strong id="queueCount"></strong> <span id="queuePlace"></span></p>
     <button id="handle" hidden aria-label="Turn the model. Drag it, or use the arrow keys, 5 degrees per step">
@@ -45,23 +46,29 @@
 <aside>
   <h1>VoxelBox studio</h1>
   <div id="patterns" role="radiogroup" aria-label="Pattern"></div>
+  <div id="cameraBox" class="settings" hidden>
+    <button id="cameraGo" class="quiet wide">Start camera</button>
+    <button id="cameraFlip" class="quiet" hidden>Use the other camera</button>
+    <p id="cameraInfo" role="status"></p>
+    <p class="hint">The camera pictures stay on this device and are not saved. Only the colours of the LEDs go to the cube, when you press send.</p>
+  </div>
   <div id="modelBox" class="settings">
-    <div>
+    <div class="file">
       <button id="open" class="quiet wide">Open a 3D file</button>
       <input id="file" type="file" accept=".stl,.obj,.ply,.glb" hidden>
       <p id="modelInfo" role="status"></p>
       <p class="samples">Or try <button data-sample="heart">Heart</button> <button data-sample="rocket">Rocket</button> <button data-sample="fairydust">Fairydust</button></p>
     </div>
     <label>Size <output id="sizeOut"></output><input id="size" type="range" min="0.4" max="2" step="0.05"></label>
-    <label>Turns per minute <output id="spinOut"></output><input id="spin" type="range" min="0" max="30" step="1"></label>
-    <label>Look <select id="look"><option value="solid">Solid</option><option value="shell">Surface only</option></select></label>
+    <label class="file">Turns per minute <output id="spinOut"></output><input id="spin" type="range" min="0" max="30" step="1"></label>
+    <label class="file">Look <select id="look"><option value="solid">Solid</option><option value="shell">Surface only</option></select></label>
     <label>Paint <select id="paint"><option value="file">Colours from the file</option><option value="rainbow">Rainbow</option><option value="one">One colour</option></select></label>
-    <p class="hint">Drag the yellow handle to turn the model.</p>
-    <details>
+    <p class="hint file">Drag the yellow handle to turn the model.</p>
+    <details class="file">
       <summary>Turn in exact steps</summary>
       <div id="steps"></div>
     </details>
-    <button id="upright" class="quiet">Back to the start position</button>
+    <button id="upright" class="quiet file">Back to the start position</button>
   </div>
   <div class="settings">
     <label id="speedRow">Speed <output id="speedOut"></output><input id="speed" type="range" min="0" max="3" step="0.05"></label>
