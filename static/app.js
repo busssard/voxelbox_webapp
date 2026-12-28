@@ -81,7 +81,7 @@ stuckTimer = setInterval(() => { // an endless loop in someone's code must not f
 }, 500);
 
 // patterns
-let running = true;
+let running = true, seenFrom; // seenFrom: where the camera of the current preset stands, if it has a place of its own
 function drawThumb({ id, flat }) {
   document.querySelector(`[data-id="${id}"] canvas`).getContext('2d').putImageData(new ImageData(flat, 20, 20), 0, 0);
 }
@@ -98,6 +98,7 @@ for (const p of PATTERNS) {
 function choose(restart) {
   const p = current();
   pong.sync(p.id === 'pong');
+  if (seenFrom !== (seenFrom = p.view) && p.id !== 'pong') view?.lookFrom(p.view); // Pong does this itself
   const code = !p.code ? '' : pong.playing ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   clearTimeout(typing);
@@ -114,12 +115,13 @@ function choose(restart) {
   document.body.classList.toggle('camera', p.id === 'camera');
   $('speedRow').hidden = $('editor').hidden = !p.code || pong.playing;
   $('pause').hidden = pong.playing;
-  for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
+  for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${/\bfunction release\(/.test(code) ? 'Move' : 'Turn'} ${b.dataset.key}`);
   $('reset').hidden = code === originOf(p);
   game = /\bfunction key\(/.test(code);
   $('pad').hidden = !game;
   document.body.classList.toggle('game', game);
   document.body.classList.toggle('pong', p.id === 'pong');
+  document.body.classList.toggle('flight', p.id === 'rocks');
   said = '';
   setPause(false);
   showOptions(p, code);
