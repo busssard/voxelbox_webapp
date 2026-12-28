@@ -17,7 +17,7 @@ export function createBoard($, store) {
   const unsent = () => [shown, 'walls', 'open'].find(open);
 
   function update() {
-    $('board').hidden = !on || !now.snake && !$('boardPong').textContent; // only where there is something to show
+    $('board').hidden = !on || !now.snake && !$('boardPong').textContent && !$('boardFour').textContent; // only where there is something to show
     $('boardOn').hidden = on; $('boardOff').hidden = !on; $('boardBody').hidden = !on; $('boardSnake').hidden = !now.snake;
     put('boardTitle', on && now.snake ? `Leaderboard ${TITLES[shown]}` : 'Other people');
     $('queue').hidden = !link && !told;
