@@ -8,10 +8,11 @@ const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
 };
-const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', ...store.get('settings', {}) };
+const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', options: {}, ...store.get('settings', {}) };
 if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
 const codeOf = p => store.get('code:' + p.id, p.code);
+const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // preview
@@ -35,7 +36,7 @@ function startEngine() {
   pushSettings();
 }
 function pushSettings() {
-  engine.postMessage({ type: 'set', values: { fps: FPS, speed: settings.speed, brightness: settings.brightness, colour: rgb(settings.colour), sending: live,
+  engine.postMessage({ type: 'set', values: { fps: FPS, speed: settings.speed, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live,
     model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run } });
 }
 function onEngine({ data: m }) {
@@ -81,7 +82,9 @@ function choose(restart) {
   $('reset').hidden = code === p.code;
   game = /\bfunction key\(/.test(code);
   $('say').textContent = '';
+  showOptions(p, code);
   showSettings();
+  pushSettings();
   store.set('settings', settings);
   running = true;
   lastFrame = performance.now();
@@ -96,7 +99,7 @@ function choose(restart) {
 let game = false, scriptError = '';
 window.addEventListener('keydown', e => {
   const name = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
-  if (!name || !game || e.target.matches('textarea, input, select')) return;
+  if (!name || !game || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
   e.preventDefault(); e.stopPropagation();
   engine.postMessage({ type: 'key', name });
 }, true);
@@ -146,6 +149,20 @@ function codeStatus(text, bad = false) {
 }
 
 // settings
+function showOptions(p, code) { // the pattern's own checkboxes, as far as its code uses them
+  $('options').replaceChildren(...(p.options ?? []).filter(o => code.includes('options.' + o.id)).map(o => {
+    const label = document.createElement('label'), tick = document.createElement('input');
+    tick.type = 'checkbox';
+    tick.checked = optionsOf(p)[o.id];
+    tick.onchange = () => {
+      settings.options[p.id] = { ...settings.options[p.id], [o.id]: tick.checked };
+      store.set('settings', settings);
+      pushSettings();
+    };
+    label.append(o.label, tick);
+    return label;
+  }));
+}
 function showSettings() {
   $('speedOut').value = settings.speed === 0 ? 'paused' : `${settings.speed.toFixed(2)}x`;
   $('brightnessOut').value = `${Math.round(settings.brightness * 100)} %`;

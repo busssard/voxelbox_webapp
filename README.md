@@ -13,13 +13,15 @@ It needs Python 3.9 or newer and a browser with WebGL2, nothing to install. The 
 
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
-* **Snake**: the arrow keys turn relative to the head. Red light is its left, green its right, blue its up.
+* **Snake**: the arrow keys turn relative to the head. Red light is its left, green its right, blue its up. Tick "Fly through walls to the opposite side" to play without walls, also during a game.
 * **Live from a script**: any script that sends to `127.0.0.1:5005` is shown, and passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 
 ## Add a preset
 
 Every design goes into `static/patterns.js`: one entry with `id`, `name` and `code`. The code defines `voxel(x, y, z, t)` and returns `[red, green, blue]` from 0 to 1, or nothing for off. x runs left to right, y top to bottom, z front to back.
+
+A preset can have its own checkboxes: `options: [{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }]`. The code reads `options.wrap` whenever it needs it, so a tick works at once and nothing restarts. The page remembers it, and shows the checkbox only while the code uses the option.
 
 ## Good to know
 

@@ -40,10 +40,10 @@ for (const p of PATTERNS.filter(p => p.code)) {
   tell({ type: 'set', values: { speed: 1, brightness: 0.8 } });
 }
 
-// Snake: turns are relative to the head, walls end the game, food makes it grow
+// Snake: turns are relative to the head, walls end the game or wrap, food makes it grow
 {
-  const code = PATTERNS.find(p => p.id === 'snake').code;
-  const game = new Function('hsv', 'say', code + ';return { key, step, start, get: () => ({ f, up, body, over, eaten, grow }), feed: p => { food = p; } };')(() => [1, 1, 1], () => {});
+  const { code, options: declared } = PATTERNS.find(p => p.id === 'snake'), options = {};
+  const game = new Function('hsv', 'say', 'options', code + ';return { key, step, start, frame, get: () => ({ f, up, body, over, eaten, grow, lit }), feed: p => { food = p; }, put: (b, dir, u) => { start(); body = b; f = dir; up = u; food = [1, 1, 1]; } };')(() => [1, 1, 1], () => {}, options);
   const go = keys => { game.start(); for (const k of keys) { game.key(k); game.step(); } return game.get(); };
   const is = (s, f, up) => String(s.f) === String(f) && String(s.up.map(v => v + 0)) === String(up);
   check('snake starts away from you', is(go([]), [0, 0, 1], [0, -1, 0]));
@@ -58,6 +58,47 @@ for (const p of PATTERNS.filter(p => p.code)) {
   check('grows by three', game.get().body.length === 7, 'length ' + game.get().body.length);
   for (let i = 0; i < 20; i++) game.step(); check('wall ends the game', game.get().over);
   game.key('up'); check('any arrow restarts', !game.get().over);
+
+  // without walls
+  const line = (a, way, from) => [0, 1, 2, 3].map(n => { const p = [10, 10, 10]; p[a] = from - n * way; return p; });
+  const axis = (a, v) => [0, 1, 2].map(i => (i === a ? v : 0));
+  const light = (x, y, z) => game.get().lit.get(x + y * 20 + z * 400);
+  check('walls are the default', declared.find(o => o.id === 'wrap').default === false);
+  for (const a of [0, 1, 2]) for (const way of [1, -1]) {
+    const edge = way > 0 ? 19 : 0, fly = () => game.put(line(a, way, edge), axis(a, way), axis((a + 1) % 3, 1));
+    options.wrap = true; fly(); game.step();
+    const first = game.get().body[0][a], along = [first];
+    for (let i = 0; i < 19; i++) { game.step(); along.push(game.get().body[0][a]); }
+    const round = first === 19 - edge && new Set(along).size === 20 && along.at(-1) === edge && game.get().body[0].every((v, i) => i === a || v === 10) && !game.get().over;
+    options.wrap = false; fly(); game.step();
+    check(`${way > 0 ? 'high' : 'low'} ${'xyz'[a]} side`, round && game.get().over, 'wraps when on, ends the game when off');
+  }
+  options.wrap = true;
+  game.put([[10, 10, 19], [10, 11, 19], [10, 11, 0], [10, 10, 0], [10, 9, 0]], [0, 0, 1], [0, -1, 0]); game.step();
+  check('body on the other side of the wall ends the game', game.get().over && game.get().body.length === 5);
+  game.put([[19, 0, 15], [19, 0, 14], [19, 0, 13]], [0, 0, 1], [0, -1, 0]); game.frame(0, 0);
+  check('lights around the head wrap', light(0, 0, 15)?.[1] === 0.5 && light(18, 0, 15)?.[0] === 0.6 && light(19, 19, 15)?.[2] === 0.8);
+  check('line ahead goes on behind the wall and ends', [17, 18, 19, 0, 1, 2, 3, 4, 5, 6].every(z => light(19, 0, z)?.[0] === 0.28) && !light(19, 0, 7) && !light(19, 0, 12));
+  options.wrap = false; game.frame(0, 0);
+  check('with walls the line and lights stop there', light(19, 0, 19) && !light(19, 0, 0) && !light(0, 0, 15) && !light(19, 19, 15));
+
+  // switching in the running engine: no restart, and the walls come and go at once
+  const said = () => inbox.filter(m => m.type === 'say').map(m => m.text), set = values => tell({ type: 'set', values });
+  set({ speed: 0, options: { wrap: false } }); tell({ type: 'code', code, restart: true });
+  const before = (await frames(2)).at(-1).data;
+  set({ options: { wrap: true } });
+  const after = (await frames(2)).at(-1).data, body = d => [1, 2, 3, 4].every(z => d[(9 + 10 * 20 + z * 400) * 3]);
+  check('ticking keeps the snake where it is', body(before) && body(after) && !said().length);
+  set({ speed: 30 }); await frames(30); // 30 s of play, about 100 steps straight on
+  check('flies on without walls', !said().some(t => /over/.test(t)), 'about 100 steps');
+  set({ options: { wrap: false } }); await frames(10);
+  check('walls are back at once', said().some(t => /Game over/.test(t)) && !said().some(t => t.startsWith('0 eaten.')), said().join(' | '));
+  set({ speed: 1 });
+
+  // an edited copy from before the option existed
+  options.wrap = true; inbox.length = 0;
+  tell({ type: 'code', code: code.replace(/^const wrap = .*$/m, 'const wrap = p => p;').replace('options.wrap ? 12 : 20', '20'), restart: true });
+  check('a saved copy without the option still runs', !inbox.some(m => m.type === 'codeError') && (await frames(2)).at(-1).data.some(v => v));
 }
 
 // file readers, all with the same cube of side 2
