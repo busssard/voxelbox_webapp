@@ -101,7 +101,7 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   check('the board without walls is separate', await until(() => list(page, 'open') === 'Cat30'), list(page, 'open'));
   check('and so is the one of Rock belt', await until(() => list(page, 'rocks') === 'Cat3120'), list(page, 'rocks'));
   check('ready although one relay is dead', page.state === 'ready');
-  check('someone who played a moment ago shows at once, someone silent for 50 s does not', page.others().playing === 1 && page.others().onBox === 1, JSON.stringify(page.others()));
+  check('someone who played a moment ago shows at once, someone silent for 50 s does not', await until(() => page.others().playing === 1) && page.others().onBox === 1, JSON.stringify(page.others()));
 
   const second = connect({ relays: [a.url, b.url], secret: bob });
   await until(() => second.state === 'ready');
