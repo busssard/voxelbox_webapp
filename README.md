@@ -26,7 +26,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **Sandbox**: pour sand, water, lava, seeds and more into a world of 20 x 20 x 20 cells and watch what they do to each other. See [Sandbox](#sandbox).
 * **Text**: type a text of up to 60 characters and it appears in the box at once. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. A word with more than about 5 letters does not fit on one side, then the text runs like a news ticker. **On the front**: the whole text stands still if it fits in two rows, otherwise it runs. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Camera**: your face in the cube, live and in relief, like a mirror. See [below](#camera).
-* **MIDI controllers**: play Snake and Pong with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
+* **MIDI controllers**: play the games with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
 * **Live from a script**: write Python in the page and see it at once, see [Python in the page](#python-in-the-page). Any script on your computer that sends to `127.0.0.1:5005` is shown too, and wins over the window while it sends. Both are passed on when you press send.
 * The page reloads by itself when its files change (not while it is sending).
 
@@ -95,9 +95,9 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Control | What it does |
 |---|---|
 | Marker ◀, Stop, Play, Record | player 1 up, left, down, right. They lie like the arrow keys of a computer |
-| Knob 1, fader 1 | paddle of player 1: left and right, up and down |
+| Knob 1, fader 1 | position of player 1, left and right, up and down: the paddle in Pong, the ship in Rock belt |
 | M 7, R 6, R 7, R 8 | player 2 up, left, down, right |
-| Knob 8, fader 8 | paddle of player 2 |
+| Knob 8, fader 8 | position of player 2 |
 | Cycle | pause |
 | Fader 2, 3, 4 | speed, brightness, colour |
 | Fader 5, 6 | size and turns per minute of a 3D model |
@@ -112,8 +112,8 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Keys C, D, E and the black ones between them | left, down, right and up. Below middle C for player 1, from middle C on for player 2 |
 | Key G | pause |
 | Pads 36 to 51 on channel 10, four in a row from the bottom left | the first three of the bottom row are left, down, right, the second one of the row above is up, the fourth is pause. The two rows above that are the same for player 2 |
-| Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | paddle left and right, paddle up and down, speed, brightness, colour, size, and the paddle of player 2 |
-| Pitch wheel | paddle up and down |
+| Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | position left and right, position up and down, speed, brightness, colour, size, and the position of player 2 |
+| Pitch wheel | position up and down |
 | Program 1, 2, 3 | the patterns in the order of the page |
 
 **Assign a control.** Choose in the list what it should do, then move a knob or press a key. In brackets the list shows which controls do it already. "Switch a control off" is at the end of the list. This is saved in the browser for this device, "Back to the default layout" undoes all of it.
