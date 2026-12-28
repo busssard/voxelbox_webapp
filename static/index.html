@@ -17,8 +17,12 @@
     <button id="handle" hidden aria-label="Turn the model. Drag it, or use the arrow keys, 5 degrees per step">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 4h-2v5h5V9l4 3-4 3v-2h-5v5h2l-3 4-3-4h2v-5H6v2l-4-3 4-3v2h5V6H9z"/></svg>
     </button>
-    <div id="pad" hidden>
-      <button data-key="up" aria-label="Up">▲</button><button data-key="left" aria-label="Left">▲</button><button data-key="right" aria-label="Right">▲</button><button data-key="down" aria-label="Down">▲</button>
+    <div id="pad" role="group" aria-label="Game keys" hidden>
+      <button data-key="pause" id="pause" aria-keyshortcuts="P">Pause</button>
+      <button data-key="up" aria-label="Turn up" aria-keyshortcuts="ArrowUp W">▲</button>
+      <button data-key="left" aria-label="Turn left" aria-keyshortcuts="ArrowLeft A">▲</button>
+      <button data-key="down" aria-label="Turn down" aria-keyshortcuts="ArrowDown S">▲</button>
+      <button data-key="right" aria-label="Turn right" aria-keyshortcuts="ArrowRight D">▲</button>
     </div>
     <p id="say" role="status"></p>
   </div>

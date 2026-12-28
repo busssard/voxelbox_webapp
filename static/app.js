@@ -38,13 +38,13 @@ function startEngine() {
   pushSettings();
 }
 function pushSettings() {
-  engine.postMessage({ type: 'set', values: { fps: FPS, speed: settings.speed, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live,
+  engine.postMessage({ type: 'set', values: { fps: FPS, speed: settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live,
     model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run, server: SERVER } });
 }
 function onEngine({ data: m }) {
   if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); }
   else if (m.type === 'thumb') drawThumb(m);
-  else if (m.type === 'say') $('say').textContent = m.text;
+  else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') codeStatus('');
   else if (m.type === 'codeError') codeStatus(m.text, true);
   else if (m.type === 'sent') showSent(m.sent, m.other);
@@ -83,8 +83,10 @@ function choose(restart) {
   $('brightnessRow').hidden = p.id === 'script';
   $('reset').hidden = code === p.code;
   game = /\bfunction key\(/.test(code);
-  $('pad').hidden = !game || !matchMedia('(pointer: coarse)').matches;
-  $('say').textContent = '';
+  $('pad').hidden = !game;
+  document.body.classList.toggle('game', game);
+  said = '';
+  setPause(false);
   showOptions(p, code);
   showSettings();
   pushSettings();
@@ -99,15 +101,31 @@ function choose(restart) {
 }
 
 // games
-let game = false, scriptError = '';
+let game = false, paused = false, said = '', scriptError = '';
+const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
+function press(name) {
+  if (name !== 'pause') return engine.postMessage({ type: 'key', name }); // the engine drops it during a pause
+  setPause(!paused);
+  pushSettings();
+}
+function setPause(on) {
+  paused = on;
+  document.body.classList.toggle('paused', on);
+  $('pause').textContent = on ? 'Go on' : 'Pause';
+  $('say').textContent = on ? 'Paused. Press P or "Go on" to keep playing.' : said;
+}
 window.addEventListener('keydown', e => {
-  const name = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
-  if (!name || !game || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
+  const name = KEYS[e.key?.toLowerCase()];
+  if (!name || !game || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
   e.preventDefault(); e.stopPropagation();
-  engine.postMessage({ type: 'key', name });
+  if (name !== 'pause' || !e.repeat) press(name);
 }, true);
-
-for (const b of $('pad').children) b.onpointerdown = e => { e.preventDefault(); engine.postMessage({ type: 'key', name: b.dataset.key }); };
+for (const b of $('pad').children) {
+  let down = 0;
+  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; press(b.dataset.key); } }; // at once, not when let go
+  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) press(b.dataset.key); }; // Enter, Space and screen readers
+}
+$('pause').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
 
 // 3D models and scans
 let vol = null, loader = null;
@@ -241,7 +259,7 @@ const LIVE_NOTE = 'The box never answers, so look at it to check. If others send
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
 function idle() {
   $('note').classList.remove('bad');
-  status(PUBLIC ? 'Your own computer can send this to the real box' : `Ready to send to ${box}`);
+  status(PUBLIC ? 'Your own device can send this to the real box' : `Ready to send to ${box}`);
   $('note').textContent = `Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
 }
 async function start() {
