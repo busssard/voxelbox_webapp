@@ -14,6 +14,9 @@
     <canvas id="view" tabindex="0" aria-label="Preview of the box. Drag or use the arrow keys to turn it, scroll to zoom."></canvas>
     <div id="labels" aria-hidden="true"></div>
     <button id="front" class="quiet">Front view</button>
+    <button id="handle" hidden aria-label="Turn the model. Drag it, or use the arrow keys, 5 degrees per step">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 4h-2v5h5V9l4 3-4 3v-2h-5v5h2l-3 4-3-4h2v-5H6v2l-4-3 4-3v2h5V6H9z"/></svg>
+    </button>
     <div id="pad" hidden>
       <button data-key="up" aria-label="Up">▲</button><button data-key="left" aria-label="Left">▲</button><button data-key="right" aria-label="Right">▲</button><button data-key="down" aria-label="Down">▲</button>
     </div>
@@ -48,7 +51,12 @@
     <label>Turns per minute <output id="spinOut"></output><input id="spin" type="range" min="0" max="30" step="1"></label>
     <label>Look <select id="look"><option value="solid">Solid</option><option value="shell">Surface only</option></select></label>
     <label>Paint <select id="paint"><option value="file">Colours from the file</option><option value="rainbow">Rainbow</option><option value="one">One colour</option></select></label>
-    <div class="tips"><button class="quiet" data-tip="forward">Tip forward</button><button class="quiet" data-tip="side">Tip sideways</button></div>
+    <p class="hint">Drag the yellow handle to turn the model.</p>
+    <details>
+      <summary>Turn in exact steps</summary>
+      <div id="steps"></div>
+    </details>
+    <button id="upright" class="quiet">Back to the start position</button>
   </div>
   <div class="settings">
     <label id="speedRow">Speed <output id="speedOut"></output><input id="speed" type="range" min="0" max="3" step="0.05"></label>

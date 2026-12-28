@@ -25,7 +25,7 @@ const labels = [['0', [-1, -1, 0]], ['x 19', [21, 0, 0]], ['y 19', [-1.2, 19, 0]
   $('labels').append(el);
   return { el, p };
 });
-try { view = createView($('view'), labels); } catch (e) { $('labels').textContent = e.message; }
+try { view = createView($('view'), [...labels, { el: $('handle'), p: [9.5, 20, -1], margin: 30 }]); } catch (e) { $('labels').textContent = e.message; }
 $('front').onclick = () => view?.frontView();
 
 // engine
@@ -78,7 +78,7 @@ function choose(restart) {
   const p = current(), code = p.code ? codeOf(p) : '';
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   if ($('code').value !== code) $('code').value = code;
-  $('modelBox').hidden = p.id !== 'model';
+  $('modelBox').hidden = $('handle').hidden = p.id !== 'model';
   $('speedRow').hidden = $('editor').hidden = !p.code;
   $('brightnessRow').hidden = p.id === 'script';
   $('reset').hidden = code === p.code;
@@ -137,7 +137,50 @@ async function openSample(name) { loadModel(name + '.stl', await (await fetch(`s
 $('open').onclick = () => $('file').click();
 $('file').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
 for (const b of document.querySelectorAll('[data-sample]')) b.onclick = () => openSample(b.dataset.sample);
-for (const b of document.querySelectorAll('[data-tip]')) b.onclick = () => engine.postMessage({ type: 'tip', way: b.dataset.tip });
+
+// turning the model, in steps of 5 degrees around the axes of the box
+const STEP = 5;
+const turnModel = (axis, degrees) => engine.postMessage({ type: 'turn', axis, degrees });
+const sideways = degrees => turnModel([0, 1, 0], degrees), forwards = degrees => turnModel(view?.rightAxis() ?? [1, 0, 0], degrees);
+let grip = null;
+const handle = $('handle');
+handle.onpointerdown = e => {
+  handle.setPointerCapture(e.pointerId);
+  grip = { x: e.clientX, y: e.clientY, across: 0, down: 0 };
+  engine.postMessage({ type: 'hold', on: true });
+};
+handle.onpointermove = e => {
+  if (!grip) return;
+  const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
+  const across = Math.round(dx * 0.46 / STEP) * STEP, down = Math.round(dy * 0.46 / STEP) * STEP; // as fast as turning the view
+  if (across !== grip.across) sideways(across - grip.across);
+  if (down !== grip.down) forwards(down - grip.down);
+  Object.assign(grip, { across, down });
+  handle.style.translate = `${dx}px ${dy}px`;
+  $('say').textContent = `Turned ${Math.abs(across)}° ${across < 0 ? 'left' : 'right'}, tilted ${Math.abs(down)}° ${down < 0 ? 'up' : 'down'}`;
+};
+handle.onpointerup = handle.onpointercancel = () => {
+  if (!grip) return;
+  grip = null;
+  handle.style.translate = '';
+  $('say').textContent = '';
+  engine.postMessage({ type: 'hold', on: false });
+};
+handle.onkeydown = e => {
+  const move = { ArrowLeft: () => sideways(-STEP), ArrowRight: () => sideways(STEP), ArrowUp: () => forwards(-STEP), ArrowDown: () => forwards(STEP) }[e.key];
+  if (move) { e.preventDefault(); move(); }
+};
+for (const [name, turn] of [['Turn', sideways], ['Tilt', d => forwards(d)], ['Roll', d => turnModel([0, 0, 1], -d)]]) {
+  $('steps').append(name, ...[-90, -STEP, STEP, 90].map(d => {
+    const b = document.createElement('button');
+    b.className = 'quiet';
+    b.textContent = `${d > 0 ? '+' : '\u2212'}${Math.abs(d)}°`;
+    b.setAttribute('aria-label', `${name} ${d} degrees`);
+    b.onclick = () => turn(d);
+    return b;
+  }));
+}
+$('upright').onclick = () => engine.postMessage({ type: 'reset' });
 window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
 window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
 window.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); openFile(e.dataTransfer.files[0]); });

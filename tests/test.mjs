@@ -151,6 +151,30 @@ for (const [name, buf] of [['a.usdz', new ArrayBuffer(9)], ['cut.stl', stlBin.bu
   check('refuses ' + name, /[A-Z].*\.$/.test(msg) || msg.startsWith('.'), msg);
 }
 
+// turning a model: 5 degree steps, seen from the front
+{
+  const vol = voxelise(await parseModel('binary.stl', files['binary.stl'])), look = { size: 1, spin: 0, look: 'solid' };
+  const m = makeModel(vol), seen = p => { const t = m.transform(1), k = Math.hypot(t[0], t[3], t[6]); return [0, 1, 2].map(i => +((t[i] * p[0] + t[3 + i] * p[1] + t[6 + i] * p[2]) / k).toFixed(6) + 0); };
+  const front = [0, -1, 0]; // this STL has z up, so its front side points to minus y
+  check('model starts with its front to you', String(seen(front)) === '0,0,1', seen(front));
+  for (let i = 0; i < 18; i++) m.turn([0, 1, 0], 5);
+  check('18 steps to the right turn the front to the right', String(seen(front)) === '1,0,0', seen(front));
+  m.reset(); for (let i = 0; i < 18; i++) m.turn([1, 0, 0], 5);
+  check('18 steps down tilt the front down', String(seen(front)) === '0,-1,0', seen(front));
+  m.reset(); for (let i = 0; i < 72; i++) m.turn([1, 0, 0], 5);
+  check('72 steps are a full circle', String(seen(front)) === '0,0,1' && String(seen([1, 0, 0])) === '1,0,0');
+  m.reset(); m.draw({ ...look, spin: 10 }, 1.3, () => {}); const before = seen(front); m.hold(true); m.draw({ ...look, spin: 10 }, 1, () => {});
+  check('no spinning while held', String(seen(front)) === String(before) && before[0] !== 0, before);
+  m.turn([1, 0, 0], 90); check('tilts towards you even after spinning', Math.abs(seen(front)[1] + before[2]) < 1e-5 && Math.abs(seen(front)[0] - before[0]) < 1e-5, seen(front));
+  let out = 0;
+  for (const [a, b] of [[5, 0], [40, 35], [90, 45], [15, 85]]) {
+    m.reset(); m.turn([0, 1, 0], a); m.turn([1, 0, 0], b); m.hold(false);
+    for (let i = 0; i < 40; i++) m.draw(look, 0.1, () => {});
+    for (let i = 0; i < 24; i++) { m.draw({ ...look, spin: 60 }, 1 / 24, () => {}); const s = m.transform(1), k = 1 / Math.hypot(s[0], s[3], s[6]); for (const x of [-30, 30]) for (const y of [-30, 30]) for (const z of [-30, 30]) if (Math.max(...seen([x, y, z]).map(Math.abs)) * k > 10.2) out++; }
+  }
+  check('stays inside the box at any angle', out === 0, `${out} corners outside`);
+}
+
 // real models against an independent method: count how often a ray from each LED crosses the surface (as trimesh.contains does)
 for (const name of ['heart', 'rocket', 'fairydust']) {
   const b = readFileSync(`${dir}/samples/${name}.stl`), model = await parseModel(name + '.stl', b.buffer.slice(b.byteOffset, b.byteOffset + b.length));

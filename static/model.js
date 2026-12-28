@@ -2,32 +2,46 @@
 import { V } from './mesh.js';
 
 const UP = { z: [1, 0, 0, 0, 0, 1, 0, -1, 0], y: [1, 0, 0, 0, 1, 0, 0, 0, 1] }; // rows: box right, up, towards you
-const TURN = { forward: [1, 0, 0, 0, 0, -1, 0, 1, 0], side: [0, 1, 0, -1, 0, 0, 0, 0, 1] };
 const mul = (a, b) => a.map((_, i) => [0, 1, 2].reduce((s, k) => s + a[Math.floor(i / 3) * 3 + k] * b[k * 3 + i % 3], 0));
 
+// turns around one axis of the box: x to the right, y up, z towards you
+export function rotation([x, y, z], degrees) {
+  const a = degrees * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), k = 1 - c;
+  return [x * x * k + c, x * y * k - z * s, x * z * k + y * s, x * y * k + z * s, y * y * k + c, y * z * k - x * s, x * z * k - y * s, y * z * k + x * s, z * z * k + c];
+}
+
 export function makeModel(vol) {
-  let o = UP[vol.up], fit = 1, angle = 0; // fit: LEDs per cell
-  const measure = () => {
+  let o = UP[vol.up], angle = 0, held = false;
+  const surface = [];
+  for (let i = 0; i < V ** 3; i++) if (vol.shell[i]) surface.push(i % V + 0.5 - V / 2, Math.floor(i / V) % V + 0.5 - V / 2, Math.floor(i / V / V) + 0.5 - V / 2);
+  const measure = () => { // LEDs per cell, so that the model stays inside the box at every angle
     let r = 1, h = 1;
-    for (let z = 0; z < V; z++) for (let y = 0; y < V; y++) for (let x = 0; x < V; x++) {
-      if (!vol.shell[x + y * V + z * V * V]) continue;
-      const m = [x + 0.5 - V / 2, y + 0.5 - V / 2, z + 0.5 - V / 2], w = [0, 3, 6].map(q => o[q] * m[0] + o[q + 1] * m[1] + o[q + 2] * m[2]);
-      r = Math.max(r, Math.hypot(w[0], w[2])); h = Math.max(h, Math.abs(w[1]));
+    for (let i = 0; i < surface.length; i += 3) {
+      const a = surface[i], b = surface[i + 1], c = surface[i + 2];
+      r = Math.max(r, Math.hypot(o[0] * a + o[1] * b + o[2] * c, o[6] * a + o[7] * b + o[8] * c)); h = Math.max(h, Math.abs(o[3] * a + o[4] * b + o[5] * c));
     }
-    fit = 10 / Math.max(r, h); // stays inside the box at every angle
+    return 10 / Math.max(r, h);
   };
-  measure();
+  let target = measure(), fit = target;
   return {
-    tip(way) { o = mul(TURN[way], o); measure(); },
+    // turns what is visible now, so the current spin is taken out and put back in
+    turn(axis, degrees) {
+      const spin = angle * 180 / Math.PI;
+      o = mul(rotation([0, 1, 0], -spin), mul(rotation(axis, degrees), mul(rotation([0, 1, 0], spin), o)));
+      target = measure();
+    },
+    hold(on) { held = on; }, // no spinning while someone holds the handle
+    reset() { o = UP[vol.up]; angle = 0; target = measure(); },
     transform(size) { // LED offset from the box centre (right, up, towards you) to grid cells
-      const c = Math.cos(angle), s = Math.sin(angle), k = 1 / (fit * size), yaw = [c, 0, -s, 0, 1, 0, s, 0, c];
+      const k = 1 / (fit * size), yaw = rotation([0, 1, 0], -angle * 180 / Math.PI);
       const m = new Float64Array(9);
       for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) for (let q = 0; q < 3; q++) m[j * 3 + i] += k * o[q * 3 + j] * yaw[q * 3 + i];
       return m;
     },
     // paint(index, level 0 to 1, y, red, green, blue) is called for every lit LED
     draw({ size, spin, look }, dt, paint) {
-      angle += dt * spin / 60 * 2 * Math.PI;
+      if (!held) angle += dt * spin / 60 * 2 * Math.PI;
+      fit += (target - fit) * Math.min(1, dt * 8); // glides to its new size
       const m = this.transform(size), grid = look === 'shell' ? vol.shell : vol.solid, gain = look === 'shell' ? 3 : 1.5;
       const taps = [];
       for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) for (const c of [-1, 0, 1]) taps.push([0, 1, 2].map(j => (m[j * 3] * a + m[j * 3 + 1] * b + m[j * 3 + 2] * c) / 3));

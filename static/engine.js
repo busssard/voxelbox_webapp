@@ -34,7 +34,10 @@ function compile(code, quiet) {
 
 function modelProgram(vol) {
   const model = makeModel(vol);
-  return { tip: model.tip, render(time, dt, set = state.model) {
+  let time = 0; // the speed slider belongs to the patterns, a model has its own
+  return { model, render(_, __, set = state.model) {
+    const dt = 1 / state.fps;
+    time += dt;
     const out = new Uint8Array(LEDS * 3);
     model.draw(set, dt, (i, level, y, r, g, b) => {
       const c = set.paint === 'file' && vol.colour ? [r * level, g * level, b * level]
@@ -124,8 +127,12 @@ onmessage = ({ data: m }) => {
     if ('brightness' in m.values) buildTable();
   } else if (m.type === 'key') {
     program?.key?.(m.name);
-  } else if (m.type === 'tip') {
-    program?.tip?.(m.way);
+  } else if (m.type === 'turn') {
+    program?.model?.turn(m.axis, m.degrees);
+  } else if (m.type === 'hold') {
+    program?.model?.hold(m.on);
+  } else if (m.type === 'reset') {
+    program?.model?.reset();
   } else if (m.type === 'model') {
     listening++;
     program = modelProgram(m.vol);
