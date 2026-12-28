@@ -236,7 +236,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
 
 // text
 {
-  const { letters } = await import(dir + '/letters.js'), { code, options: declared } = PATTERNS.find(p => p.id === 'text'), rows = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const { letters, pages } = await import(dir + '/letters.js'), { code } = PATTERNS.find(p => p.id === 'text'), rows = (n, f) => Array.from({ length: n }, (_, i) => f(i));
   const picture = (line, high) => rows(high, y => rows(line.wide, x => (line.at(x, y, [1, 1, 1]) ? '#' : '.')).join('')).join('\n');
 
   // the small capitals
@@ -249,7 +249,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   // Where it goes. run() takes the place of the page, with the real letters or with one long line that answers with the column and row it was asked for.
   const run = (options, wide, signs = []) => {
     const line = { wide, signs, at: (column, y) => ({ map: shade => [column, y, shade(1)] }) }, asked = [];
-    return { asked, ...new Function('letters', 'hsv', 'say', 'options', 'colour', code + ';return { frame, voxel };')(wide ? t => { asked.push(t); return line; } : letters, () => [1, 1, 1], () => {}, { rainbow: false, ...options }, [1, 1, 1]) };
+    return { asked, ...new Function('letters', 'pages', 'hsv', 'say', 'options', 'colour', code + ';return { frame, voxel };')(wide ? t => { asked.push(t); return line; } : letters, pages, n => [1, n, 1], t => asked.push(t), { rainbow: false, ...options }, [1, 1, 1]) };
   };
   // the outer LEDs of one side, from left to right for someone who stands outside and looks at it. Same room as in view.js
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -272,12 +272,22 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
     const waits = [0, 1].map(side => Math.max(...rows(84, from => Math.max(film.findIndex((f, i) => i >= from && f[side * 2]), film.findIndex((f, i) => i >= from && f[side * 2 + 1])) - from)) / 30);
     check('"Hello 40C3" can be read within 2 seconds', waits.every(w => w <= 2.05), `from one side alone and whenever someone looks up: at most ${waits.map(w => w.toFixed(1)).join(' and ')} s until both words have been there as a whole`);
   }
-  { // on the front, standing still
-    const p = run({ text: 'Hello 40C3', way: 'across', size: 6 }); p.frame(0, 0.01);
-    const before = look(p, 'front', 0, 20).join('\n');
-    check('on the front the whole text stands still in two rows', shows(look(p, 'front', 0, 9), 'HELLO', 9) && shows(look(p, 'front', 11, 9), '40C3', 9));
-    for (let i = 0; i < 40; i++) p.frame(0, 1 / 30);
-    check('and does not move', look(p, 'front', 0, 20).join('\n') === before);
+  { // all at once
+    const rowsOf = text => pages(text).map(p => p.rows.join('/') + ' ' + p.high).join(' + ');
+    const wanted = { A: 'A 20', Hello: 'Hello 12', 'Hello 40C3': 'Hello/40C3 9', 'I love LEDs': 'I love/LEDs 9', 'Hello World': 'Hello/World 9', 'yes we can': 'yes/we/can 6', Welcome: 'Wel-/come 9', VoxelBox: 'Voxel/Box 9', 'Grüß Gott': 'Grüß/Gott 8', 'Welcome to the VoxelBox': 'Wel-/come/to 6 + the/Voxel/Box 6' };
+    const wrong = Object.keys(wanted).filter(t => rowsOf(t) !== wanted[t]);
+    check('all at once: rows and size', !wrong.length, wrong.map(t => `${t}: ${rowsOf(t)}`).join('; ') || Object.values(wanted).slice(1, 6).join(', '));
+    const p = run({ text: 'Hello 40C3', way: 'all', size: 6, rainbow: true }), leds = () => rows(8000, i => p.voxel(i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400), 0)); p.frame(0, 0.01);
+    const lit = leds().map(Boolean).join();
+    check('the whole text stands in front', shows(look(p, 'front', 0, 9), 'HELLO', 9) && shows(look(p, 'front', 11, 9), '40C3', 9) && leds().every((v, i) => !v || i < 800), 'and nothing is behind it');
+    const film = rows(90, i => { p.frame(i / 30, 1 / 30); return rows(8000, k => p.voxel(k % 20, Math.floor(k / 20) % 20, Math.floor(k / 400), i / 30)); });
+    check('it stands still, only its light moves', film.every(f => f.map(Boolean).join() === lit) && String(film[0].find(Boolean)) !== String(film[89].find(Boolean)), '3 seconds');
+    const long = 'we are at the 40C3 and have fun with a box of 8000 LEDs, wow', all = pages(long), q = run({ text: long, way: 'all', size: 6 }), seenPages = new Map();
+    check('a long text keeps every letter, on pages of readable size', all.map(p => p.rows.join(' ')).join(' ') === long && all.every(p => p.high >= 5 && p.rows.length < 4), `${all.length} pages: ${all.map(p => p.rows.join('/')).join(', ')}`);
+    const face = i => rows(20, y => rows(20, x => (all[i].at(x, y, [1]) ? '#' : '.')).join('')).join();
+    for (let i = 0; i < all.length * 90; i++) { q.frame(0, 1 / 30); const now = look(q, 'front', 0, 20).join(), n = all.findIndex((_, k) => face(k) === now); if (n >= 0) seenPages.set(n, (seenPages.get(n) ?? 0) + 1); }
+    check('every page stands still in front, and the page says so', all.every((_, n) => seenPages.get(n) >= 70) && q.asked.some(t => t.includes(`in ${all.length} parts`)), `${Math.min(...seenPages.values())} frames or more each. ${q.asked.at(-1)}`);
+    check('any text finds a place', ['', '-', 'W'.repeat(60), 'ÄÖÜ ÄÖÜ ÄÖÜ', 'a b c d e f g h', '👩‍👩‍👧'.repeat(9), 'x'.repeat(3000)].every(t => pages(t).every(p => p && p.high > 4)) && [7, 9, 12].every(n => pages('Hello 40C3', n)[0].high <= n), 'also with a size set by hand');
   }
   { // sizes
     const high = (options, seconds = 0) => { const p = run(options); p.frame(0, 0.01); const lit = rows(20, y => y).filter(y => rows(400, i => p.voxel(i % 20, y, Math.floor(i / 20), 0)).some(v => v)); return lit.at(-1) - lit[0] + 1; };
@@ -312,7 +322,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   }
   {
     const p = run({ text: 'a', way: 'across', size: 20 }, 48); p.frame(0, 0.01);
-    check('across starts at once and gets darker behind', follows(rows(20, x => p.voxel(x, 5, 0, 0)[0]), 60).every(v => v) && p.voxel(0, 5, 0, 0)[0] === 0 && String(rows(5, z => p.voxel(0, 5, z, 0)?.[2])) === '1,0.8,0.65,0.5,');
+    check('across starts at once and gets darker behind', follows(rows(20, x => p.voxel(x, 5, 0, 0)[0]), 60).every(v => v) && p.voxel(0, 5, 0, 0)[0] === 0 && String(rows(5, z => p.voxel(0, 5, z, 0)?.[2]).map((v, _, all) => v && +(v / all[0]).toFixed(3))) === '1,0.8,0.65,0.5,');
   }
   { // letter by letter
     const signs = [{ from: 0, wide: 13 }, { from: 15, wide: 20 }, { from: 37, wide: 1 }], p = run({ text: 'abc', way: 'letters', size: 6 }, 38, signs), film = [];
@@ -328,7 +338,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   }
   {
     const p = run({}, 48); p.frame(0, 0.01);
-    check('settings from before the size existed still run', p.asked.includes('Hello') && p.voxel(0, 3, 0, 0)[0] === 0, 'automatic size');
+    check('settings from before the size existed still run', p.asked.includes('Hello') && rows(400, i => p.voxel(i % 20, Math.floor(i / 20), 0, 0)).some(Boolean), 'all at once, automatic size');
     check('every setting is used, or the page would hide it', PATTERNS.every(p => (p.options ?? []).every(o => p.code.includes('options.' + o.id))));
     check('defaults fit their own options', PATTERNS.flatMap(p => p.options ?? []).every(o => ({ choice: () => o.choices.some(([id]) => id === o.default), text: () => o.default.length <= o.max, slider: () => o.default >= o.min && o.default <= o.max })[o.type]?.() ?? o.default === Boolean(o.default)));
   }
@@ -336,14 +346,14 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   // in the running engine
   const set = options => tell({ type: 'set', values: { options } }), middle = list => list.map(m => m.ms).sort((a, b) => a - b)[list.length >> 1].toFixed(1);
   const said = () => inbox.filter(m => m.type === 'say').map(m => m.text), wrong = () => inbox.some(m => m.type === 'codeError');
-  set({ text: '  ', way: 'around', size: 6, rainbow: false }); inbox.length = 0; tell({ type: 'code', code, restart: true });
+  set({ text: '  ', way: 'all', size: 6, rainbow: false }); inbox.length = 0; tell({ type: 'code', code, restart: true });
   const hint = said().join();
   check('an empty text is a dark box and a hint', (await frames(3)).every(f => !f.data.some(v => v)) && hint === 'Write a text and it appears here.', hint);
   inbox.length = 0; set({ text: 'Hi' });
   await new Promise(r => setTimeout(r, 100));
   check('typing shows up at once, without a restart', inbox.filter(m => m.type === 'frame').at(-1).data.some(v => v) && said().join() === '' && !wrong());
   const long = 'we are at the 40C3 and have fun with a box of 8000 LEDs, wow'; // 60 characters
-  for (const [text, way, size] of [[long, 'around', 6], [long, 'across', 6], [long, 'letters', 6], [long, 'around', 20], ['W'.repeat(5000), 'around', 6], ['W'.repeat(5000), 'across', 20]]) {
+  for (const [text, way, size] of [[long, 'all', 6], [long, 'around', 6], [long, 'across', 6], [long, 'letters', 6], [long, 'around', 20], ['W'.repeat(5000), 'around', 6], ['W'.repeat(5000), 'across', 20]]) {
     set({ text, way, size, rainbow: true });
     const f = await frames(40);
     check(`${text.length} characters, ${way}, ${size > 6 ? size + ' high' : 'automatic'}`, !wrong() && f.some(m => m.data.some(v => v)) && middle(f) < 10, `${middle(f)} ms per frame, ${Math.max(...f.map(m => m.ms)).toFixed(1)} ms the slowest`);

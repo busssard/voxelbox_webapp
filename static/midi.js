@@ -31,8 +31,8 @@ export function createReader() {
   };
 }
 
-// What a control can do. "1 left" is a key of player 1, "1 across" the place of the paddle, "show snake" a preset.
-const KEYS = { left: 'Left', right: 'Right', up: 'Up', down: 'Down' }, PLACES = { across: 'Paddle left and right', height: 'Paddle up and down' };
+// What a control can do. "1 left" is a key of player 1, "1 across" the place of a paddle or a ship, "show snake" a preset.
+const KEYS = { left: 'Left', right: 'Right', up: 'Up', down: 'Down' }, PLACES = { across: 'Position left and right', height: 'Position up and down' };
 const SETTINGS = { speed: 'Speed', brightness: 'Brightness', colour: 'Colour' };
 const MODEL = { size: 'Size', spin: 'Turns per minute', turn: 'Turn', tilt: 'Tilt', roll: 'Roll' };
 const isPlace = action => /^(\d (across|height)|speed|brightness|colour|size|spin|turn|tilt|roll)$/.test(action); // needs a knob or a fader
