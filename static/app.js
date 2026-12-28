@@ -5,6 +5,7 @@ import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
 import { createCamera } from './camera.js';
+import { createSandbox } from './sandbox-bar.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
@@ -25,6 +26,7 @@ const codeOf = p => store.get('code:' + p.id, originOf(p));
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
 const pong = createPong($, { board, engine: data => engine.postMessage({ type: 'hear', data }), restart: () => choose(true), changed: maySend, sending: () => live, view: () => view, input: (...what) => input(...what) }); // Pong against someone else
+const sandbox = createSandbox($, { store, view: () => view, send: data => engine.postMessage({ type: 'hear', data }), say: text => { said = text; if (!paused) $('say').textContent = text; } }); // palette and pouring
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
 
 // preview
@@ -61,6 +63,7 @@ function onEngine({ data: m }) {
   if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
   if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); watchPace(m.ms); midi?.frame(); if (current().id === 'camera') camera.note('box', m.ms); }
   else if (m.type === 'tell') pong.tell(m.data);
+  else if (m.type === 'sandbox') sandbox.hear(m);
   else if (m.type === 'thumb') drawThumb(m);
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
@@ -97,7 +100,8 @@ for (const p of PATTERNS) {
   $('patterns').append(b);
 }
 function choose(restart) {
-  const p = current();
+  const p = current(), pours = p.id === 'sandbox';
+  if (!pours) sandbox.sync(false);
   pong.sync(p.id === 'pong');
   const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
@@ -115,11 +119,11 @@ function choose(restart) {
   document.body.classList.toggle('camera', p.id === 'camera');
   $('speedRow').hidden = $('editor').hidden = !p.code || pong.original;
   $('pause').hidden = pong.playing;
-  for (const b of $('pad').children) if (b.dataset.key !== 'pause') b.setAttribute('aria-label', `${p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
+  for (const b of $('pad').children) if (!b.id) b.setAttribute('aria-label', `${pours || p.id === 'pong' ? 'Move' : 'Turn'} ${b.dataset.key}`);
   $('reset').hidden = code === originOf(p);
   game = /\bfunction key\(/.test(code);
-  $('pad').hidden = !game || pong.local; // each player has half of the picture instead
-  document.body.classList.toggle('game', game);
+  document.body.classList.toggle('sandbox', pours);
+  showPad();
   document.body.classList.toggle('pong', p.id === 'pong');
   document.body.classList.toggle('both', pong.local);
   said = '';
@@ -136,9 +140,16 @@ function choose(restart) {
   else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
   else engine.postMessage({ type: 'code', code, restart });
   if (live) pong.sends(true); // the new program does not know yet
+  if (pours) sandbox.sync(true);
 }
 
 // games
+function showPad() {
+  const pours = current().id === 'sandbox', pad = game && (!pours || sandbox.keys); // the Sandbox shows the keys only if asked
+  $('pad').hidden = !pad || pong.local; // two on one device have half of the picture each instead
+  $('pour').hidden = !pours;
+  document.body.classList.toggle('game', pad);
+}
 let game = false, paused = false, said = '', scriptError = '';
 
 // The one way in for all controls: keys, touch, and other devices, for example a MIDI controller.
@@ -163,19 +174,21 @@ function letGo(key) {
   if (held.delete(key) && ![...held.values()].some(h => h[0] === player && h[1] === name)) input(player, name, false); // unless another key for the same is still down
 }
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
+const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : KEYS[e.key?.toLowerCase()]);
 function setPause(on) {
   paused = on;
   document.body.classList.toggle('paused', on);
   $('pause').textContent = on ? 'Go on' : 'Pause';
+  sandbox.paused(on);
   $('say').textContent = on ? 'Paused. Press P or "Go on" to keep playing.' : said;
 }
 window.addEventListener('keydown', e => {
-  const key = e.key?.toLowerCase(), name = KEYS[key];
-  if (!name || !game || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
+  const key = e.key?.toLowerCase(), name = nameOf(e);
+  if (!name || !game || (name === 'pour' && !sandbox.ownsSpace(e.target)) || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
   e.preventDefault(); e.stopPropagation();
   if (name !== 'pause' || !e.repeat) press(e.code, pong.local && key.startsWith('arrow') ? 2 : 1, name);
 }, true);
-window.addEventListener('keyup', e => letGo(e.code), true);
+window.addEventListener('keyup', e => { if (held.get(e.code)?.[1] === 'pour') e.preventDefault(); letGo(e.code); }, true);
 window.addEventListener('blur', () => [...held.keys()].forEach(letGo)); // the end of a key press goes to the other window
 for (const b of $('pad').children) {
   const name = b.dataset.key;
@@ -185,6 +198,8 @@ for (const b of $('pad').children) {
   b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { press(b, 1, name); setTimeout(() => letGo(b), 150); } }; // Enter, Space and screen readers
   b.oncontextmenu = e => e.preventDefault(); // a long touch
 }
+$('hold').onclick = () => input(1, 'pause');
+$('showKeys').onclick = () => { sandbox.toggleKeys(); showPad(); };
 $('pause').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
 
 // 3D models and scans

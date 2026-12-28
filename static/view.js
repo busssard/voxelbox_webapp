@@ -164,30 +164,36 @@ export function createView(canvas, labels) {
     }
   }
 
-  const turn = (dx, dy) => { cam.yaw -= dx; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy)); dirty = true; };
+  let grip = null, holder = null; // grip: takes the presses on the box itself, see sandbox-bar.js. holder: the pointer that does it right now
+  const turn = (dx, dy) => { cam.yaw -= dx; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy)); dirty = true; grip?.turned(); };
   const zoom = f => { cam.dist = Math.max(14, Math.min(90, cam.dist * f)); dirty = true; };
   const touches = new Map();
+  const letGo = (cancelled, e) => { if (holder !== null) { holder = null; grip?.up(cancelled, e); } };
   canvas.addEventListener('pointerdown', e => {
     canvas.setPointerCapture(e.pointerId);
     const { left, top, width, height } = canvas.getBoundingClientRect(), who = stacked() ? Number(e.clientY < top + height / 2) : Number(e.clientX > left + width / 2);
     touches.set(e.pointerId, [e.clientX, e.clientY, who]);
-    split?.drag(who);
+    if (split) split.drag(who);
+    else if (touches.size > 1) letGo(true, e); // two fingers turn and zoom
+    else if (!e.button && grip?.down(e)) holder = e.pointerId;
   });
   canvas.addEventListener('pointermove', e => {
     const old = touches.get(e.pointerId);
-    if (!old) return;
+    if (!old) return grip?.hover(e);
     const now = [e.clientX, e.clientY, old[2]];
     if (split) {
       const { clientWidth: w, clientHeight: h } = canvas, far = 0.4 * (stacked() ? Math.min(h / 2, w / 1.25) : Math.min(h, w / 2.5)), way = stacked() && old[2] ? -far : far;
       split.drag(old[2], (now[0] - old[0]) / way, (now[1] - old[1]) / way);
-    } else if (touches.size === 1) turn((now[0] - old[0]) * 0.008, (now[1] - old[1]) * 0.008);
+    } else if (holder === e.pointerId) grip.move(e);
+    else if (touches.size === 1) turn((now[0] - old[0]) * 0.008, (now[1] - old[1]) * 0.008);
     else {
       const other = [...touches].find(([id]) => id !== e.pointerId)[1];
       zoom(Math.hypot(old[0] - other[0], old[1] - other[1]) / Math.max(1, Math.hypot(now[0] - other[0], now[1] - other[1])));
+      if (grip) turn((now[0] - old[0]) * 0.004, (now[1] - old[1]) * 0.004);
     }
     touches.set(e.pointerId, now);
   });
-  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => touches.delete(e.pointerId));
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => { touches.delete(e.pointerId); if (holder === e.pointerId) letGo(false, e); });
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
   canvas.addEventListener('keydown', e => {
     const k = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
@@ -208,10 +214,19 @@ export function createView(canvas, labels) {
       const c = Math.cos(cam.yaw), s = -Math.sin(cam.yaw);
       return Math.abs(c) >= Math.abs(s) ? [Math.sign(c), 0, 0] : [0, 0, Math.sign(s)];
     },
-    frontView() { Object.assign(cam, home); dirty = true; },
+    frontView() { Object.assign(cam, home); dirty = true; grip?.turned(); },
     // two places to look from, or nothing for one picture again. drag(0 or 1) when a finger or the mouse comes down on a half, and
     // drag(0 or 1, x, y) when it moves, as this player sees it, 1 is the whole way of a paddle
     split(places, drag) { split = places && { places, drag }; touches.clear(); dirty = true; },
+    grip(next) { letGo(true); grip = next; },
+    // the line from the eye through a point of the screen, or through the middle, in the numbers of the box: x, y down, z to the back
+    ray(clientX, clientY) {
+      const r = canvas.getBoundingClientRect(), aspect = r.width / r.height, t = Math.tan(FOV / 2), d = cam.dist * Math.max(1, 1.25 / aspect);
+      const X = clientX === undefined ? 0 : ((clientX - r.left) / r.width * 2 - 1) * t * aspect, Y = clientY === undefined ? 0 : (1 - (clientY - r.top) / r.height * 2) * t;
+      const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+      const to = [cy * X - sy * sp * Y - sy * cp, cp * Y - sp, -sy * X - cy * sp * Y - cy * cp], far = Math.hypot(...to);
+      return { from: [9.5 + sy * cp * d, 9.5 - sp * d, 9.5 - cy * cp * d], way: [to[0] / far, -to[1] / far, -to[2] / far] };
+    },
     lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist
   };
 }

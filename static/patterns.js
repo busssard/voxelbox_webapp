@@ -7,6 +7,7 @@ import { EXAMPLES } from './examples.js';
 // release(name) is optional too and is called when such a key is let go. aim({ x, y }) gets positions from 0 to 1, one of them may be missing.
 // With two players on one device all three get the player, 1 or 2, after that.
 // digits(text) gives the LEDs of a filled number as a list of [x, y], centred on the front.
+// sandbox(materials, reactions, start) gives the world of the Sandbox, see sandbox.js.
 // letters(text) draws any text 20 LEDs high: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 export const PATTERNS = [
@@ -386,6 +387,70 @@ function draw(t) {
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
+  { id: 'sandbox', name: 'Sandbox', code: `// A world of 20 x 20 x 20 cells. Pour something in and watch what it does to the rest.
+// Add your own material: one line here, and what it does to others in the list below.
+// is: powder, liquid, gas or solid. weight: heavier things sink in liquids. slow: 0 to 1, how lazily it moves.
+// lasts: how many seconds on average until it becomes something else. glow: always bright. clear: you can look through it.
+// pushes: throws up what is loose around it, that many cells far, when it ends. pour: how much comes out, 1 is normal.
+// drinks: grows with it, up to tall cells, with a flower on top, and dries up from the top after so many seconds.
+// tint: [red, green, blue] from 0 to 1, or a list of several. tip: stays hidden until somebody makes it.
+const materials = {
+  sand:      { name: 'Sand', is: 'powder', weight: 16, tint: [1, 0.7, 0.15] },
+  stone:     { name: 'Stone', is: 'solid', weight: 25, tint: [0.5, 0.48, 0.6] },
+  wood:      { name: 'Wood', is: 'solid', weight: 7, tint: [0.55, 0.22, 0.04] },
+  seed:      { name: 'Seeds', is: 'powder', weight: 12, pour: 0.15, tint: [0.25, 0.8, 0.55] },
+  water:     { name: 'Water', is: 'liquid', weight: 10, tint: [0.03, 0.25, 1] },
+  oil:       { name: 'Oil', is: 'liquid', weight: 8, slow: 0.3, tint: [0.42, 0.06, 0.6] },
+  acid:      { name: 'Acid', is: 'liquid', weight: 11, tint: [0.6, 1, 0] },
+  lava:      { name: 'Lava', is: 'liquid', weight: 26, slow: 0.8, glow: true, tint: [[1, 0.1, 0], [1, 0.16, 0], [1, 0.26, 0.02]] },
+  fire:      { name: 'Fire', is: 'gas', slow: 0.75, lasts: 0.7, becomes: 'nothing', glow: true, tint: [[1, 0.42, 0.02], [1, 0.3, 0], [1, 0.6, 0.08]] },
+  snow:      { name: 'Snow', is: 'powder', weight: 3, slow: 0.5, tint: [0.8, 0.92, 1] },
+  salt:      { name: 'Salt', is: 'powder', weight: 14, tint: [1, 0.72, 0.78] },
+  gunpowder: { name: 'Gunpowder', is: 'powder', weight: 13, tint: [0.95, 0.05, 0.55] },
+  // the rest comes out when others meet
+  steam:     { name: 'Steam', is: 'gas', slow: 0.4, lasts: 25, becomes: 'water', tint: [0.3, 0.34, 0.42], tip: 'Pour water on something hot.' },
+  smoke:     { name: 'Smoke', is: 'gas', slow: 0.4, lasts: 2.5, becomes: 'nothing', tint: [0.24, 0.18, 0.26], tip: 'Burn some oil.' },
+  ember:     { name: 'Embers', is: 'solid', lasts: 5, becomes: 'nothing', glow: true, tint: [[1, 0.2, 0], [0.85, 0.12, 0]], tip: 'Hold fire to wood.' },
+  glass:     { name: 'Glass', is: 'solid', weight: 25, clear: true, tint: [0.12, 0.3, 0.34], tip: 'Pour lava on sand.' },
+  ice:       { name: 'Ice', is: 'solid', weight: 9, clear: true, tint: [0.25, 0.7, 0.85], tip: 'Pour water on a lot of snow.' },
+  brine:     { name: 'Salt water', is: 'liquid', weight: 12, tint: [0, 0.6, 0.6], tip: 'Pour salt into water.' },
+  plant:     { name: 'Plants', is: 'solid', drinks: 'water', tall: 9, dries: 15, flower: 'flower', tint: [[0.02, 0.62, 0.1], [0.1, 0.75, 0.05]], tip: 'Water some seeds.' },
+  flower:    { name: 'Flowers', is: 'solid', lasts: 60, becomes: 'seed', glow: true, tint: [[1, 0.25, 0.6], [1, 0.85, 0.1], [0.7, 0.3, 1]], tip: 'Give a plant more water.' },
+  bang:      { name: 'Bang', is: 'gas', slow: 0.8, lasts: 0.4, becomes: 'smoke', pushes: 3, glow: true, tint: [1, 0.5, 0.2], tip: 'Bring gunpowder close to something hot.' },
+};
+const hot = ['fire', 'ember', 'lava', 'bang'];
+const reactions = [
+  // where these two touch, they become this, how fast (up to 100), and what else comes out
+  ['lava', 'water', 'stone', 'steam', 50],
+  ['lava', 'brine', 'stone', 'salt', 50, 'steam'],
+  ['fire', 'water', 'nothing', 'steam', 60],
+  ['ember', ['water', 'brine'], 'wood', 'same', 40],
+  ['steam', 'edge', 'water', 'same', 2], // edge: the walls and the lid of the box
+  ['steam', ['snow', 'ice'], 'water', 'water', 10],
+  [['fire', 'bang'], 'brine', 'nothing', 'salt', 40, 'steam'],
+  ['salt', 'water', 'nothing', 'brine', 8],
+  ['salt', ['snow', 'ice'], 'nothing', 'brine', 15],
+  [hot, ['snow', 'ice'], 'same', 'water', 25],
+  ['snow', 'water', 'ice', 'ice', 2],
+  [hot, 'wood', 'same', 'ember', 8],
+  ['ember', 'nothing', 'same', 'fire', 12],
+  [hot, 'oil', 'same', 'fire', 70, 'smoke'],
+  [hot, ['plant', 'flower', 'seed'], 'same', 'fire', 25],
+  [hot, 'gunpowder', 'same', 'bang', 100],
+  ['lava', 'nothing', 'stone', 'same', 0.4], // it cools down where it touches the air
+  ['lava', 'sand', 'same', 'glass', 6],
+  ['seed', 'water', 'plant', 'nothing', 6],
+  ['acid', ['sand', 'stone', 'wood', 'plant', 'flower', 'seed', 'salt', 'gunpowder', 'snow', 'ice'], 'nothing', 'smoke', 8],
+  ['acid', ['water', 'brine'], 'water', 'same', 1],
+  ['acid', 'lava', 'smoke', 'stone', 30],
+];
+// volcano, garden or hourglass. A world that is there already stays, also when you change these lists.
+const world = sandbox(materials, reactions, 'volcano');
+function frame(t, dt) { world.frame(t, dt); }
+function voxel(x, y, z) { return world.voxel(x, y, z); }
+function hear(message) { world.hear(message); }
+function key(name) { world.key(name); }
+function release(name) { world.release(name); }` },
   { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'across', rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
     { id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'Across the front'], ['letters', 'Letter by letter']], default: 'around' },

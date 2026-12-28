@@ -188,7 +188,7 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
 .game canvas#view, .game #labels { inset: calc((100% - var(--row)) * -.1) 0 auto; height: calc((100% - var(--row)) * 1.1); }
 .paused canvas#view { opacity: .7; }
 .paused #say { color: var(--truss); }
-#pad { position: absolute; right: 20px; bottom: 10px; display: grid; gap: 6px; grid-template: 'pause up .' var(--key) 'left down right' var(--key) / var(--key) var(--key) var(--key); }
+#pad { position: absolute; right: 20px; bottom: 10px; display: grid; gap: 6px; grid-template: 'pause up pour' var(--key) 'left down right' var(--key) / var(--key) var(--key) var(--key); }
 #pad:not([hidden]) ~ #say { right: calc(3 * var(--key) + 52px); bottom: 0; height: var(--row); display: grid; align-content: center; }
 #pad button { padding: 0; font: 20px sans-serif; color: #fff; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .3); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* the colours of the lights around the head of the snake */
@@ -196,8 +196,11 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
 #pad [data-key=down] { grid-area: down; rotate: 180deg; background: #00bfcc; color: #13112a; }
 #pad [data-key=left] { grid-area: left; rotate: -90deg; background: #990000; }
 #pad [data-key=right] { grid-area: right; rotate: 90deg; background: #008000; }
-.pong #pad [data-key] { background: linear-gradient(180deg, #5a25a0, #2a0f58); color: var(--text); touch-action: none; } /* held down, so no scrolling from here */
-#pad #pause { grid-area: pause; background: var(--raised); font: 600 15px BabelSans, sans-serif; }
+.pong #pad [data-key], .sandbox #pad [data-key]:not([id]) { background: linear-gradient(180deg, #5a25a0, #2a0f58); color: var(--text); touch-action: none; } /* held down, so no scrolling from here */
+
+#pad #pour { grid-area: pour; }
+#pad #pause { grid-area: pause; }
+#pad #pause, #pad #pour { background: var(--raised); font: 600 15px BabelSans, sans-serif; }
 #pad button[data-key]:active, .paused #pad #pause[data-key] { background: var(--truss); color: #241d00; }
 /* two players on one device: each has half of the picture, next to each other or, in portrait format, opposite each other */
 .both { --row: 0px; }
