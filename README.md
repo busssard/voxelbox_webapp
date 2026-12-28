@@ -46,6 +46,44 @@ A preset can have its own settings in `options`. The code reads for example `opt
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
 
+## Skins
+
+A skin is the look of the page and of the world behind the box. It is chosen below the logo, remembered, and part of the address: `?skin=matrix` can be shared. The address wins over the remembered choice, and only a choice is remembered.
+
+| `?skin=` | Look | World behind the box |
+|---|---|---|
+| `eighties` | sunset, neon lines, the default (`app.css`) | wireframe landscape with a striped sun |
+| `matrix` | green terminal | columns of signs fall all around the box |
+| `win98` | grey windows on a teal desktop, a taskbar with a clock. Drawn by ourselves, it does not come from Microsoft | pipes that grow through the dark |
+| `circuit` | a white circuit board: black print, gold pads, a chip for whatever is chosen | the board that drives the box. The box is its only lamp, so every part throws a shadow. 20 chips, 20 lines and 400 pads, as in the real one |
+
+**Add one:** a line in `static/skins.js` and a file `static/skins/<id>.css`.
+
+```js
+night: { name: 'Night' },
+```
+```css
+:root[data-skin=night] {
+  --hall: #000; --panel: #111; --text: #eee; /* and so on, all of them are at the top of app.css */
+  .quiet { border-radius: 20px; } /* everything else goes in here too */
+}
+```
+
+The variables alone already make a complete skin, also for panels that are added later. The file is loaded only when the skin is chosen. Fonts go to `static/fonts` with their licence, never from another site.
+
+A world of its own is optional: `night: { name: 'Night', world: './skins/night.js' }`. It is a module like `landscape.js` that exports
+
+* `LINES`, the colours of the strands, rods and trusses of the box,
+* `createWorld(gl, program, line, buffer)`, which returns a function that draws the background of one picture. It gets the camera, the mean colour of the LEDs (`room`) and a time that stands still for people who want less motion (`moved`),
+* `dress()` if it needs something extra on the page, like the clock. It returns a function that takes it away again.
+
+**Rules for every skin**
+
+* The LEDs are drawn after the world by `view.js` and are the same in every skin. Nothing in a skin changes what is sent. The world stays darker than the LEDs.
+* The picture stays dark, also in a light skin: set light text colours on `.stage` again.
+* Text has a contrast of at least 4.5 to 1, the focus of the keyboard can be seen, and nothing flashes.
+* The four coloured keys of Snake keep their colours, they explain the lights around its head. The handle of the 3D model stays yellow, the text calls it that.
+
 ## Camera
 
 Press "Start camera" and look into it. The page follows the largest face in the picture and builds a relief from it: the nose comes forward, and when you turn, tilt or nod, the head in the cube does the same, mirrored. Eyes, brows and mouth are drawn larger and with more contrast than they are, uneven light on the face is evened out, and hair and outline come from the picture. Skin keeps its own colour and brightness: only the exposure of the room is corrected, measured on the whole picture. Without a face the cube fades to dark.
@@ -138,9 +176,12 @@ node tests/camera.mjs  # from a face to the LEDs
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
+node tests/skins.mjs   # every skin has its files, the address wins, the main colours can be read
 node tests/pong.mjs    # rules of Pong, pairing and refused messages, with relays on this computer only
 ```
 
 ## Sources
 
 Sample models: VoxelBox repo, MIT (`static/samples/LICENSE`). Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Camera: [MediaPipe](https://github.com/google-ai-edge/mediapipe) 0.10.35 with its models Face Landmarker (float16, version 1) and Selfie Segmenter (float16, version 1), unchanged, Apache 2.0 (`camera/mediapipe-LICENSE.txt` on the page), and its canonical face model in `tests/face.json`. Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).
+
+Fonts of the skins, packed as WOFF2, licences beside them in `static/fonts`: [VT323](https://github.com/phoikoi/VT323) by Peter Hull (SIL Open Font License 1.1), [Pixel Operator](https://www.dafont.com/pixel-operator.font) by Jayvee Enaguas (CC0 1.0), [Routed Gothic](https://webonastick.com/fonts/routed-gothic/) by Darren Embry (SIL Open Font License 1.1), and the digit 1 of [National Park](https://github.com/benhoepner/National-Park) by The National Park Project Authors (SIL Open Font License 1.1).
