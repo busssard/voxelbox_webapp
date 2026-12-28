@@ -53,7 +53,7 @@ function onEngine({ data: m }) {
   else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') codeStatus('');
   else if (m.type === 'codeError') codeStatus(m.text, true);
-  else if (m.type === 'sent') { showSent(m.sent, m.other); board.frameSent(); }
+  else if (m.type === 'sent') { if (live) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'sendError') stop(`Sending stopped: ${m.text}.`);
 }
 clearInterval(stuckTimer);
@@ -261,12 +261,33 @@ const ANDROID = /Android/.test(navigator.userAgent);
 $('android').hidden = !ANDROID;
 if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('command').textContent}`;
 const post = path => fetch(SERVER + path, { method: 'POST', headers: { 'X-VoxelBox': '1', 'X-Run': run } });
-const LIVE_NOTE = 'The box never answers, so look at it to check. If others send too, it switches after 1800 frames (1 minute).';
+const LIVE_NOTE = 'The box does not say whether it is your turn, so look at it to check. If others send too, it takes turns.';
+const NOT_LISTED = 'The box does not show you in its list. In mobile networks that can happen although your picture arrives, so look at the box to check.';
+let says = null; // what the box says about the queue, see understand() in server.py. Nothing if it does not answer
+function hear(news) {
+  const before = dark();
+  says = news ?? null;
+  board.box(says);
+  if (!live && dark() !== before) restNote();
+}
+function dark() { // layers of the box that are not connected
+  const list = says?.missing ?? [], many = list.length > 1;
+  return list.length ? `${many ? `Layers ${list.slice(0, -1).join(', ')} and` : 'Layer'} ${list.at(-1)} of the box ${many ? 'are' : 'is'} dark at the moment. ` : '';
+}
+function turn() { // in plain words, once the box has us in its list
+  if (!says?.position) return '';
+  if (says.text) return `The box says: ${says.text}`;
+  const time = says.seconds === undefined ? '' : says.state === 'active' ? `, ${says.seconds} s left` : `, ${says.seconds} s to go`;
+  return (says.state === 'active' ? 'The box is playing your picture' : `Waiting for your turn, number ${says.position}`) + time;
+}
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
-function idle() {
+function restNote() {
   $('note').classList.remove('bad');
+  $('note').textContent = `${dark()}Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
+}
+function idle() {
   status(PUBLIC ? 'Your own device can send this to the real box' : `Ready to send to ${box}`);
-  $('note').textContent = `Uses about ${Math.round(PACKET_MB * FPS * 60)} MB per minute.`;
+  restNote();
 }
 async function start() {
   $('send').disabled = true;
@@ -291,6 +312,7 @@ async function start() {
 async function stop(error) {
   if (!live) return;
   live = false;
+  if (PUBLIC) hear(null); // the public page asks server.py only while it sends
   pushSettings();
   $('send').textContent = 'Send to the box';
   $('send').classList.remove('live');
@@ -300,12 +322,14 @@ async function stop(error) {
 }
 function showSent(count, other) {
   if (!live) return;
-  $('note').textContent = other ? 'Another program on this computer sends to the box too. That makes it flicker, so stop one of them.' : LIVE_NOTE;
-  $('note').classList.toggle('bad', other);
   const s = (performance.now() - startedAt) / 1000, limit = +$('stopAfter').value;
   if (limit && s >= limit) return stop();
   const left = limit ? `, stops in ${Math.ceil(limit - s)} s` : '';
-  status(`Sending to ${box}: ${count} frames, ${Math.round(count * PACKET_MB)} MB${left}`);
+  const sending = `Sending to ${box}: ${count} frames, ${Math.round(count * PACKET_MB)} MB${left}`;
+  status(turn() || sending);
+  $('note').textContent = other ? 'Another program on this computer sends to the box too. That makes it flicker, so stop one of them.'
+    : dark() + (!says ? LIVE_NOTE : turn() ? sending + '.' : s < 3 ? 'Waiting until the box shows you in its list.' : NOT_LISTED);
+  $('note').classList.toggle('bad', other);
 }
 $('copy').onclick = async () => {
   await navigator.clipboard.writeText($('command').textContent);
@@ -324,10 +348,11 @@ async function checkServer() { // reload when the app's own files change
   try {
     const i = await (await fetch('/info')).json();
     scriptError = i.script_error || '';
+    hear(i.status);
     if (box !== i.box) { box = i.box; if (!live) idle(); }
     if (version && i.version !== version && !live && document.activeElement !== $('code')) location.reload();
     version ??= i.version;
-  } catch { /* the server restarts, try again */ }
+  } catch { hear(null); /* the server restarts, try again */ }
   setTimeout(checkServer, 2000);
 }
 if (!PUBLIC) checkServer(); // a public page must not knock on the visitor's computer unasked

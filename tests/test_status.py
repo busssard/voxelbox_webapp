@@ -44,13 +44,14 @@ class FakeBox:
                 self.people.append(ip)
 
     def play(self, mode):
-        self.mode = mode
+        self.mode = None  # ends the connections
         if self.tcp:
             tcp, self.tcp = self.tcp, None
             self.door.join()
             tcp.close()
         while self.open:
             time.sleep(0.01)
+        self.mode = mode
         if mode != "refuse":
             self.tcp = socket.create_server(("127.0.0.1", self.port))
             self.door = threading.Thread(target=self._accept, args=(self.tcp,), daemon=True)

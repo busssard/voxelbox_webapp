@@ -9,6 +9,7 @@ export function createBoard($, store) {
   const best = store.get('online:best', {}); // per board: score is the own best, published what the others know
   let on = store.get('online', true) !== false, now = { snake: false, edited: false, wrap: false, slow: false, live: false };
   let link = null, timer = 0, soon = 0, checked = 0, game = null, shown = 'walls', since = 0, sent = { playing: false, since: 0, at: 0 }; // since: when sending to the box began
+  let told = null; // the queue as the box itself tells it, if server.py can ask it
   let touched = 0, publishing = false, retry = 0, result = '', rows = '';
 
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; $(id).hidden = !text; };
@@ -18,17 +19,17 @@ export function createBoard($, store) {
   function update() {
     $('boardAsk').hidden = on; $('boardBody').hidden = !on; $('boardSnake').hidden = !now.snake;
     put('boardTitle', on && now.snake ? `Leaderboard ${TITLES[shown]}` : 'Other people');
-    $('queue').hidden = !link;
-    if (!link) return;
-    const { sending, place } = link.queue(since), ready = link.state === 'ready';
-    put('queueCount', ready ? String(sending) : '?');
+    $('queue').hidden = !link && !told;
+    const counted = link?.queue(since), ready = told || link?.state === 'ready', place = told ? now.live && told.position : counted?.place;
+    put('queueCount', ready ? String(told ? told.queue : counted.sending) : '?');
     put('queuePlace', !ready ? 'in the queue, connecting' : place ? `in the queue, you are number ${place}` : 'in the queue');
+    if (!link) return;
     const state = link.state, top = link.top(shown), { playing, onBox } = link.others();
     put('boardPlayers', state !== 'ready' ? '' : !playing ? 'Nobody else is playing right now'
       : playing === 1 ? `1 other person is playing${onBox ? ', on the real box' : ''}`
         : `${playing} others are playing${onBox ? `, ${onBox === 1 ? 'one' : onBox} of them on the real box` : ''}`);
     put('boardState', state === 'connecting' ? 'Connecting to the public servers' : state === 'unreachable' ? 'None of the servers can be reached right now, trying again'
-      
+      : !now.snake && told ? 'The queue in the corner of the picture comes from the box itself, with everyone who sends to it.'
       : !now.snake ? 'The queue in the corner of the picture counts everyone who sends to the box from this page. People who send in another way are not counted.' : top.length ? '' : 'No scores yet, be the first');
     if (rows !== (rows = JSON.stringify(top))) $('boardList').replaceChildren(...top.map((entry, i) => {
       const row = document.createElement('tr');
@@ -106,6 +107,11 @@ export function createBoard($, store) {
       now = values;
       since = now.live ? since || Math.floor(Date.now() / 1000) : 0;
       follow();
+    },
+    box(says) { // null without an answer from the box
+      const news = JSON.stringify(says) !== JSON.stringify(told);
+      told = says;
+      if (news) update();
     },
     frameSent() { if (Date.now() - checked > 1000) pulse(); }, // timers nearly stop in a hidden tab, sending does not
     report(m) { // from the running game, null when its program was replaced
