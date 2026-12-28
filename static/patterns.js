@@ -376,7 +376,7 @@ const HIGH = { around: [20, 8], across: [20, 18, 16, 14, 12, 9], letters: [20] }
 let way, high, line, rows, sign, near, loop, step, moved = 0;
 
 function frame(t, dt) {
-  const { text = 'Hello', way: now = 'around', size = 6 } = options;
+  const text = options.text ?? 'Hello', now = options.way ?? 'around', size = options.size ?? 6;
   if (now !== way) { way = now; moved = 0; }
   high = size > 6 ? size : HIGH[way].find(n => fit(text, n)) ?? HIGH[way].at(-1);
   rows = fit(text, high);
