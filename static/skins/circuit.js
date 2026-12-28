@@ -15,7 +15,7 @@ precision highp float; in vec3 at; flat in vec3 n; in vec3 col; in float kind; u
 void main() {
   vec3 l = vec3(0.0, ${(FLOOR + LAMP).toFixed(1)}, 0.0) - at;
   float away = length(at.xz), fog = exp(-away / 150.0);
-  vec3 night = vec3(0.20, 0.21, 0.225) * (0.75 + 0.25 * n.y), lit = room * 1.9 * max(dot(n, normalize(l)), 0.0) / (1.0 + away * away / 4200.0);
+  vec3 night = vec3(0.20, 0.21, 0.225) * (0.75 + 0.25 * n.y), lit = room * 1.7 * sqrt(max(dot(n, normalize(l)), 0.0)) / (1.0 + away * away / 4200.0); // the root lets the light reach the far parts
   if (kind < 0.0) { o = vec4(mix(vec3(1.0), night / (night + lit), -kind), 1.0); return; } // a shadow takes away what comes from the box
   vec3 c = col * (night + lit);
   if (kind >= ${LIGHTS}.0) c = col;
