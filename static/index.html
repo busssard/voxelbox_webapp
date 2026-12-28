@@ -14,7 +14,10 @@
   <div class="stage">
     <canvas id="view" tabindex="0" aria-label="Preview of the box. Drag or use the arrow keys to turn it, scroll to zoom."></canvas>
     <div id="labels" aria-hidden="true"></div>
-    <video id="mirror" aria-label="Your camera" muted playsinline hidden></video>
+    <div id="pictures" hidden>
+      <video id="mirror" aria-label="Your camera" muted playsinline></video>
+      <canvas id="depthMap" role="img" aria-label="How near everything is: near is pink, far is cyan"></canvas>
+    </div>
     <button id="front" class="quiet">Front view</button>
     <p id="queue" role="status" hidden><strong id="queueCount"></strong> <span id="queuePlace"></span></p>
     <button id="handle" hidden aria-label="Turn the model. Drag it, or use the arrow keys, 5 degrees per step">
@@ -56,12 +59,14 @@
   <h1><img src="logo.svg" alt="VoxelBox"></h1>
   <div id="patterns" role="radiogroup" aria-label="Pattern"></div>
   <div id="cameraBox" class="settings" hidden>
+    <div id="cameraMode" class="row" role="radiogroup" aria-label="What the camera shows"><button data-mode="face" class="quiet" role="radio">My face</button><button data-mode="near" class="quiet" role="radio">Everything near</button></div>
     <button id="cameraGo" class="quiet wide">Start camera</button>
     <button id="cameraFlip" class="quiet" hidden>Use the other camera</button>
     <p id="cameraInfo" role="status"></p>
     <p class="hint">The camera pictures stay on this device and are not saved. Only the colours of the LEDs go to the cube, when you press send.</p>
   </div>
   <div id="modelBox" class="settings">
+    <label id="reachRow">Depth of the room <output id="reachOut"></output><input id="reach" type="range" min="0.1" max="1" step="0.01"></label>
     <div class="file">
       <button id="open" class="quiet wide">Open a 3D file</button>
       <input id="file" type="file" accept=".stl,.obj,.ply,.glb" hidden>
@@ -71,7 +76,7 @@
     <label>Size <output id="sizeOut"></output><input id="size" type="range" min="0.4" max="2" step="0.05"></label>
     <label class="file">Turns per minute <output id="spinOut"></output><input id="spin" type="range" min="0" max="30" step="1"></label>
     <label class="file">Look <select id="look"><option value="solid">Solid</option><option value="shell">Surface only</option></select></label>
-    <label>Paint <select id="paint"><option value="file">Colours from the file</option><option value="rainbow">Rainbow</option><option value="one">One colour</option></select></label>
+    <label>Paint <select id="paint"><option value="file">Colours from the file</option><option value="depth">Depth in colours</option><option value="rainbow">Rainbow</option><option value="one">One colour</option></select></label>
     <p class="hint file">Drag the yellow handle to turn the model.</p>
     <details class="file">
       <summary>Turn in exact steps</summary>

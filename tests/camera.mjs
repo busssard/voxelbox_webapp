@@ -1,7 +1,7 @@
 // node tests/camera.mjs. Checks how the camera preset turns a face into the box. The face is MediaPipe's canonical model with a flat colour, nobody real.
 import { readFileSync } from 'node:fs';
-const { makeFace, exposure } = await import('../static/face.js');
-const { N, G, makeRelief } = await import('../static/relief.js');
+const { makeFace } = await import('../static/face.js');
+const { N, G, makeRelief, exposure } = await import('../static/relief.js');
 const { FILES, LICENCES } = await import('../static/camera-files.js');
 
 let failed = 0;
@@ -119,6 +119,34 @@ for (const [name, colour] of [['light', LIGHT], ['dark', DARK]]) {
   check('fades out when the face is gone', after > 0.2 && after < 0.6 && lit.size === 0, `${after.toFixed(2)} after half a second, dark after 2.5`);
 }
 
+// Everything near: a drawn depth map with a near block, a slope behind it and a far wall
+{
+  const { makeNear } = await import('../static/near.js'), side = 98, wall = 0.5;
+  const scene = ({ x = 30, scale = 1, shift = 0, noise = 0, seed = 1 } = {}) => Float32Array.from({ length: side * side }, (_, i) => {
+    const c = i % side, r = Math.floor(i / side), near = c >= x && c < x + 24 && r >= 20 && r < 70;
+    return ((near ? 10 : r >= 70 ? 6 + (r - 70) / 7 : wall) + noise * Math.sin(i * 12.9898 + seed * i * 1.37 + seed)) * scale + shift;
+  });
+  const look = (opts = {}, map = scene(opts.scene)) => { const n = makeNear(); let r; for (let k = 0; k < (opts.times ?? 1); k++) r = n.build(map, side, flat([200, 60, 40]), opts); return Object.assign(r, { small: n.picture(opts) }); };
+  const mid = r => { const front = cells(r).filter(i => r.depth[i] < 1.5 && i < 280); return [mean(front.map(i => i % N)), front.length]; };
+  const r = look(), [column, count] = mid(r);
+  check('the nearest thing is in front', count > 30 && Math.abs(column - 8) < 1, `${count} LEDs around column ${column.toFixed(1)}`);
+  check('mirrored too', Math.abs(mid(look({ mirror: true }))[0] - 11) < 1);
+  check('the wall behind stays dark', cells(r).every(i => i >= 280 || Math.abs(i % N - column) < 4));
+  check('no wall of LEDs between near and far', cells(r).filter(i => i < 260).every(i => r.depth[i] < 3), 'at the edge of the block');
+  check('what is farther away lies deeper', r.depth[14 * N + 2] > r.depth[19 * N + 2] + 3 && r.depth[19 * N + 2] < 8, `the floor goes from ${r.depth[14 * N + 2].toFixed(1)} to ${r.depth[19 * N + 2].toFixed(1)}`);
+  check('the slider brings the room in', cells(look({ reach: 1 })).length > cells(r).length + 100 && cells(look({ reach: 0.2 })).length < cells(r).length, `${[0.2, 0.6, 1].map(reach => cells(look({ reach })).length).join(', ')} LEDs at 20, 60 and 100 %`);
+  const n = makeNear(), runs = [];
+  for (let k = 0; k < 60; k++) runs.push(n.build(scene({ scale: 1 + 0.06 * Math.sin(k * 2.4), shift: 0.4 * Math.sin(k * 1.7), noise: 0.3, seed: k }), side, flat([200, 60, 40])));
+  const late = runs.slice(30), on = cells(late[0]).filter(i => late.every(q => q.level[i] > 0.3)), swing = mean(on.map(i => Math.max(...late.map(q => q.depth[i])) - Math.min(...late.map(q => q.depth[i]))));
+  check('steady although the model jumps', swing < 1.5, `${swing.toFixed(2)} LEDs between nearest and farthest while the numbers of the model change by 6 % and more`);
+  const small = Float32Array.from({ length: side * side }, (_, i) => (Math.hypot(i % side - 70, Math.floor(i / side) - 30) < 14 ? 10 : wall)), f = makeNear();
+  let g; for (let k = 0; k < 100; k++) g = f.build(small, side, flat([200, 60, 40]));
+  const [x0, x1, y0, y1] = spread(g);
+  check('something small fills the box after a while', x1 - x0 >= 14 && y1 - y0 >= 14 && Math.abs(x0 + x1 - 19) < 4, `columns ${x0} to ${x1}, rows ${y0} to ${y1}`);
+  const colour = (s, x, y) => [...s.data.slice((y * s.side + x) * 4, (y * s.side + x) * 4 + 3)], a = colour(r.small, 40, 40), b = colour(r.small, 5, 5);
+  check('the depth picture: near is pink, far is cyan', a[0] > 200 && a[1] < 80 && b[2] > b[0] * 2 && b[1] > b[0] * 2, `${a} and ${b}`);
+}
+
 // through the engine
 {
   const inbox = [];
@@ -128,6 +156,10 @@ for (const [name, colour] of [['light', LIGHT], ['dark', DARK]]) {
   tell({ type: 'set', values: { model: { size: 1, spin: 0, look: 'solid', paint: 'file' } } });
   tell({ type: 'camera' });
   tell({ type: 'relief', relief: see(), glide: 0.03 });
+  const paint = async name => { tell({ type: 'set', values: { model: { size: 1, spin: 0, look: 'solid', paint: name } } }); return (await frame()).data; };
+  const pink = await paint('depth'), r0 = see(), nose = cells(r0).reduce((a, b) => (r0.depth[b] < r0.depth[a] ? b : a)), at3 = i => [0, 1, 2].map(k => pink[(i + Math.round(r0.depth[i]) * 400) * 3 + k]);
+  check('painted by depth: the nose is pink, the sides are not', at3(nose)[0] > 4 * at3(nose)[1] && at3(12 * N + 3)[2] > at3(12 * N + 3)[0], `${at3(nose)} and ${at3(12 * N + 3)}`);
+  await paint('file');
   const f = await frame(), on = f.data.reduce((n, v, i) => n + (i % 3 === 0 && v > 20), 0);
   check('the engine shows it', on > 200 && f.ms < 10, `${on} bright LEDs, ${f.ms.toFixed(1)} ms per frame`);
 

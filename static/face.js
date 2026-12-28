@@ -1,7 +1,7 @@
 // Turns the 478 points of a face and the camera picture into a relief: a colour and a depth for each of the 20 x 20 LEDs of the front.
 // Only plain numbers, no camera and no model in here, so that tests/camera.mjs can check it.
 // Points are in pixels of the picture: x to the right, y down, z away from the camera. The box has the same directions.
-import { N, S, G, steady, polygon, shrink } from './relief.js';
+import { N, S, G, steady, polygon, shrink, luma, clamp, lamp, neon } from './relief.js';
 
 const LED = 0.95; // LEDs per cm, a head with hair is about 21 cm high
 const AXIS = 10.5; // how deep the middle of the head sits in the box
@@ -18,16 +18,6 @@ const MOUTH = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 
 
 const fan = ring => ring.slice(2).map((_, i) => [ring[0], ring[i + 1], ring[i + 2]]);
 const HOLES = [...EYES.map(e => e.ring), MOUTH].flatMap(fan); // the net of the model is open at the eyes and the mouth
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const luma = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
-
-// How much too dark the picture is, 1 if it is fine. Measured on the whole picture and not on the face, so that dark skin is not taken for a dark room.
-// Both have to be dark, the average and the brightest parts: a white shirt in front of a dark wall is no dark room.
-// A well exposed picture is mid grey on average, 0.46.
-export function exposure(pixels) {
-  const l = Array.from({ length: pixels.length / 4 }, (_, i) => luma(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]) / 255).sort((a, b) => a - b);
-  return clamp(Math.min(0.46 / (l.reduce((s, v) => s + v, 0) / l.length), 0.8 / l[Math.floor(l.length * 0.95)]), 1, 2.8);
-}
 
 // How wide a face is in the picture, to pick the largest
 export const faceSize = p => Math.hypot(p[454 * 3] - p[234 * 3], p[454 * 3 + 1] - p[234 * 3 + 1], p[454 * 3 + 2] - p[234 * 3 + 2]);
@@ -73,7 +63,7 @@ export function makeFace(net) {
     skin(rgb, light);
     paintFeatures(rgb);
     if (person) hair(rgb, i => person[from(i)]);
-    return shrink(depth, rgb, i => (kind[i] > LIP ? 3 : 1)); // eyes and an open mouth win over the skin beside them
+    return { ...shrink(depth, rgb, i => (kind[i] > LIP ? 3 : 1)), far: AXIS + 2 }; // eyes and an open mouth win over the skin beside them
   }
 
   function surface() { // the nearest part of the face for each pixel
@@ -150,14 +140,9 @@ export function makeFace(net) {
     for (let i = 0; i < G * G; i++) {
       if (depth[i] === Infinity) continue;
       const v = base(i), light = clamp(fit.reduce((s, f, k) => s + f * v[k], 0), low, high), gain = tone / Math.max(0.04, Math.exp(light) - 0.03), c = [0, 1, 2].map(k => rgb[i * 3 + k] * gain);
-      const l = luma(...c), shaped = clamp(tone + (l - tone) * 1.5, 0.04, Math.min(tone * 1.2, 0.92)) * relight(i); // more contrast
+      const l = luma(...c), shaped = clamp(tone + (l - tone) * 1.5, 0.04, Math.min(tone * 1.2, 0.92)) * lamp(depth, i); // more contrast
       for (let k = 0; k < 3; k++) rgb[i * 3 + k] = clamp(shaped * c[k] / Math.max(0.02, l));
     }
-  }
-  function relight(i) { // a lamp above the head, so that nose, brows and chin show
-    const x = i % G, y = Math.floor(i / G), at = (a, b) => { const d = depth[clamp(b, 0, G - 1) * G + clamp(a, 0, G - 1)]; return d === Infinity ? depth[i] : d; };
-    const dx = (at(x + 2, y) - at(x - 2, y)) / 4 * S, dy = (at(x, y + 2) - at(x, y - 2)) / 4 * S;
-    return clamp(1 + (-0.3 * dy) / Math.hypot(dx, dy, 1) - 0.2 * Math.min(1, Math.abs(dx)), 0.45, 1.15);
   }
   function paintFeatures(rgb) {
     for (let i = 0; i < G * G; i++) {
@@ -186,7 +171,17 @@ export function makeFace(net) {
       for (let k = 0; k < 3; k++) rgb[i * 3 + k] = clamp(want * (1 + (col[k] / Math.max(0.06, l) - 1) * 0.9));
     }
   }
-  return { place, build, axes: () => head, open: () => ({ eyes: EYES.map(openEye), mouth: openMouth() }) };
+  // the depth of the head in colours, for the small picture
+  const picture = () => {
+    const data = new Uint8ClampedArray(G * G * 4);
+    for (let i = 0; i < G * G; i++) {
+      const v = clamp(1 - depth[i] / (AXIS + 2)), c = depth[i] === Infinity ? [0.05, 0.02, 0.14] : neon(v).map(k => k * (0.35 + 0.65 * v));
+      for (let k = 0; k < 3; k++) data[i * 4 + k] = c[k] * 255;
+      data[i * 4 + 3] = 255;
+    }
+    return { side: G, data };
+  };
+  return { place, build, picture, axes: () => head, open: () => ({ eyes: EYES.map(openEye), mouth: openMouth() }) };
 }
 
 function solve(M) { // six equations, by elimination

@@ -1,7 +1,8 @@
 // The camera preset: asks for the camera, shows the small picture, and hands each picture to a worker that makes a relief of it.
 // Pictures only go from the video to that worker, they are not kept and not sent.
 const MODES = {
-  face: { worker: 'face-worker.js', size: 'The first start loads 8 MB.', wait: 'Look into the camera.', lost: 'No face in the picture. Look into the camera.' },
+  face: { worker: 'face-worker.js', size: 'The first start loads 8 MB.', hello: 'Press "Start camera" and look into it.', wait: 'Look into the camera.', lost: 'No face in the picture. Look into the camera.' },
+  near: { worker: 'near-worker.js', size: 'The first start loads 26 to 35 MB.', hello: 'Press "Start camera". What is near shows up in the cube.', wait: '', lost: '' },
 };
 const REFUSED = {
   NotAllowedError: 'The camera is not allowed. Allow it for this page in the browser, then start it again.',
@@ -9,8 +10,9 @@ const REFUSED = {
   NotReadableError: 'The camera does not start. Perhaps another program is using it.',
 };
 
-export function createCamera($, { size, say, show }) {
-  const video = $('mirror'), mode = MODES.face;
+export function createCamera($, store, { settings, say, show }) {
+  const video = $('mirror'), map = $('depthMap').getContext('2d');
+  let mode = MODES[store.get('cameraMode', 'face')] ?? MODES.face;
   let stream = null, worker = null, ready = false, busy = false, fresh = false, seen = 0, last = 0, pace = 1 / 30, back = false, wanted = { facingMode: 'user' }, run = 0;
   const times = window.cameraTimes = {}; // milliseconds per step, a running average. Type cameraTimes in the browser's console to see them
   const info = (text, bad = false) => { $('cameraInfo').textContent = text; $('cameraInfo').classList.toggle('bad', bad); };
@@ -34,19 +36,39 @@ export function createCamera($, { size, say, show }) {
     back = track.getSettings().facingMode === 'environment';
     video.classList.toggle('flip', !back);
     video.srcObject = stream;
-    video.hidden = false;
+    $('pictures').hidden = false;
     video.play().catch(() => {}); // stopped before it began
     $('view').scrollIntoView({ block: 'start', behavior: 'smooth' }); // on phones the button is far below the box
     nextPicture();
     info('');
-    if (worker) return;
+    if (!worker) think();
+    const list = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+    $('cameraFlip').hidden = !stream || list.filter(d => d.kind === 'videoinput').length < 2;
+  }
+  function think() { // starts the worker of this mode
+    for (const name in times) delete times[name];
+    ready = busy = false;
+    last = 0;
+    map.canvas.width = map.canvas.height = 1; // empty until the first answer
     say('Loading');
     worker = new Worker(mode.worker, { type: 'module' });
     worker.onmessage = answer;
     worker.onerror = () => stop('This browser cannot run the camera part. A current Chrome, Edge, Firefox or Safari can.');
     worker.postMessage({ type: 'open' });
-    const list = await navigator.mediaDevices.enumerateDevices().catch(() => []);
-    $('cameraFlip').hidden = !stream || list.filter(d => d.kind === 'videoinput').length < 2;
+  }
+  function choose(name) {
+    if (mode === MODES[name]) return;
+    mode = MODES[name];
+    store.set('cameraMode', name);
+    showMode();
+    if (!worker) { if (!stream) { info(mode.size); say(mode.hello); } return; }
+    worker.terminate(); // the camera stays on, only the model changes
+    show(null);
+    think();
+  }
+  function showMode() {
+    for (const b of $('cameraMode').children) b.setAttribute('aria-checked', mode === MODES[b.dataset.mode]);
+    $('reachRow').hidden = mode !== MODES.near;
   }
   function stop(problem = '') { // also when the visitor picks another preset, so that the camera light goes off
     run++;
@@ -63,7 +85,7 @@ export function createCamera($, { size, say, show }) {
   function halt() {
     stream?.getTracks().forEach(t => { t.onended = null; t.stop(); });
     stream = video.srcObject = null;
-    video.hidden = true;
+    $('pictures').hidden = true;
   }
 
   function nextPicture() { // fresh is set once for each new picture of the camera
@@ -73,16 +95,17 @@ export function createCamera($, { size, say, show }) {
   async function look() {
     if (!ready || busy || !fresh || video.readyState < 2) return;
     busy = true; fresh = false;
-    const time = performance.now();
+    const time = performance.now(), mine = worker;
     const picture = await createImageBitmap(video).catch(() => null);
-    if (!picture || !worker) { picture?.close(); busy = false; return; }
+    if (worker !== mine) return picture?.close(); // stopped or another mode in the meantime
+    if (!picture) { busy = false; return; }
     note('grab', performance.now() - time);
-    worker.postMessage({ type: 'picture', picture, time, mirror: !back, size: size() }, [picture]);
+    worker.postMessage({ type: 'picture', picture, time, mirror: !back, ...settings() }, [picture]);
   }
   function answer({ data: m }) {
     if (m.type === 'progress') say(`Loading, ${Math.floor(m.share * 100)} %`);
     else if (m.type === 'error') stop(m.text);
-    else if (m.type === 'ready') { ready = true; say(mode.wait); seen = performance.now(); look(); }
+    else if (m.type === 'ready') { ready = true; info(m.slow ? 'This browser offers no WebGPU, so the depth follows only a few times per second.' : ''); say(mode.wait); seen = performance.now(); look(); }
     else if (m.type === 'relief') {
       const now = performance.now();
       busy = false;
@@ -92,6 +115,11 @@ export function createCamera($, { size, say, show }) {
         say('');
         show(m.relief, pace * 0.8);
       } else if (now - seen > 600) { last = 0; say(mode.lost); show(null); }
+      if (m.map) {
+        const { side, data } = m.map;
+        if (map.canvas.width !== side) map.canvas.width = map.canvas.height = side;
+        map.putImageData(new ImageData(data, side), 0, 0);
+      }
       for (const [name, ms] of Object.entries(m.ms)) note(name, ms);
       note('every', pace * 1000);
       look();
@@ -107,7 +135,9 @@ export function createCamera($, { size, say, show }) {
     start();
   };
   window.addEventListener('pagehide', () => { if (stream) stop(); });
+  for (const b of $('cameraMode').children) b.onclick = () => choose(b.dataset.mode);
   info(mode.size);
+  showMode();
 
   { // the small picture on the button: a face
     const c = document.querySelector('[data-id=camera] canvas').getContext('2d'), box = (colour, ...cells) => { c.fillStyle = colour; for (const [x, y, w, h] of cells) c.fillRect(x, y, w, h); };
@@ -119,7 +149,7 @@ export function createCamera($, { size, say, show }) {
     box('#b3343c', [7, 15, 6, 1]);
   }
   return {
-    show(on) { $('cameraBox').hidden = !on; if (on) { if (!stream) say('Press "Start camera" and look into it.'); } else if (stream || worker) stop(); else run++; },
+    show(on) { $('cameraBox').hidden = !on; $('reachRow').hidden = !on || mode !== MODES.near; if (on) { if (!stream) say(mode.hello); } else if (stream || worker) stop(); else run++; },
     note,
   };
 }

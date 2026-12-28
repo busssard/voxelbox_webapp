@@ -1,6 +1,30 @@
 // A relief: for each of the 20 x 20 LEDs of the front how much is there, how deep it lies, and its colour.
 // The camera workers make them, the engine shows them. In between, small pictures of G x G pixels are used, S per LED.
 export const N = 20, S = 4, G = N * S;
+export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+export const luma = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
+
+// Depth as a colour: far is cyan (0), near is pink (1), violet in between
+const NEON = [[0.18, 0.89, 0.9], [0.64, 0.29, 1], [1, 0.16, 0.46]];
+export function neon(v) {
+  const at = clamp(v) * 2, i = Math.min(1, Math.floor(at));
+  return NEON[i].map((c, k) => c + (NEON[i + 1][k] - c) * (at - i));
+}
+
+// How much too dark the picture is, 1 if it is fine. Measured on the whole picture and not on the face, so that dark skin is not taken for a dark room.
+// Both have to be dark, the average and the brightest parts: a white shirt in front of a dark wall is no dark room.
+// A well exposed picture is mid grey on average, 0.46.
+export function exposure(pixels) {
+  const l = Array.from({ length: pixels.length / 4 }, (_, i) => luma(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]) / 255).sort((a, b) => a - b);
+  return clamp(Math.min(0.46 / (l.reduce((s, v) => s + v, 0) / l.length), 0.8 / l[Math.floor(l.length * 0.95)]), 1, 2.8);
+}
+
+// A lamp above the relief, so that its shape shows: how bright pixel i is. depth is in LEDs, G x G pixels
+export function lamp(depth, i) {
+  const x = i % G, y = Math.floor(i / G), at = (a, b) => { const d = depth[clamp(b, 0, G - 1) * G + clamp(a, 0, G - 1)]; return d === Infinity ? depth[i] : d; };
+  const dx = (at(x + 2, y) - at(x - 2, y)) / 4 * S, dy = (at(x, y + 2) - at(x, y - 2)) / 4 * S;
+  return clamp(1 + (-0.3 * dy) / Math.hypot(dx, dy, 1) - 0.2 * Math.min(1, Math.abs(dx)), 0.45, 1.15);
+}
 
 // Calms values that tremble: slow changes are smoothed, quick ones pass (One Euro filter, Casiez 2012)
 export function steady(calm, quick) {
@@ -53,6 +77,7 @@ export function makeRelief() {
   let goal = null, glide = 0.03, gone = true;
   const level = new Float32Array(N * N), depth = new Float32Array(N * N), rgb = new Float32Array(N * N * 3);
   return {
+    get far() { return goal?.far; }, // the depth that counts as far for the colours
     shade: (r, g, b) => Math.min(1, 1.7 * Math.max(r, g, b)), // in one colour, eyes and mouth still have to show
     take(relief, seconds) { gone = !relief; if (relief) { goal = relief; glide = seconds; } }, // nothing: fades out
     draw(_, dt, paint) {
