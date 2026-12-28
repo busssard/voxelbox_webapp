@@ -59,6 +59,22 @@ for (const p of PATTERNS.filter(p => p.code)) {
   for (let i = 0; i < 20; i++) game.step(); check('wall ends the game', game.get().over);
   game.key('up'); check('any arrow restarts', !game.get().over);
 
+  // the four lights, in all 24 ways the snake can fly and lean
+  const four = (h, f, u) => { // left, right, up, down
+    const r = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]];
+    return [[r, -1, [0.6, 0, 0]], [r, 1, [0, 0.5, 0]], [u, 1, [0.1, 0.2, 0.8]], [u, -1, [0, 0.75, 0.8]]].every(([way, n, c]) =>
+      String(game.get().lit.get(h.reduce((sum, v, i) => sum + (v + way[i] * n + 20) % 20 * 20 ** i, 0))) === String(c));
+  };
+  const ways = [0, 1, 2].flatMap(a => [1, -1].map(n => [0, 1, 2].map(i => (i === a ? n : 0))));
+  const poses = ways.flatMap(f => ways.filter(u => !u.some((v, i) => v && f[i])).map(u => [f, u]));
+  const lights = h => poses.filter(([f, u]) => { game.put([h], f, u); game.frame(0, 0); return four(h, f, u); }).length;
+  check('red left, green right, blue up, cyan down', lights([10, 10, 10]) === 24, 'in 24 ways to fly');
+  options.wrap = true;
+  check('all four go through the walls', lights([0, 0, 0]) === 24 && lights([19, 19, 19]) === 24, 'from two corners, in 24 ways to fly');
+  options.wrap = false;
+  game.put([[10, 19, 10]], [0, 0, 1], [0, -1, 0]); game.frame(0, 0);
+  check('with walls the down light stops there', game.get().lit.has(10 + 18 * 20 + 4000) && !game.get().lit.has(10 + 4000));
+
   // without walls
   const line = (a, way, from) => [0, 1, 2, 3].map(n => { const p = [10, 10, 10]; p[a] = from - n * way; return p; });
   const axis = (a, v) => [0, 1, 2].map(i => (i === a ? v : 0));

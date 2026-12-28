@@ -93,7 +93,7 @@ function voxel(x, y, z) {
   return l && colour.map(c => c * l);
 }` },
   { id: 'snake', name: 'Snake', options: [{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }], code: `// Arrow keys turn the snake from its own point of view, like steering a plane.
-// Lights around the head: red is its left, green its right, blue its up.
+// Lights around the head: red is its left, green its right, blue its up, cyan its down.
 let body, f, up, food, wait, over, turns, grow, eaten, lit;
 const add = (a, b, n = 1) => a.map((v, i) => v + b[i] * n);
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -145,12 +145,12 @@ function frame(t, dt) {
     const far = options.wrap ? 12 : 20; // without walls the line would run into its own start, so it is half a box long
     for (let n = 2; n < far; n++) dot(add(body[0], f, n), [0.28, 0.28, 0.28]); // where it is heading
     const right = cross(f, up);
-    dot(add(body[0], right, -1), [0.6, 0, 0]); dot(add(body[0], right), [0, 0.5, 0]); dot(add(body[0], up), [0.1, 0.2, 0.8]);
+    dot(add(body[0], right, -1), [0.6, 0, 0]); dot(add(body[0], right), [0, 0.5, 0]); dot(add(body[0], up), [0.1, 0.2, 0.8]); dot(add(body[0], up, -1), [0, 0.75, 0.8]);
   }
   const beat = 0.7 + 0.3 * Math.sin(t * 8);
   for (let i = 0; i < 8; i++) dot(add(food, [i & 1, i >> 1 & 1, i >> 2]), [beat, 0.1 * beat, 0.5 * beat]);
   const blink = over && Math.sin(t * 9) < 0;
-  body.forEach((p, i) => dot(p, over ? (blink ? [0.2, 0, 0] : [1, 0, 0]) : i ? hsv(0.13 + i * 0.006, 1, 0.95) : [1, 1, 1]));
+  body.forEach((p, i) => dot(p, over ? (blink ? [0.2, 0, 0] : [1, 0, 0]) : i ? hsv(Math.max(0.07, 0.13 - i * 0.003), 1, 0.95) : [1, 1, 1])); // yellow to orange
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
