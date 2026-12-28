@@ -1,8 +1,8 @@
 // The camera preset: asks for the camera, shows the small picture, and hands each picture to a worker that makes a relief of it.
 // Pictures only go from the video to that worker, they are not kept and not sent.
 const MODES = {
-  face: { worker: 'face-worker.js', size: 'The first start loads 8 MB.', hello: 'Press "Start camera" and look into it.', wait: 'Look into the camera.', lost: 'No face in the picture. Look into the camera.' },
-  near: { worker: 'near-worker.js', size: 'The first start loads 26 to 35 MB.', hello: 'Press "Start camera". What is near shows up in the cube.', wait: '', lost: '' },
+  face: { worker: 'face-worker.js', size: 'The first start loads 7 MB.', hello: 'Press "Start camera" and look into it.', wait: 'Look into the camera.', lost: 'No face in the picture. Look into the camera.' },
+  near: { worker: 'near-worker.js', size: 'The first start loads 25 to 33 MB.', hello: 'Press "Start camera". What is near shows up in the cube.', wait: '', lost: '' },
 };
 const REFUSED = {
   NotAllowedError: 'The camera is not allowed. Allow it for this page in the browser, then start it again.',

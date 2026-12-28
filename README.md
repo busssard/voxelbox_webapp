@@ -96,7 +96,7 @@ Press "Start camera". There are two ways to use it, and next to the camera pictu
 | | My face | Everything near |
 |---|---|---|
 | Finds | 478 points in 3D (MediaPipe Face Landmarker) and the hair (Selfie Segmenter) | how near each pixel is (Depth Anything V2 Small, with ONNX Runtime) |
-| Loads at the first start | 8 MB, later from the browser's storage | 26 MB, or 35 MB if the graphics chip has no half precision |
+| Loads at the first start | 7 MB, later from the browser's storage | 25 MB, or 33 MB if the graphics chip has no half precision |
 | Runs on | processor | graphics chip through WebGPU, else processor |
 | Files | `static/face-worker.js`, `static/face.js` | `static/near-worker.js`, `static/near.js` |
 | Time per picture | 17 ms for the points, 5 ms to cut out the head, 9 ms for the hair (every second picture), 1 ms for the relief: 30 per second | 37 ms for the depth, 6 ms to cut, 5 ms for the relief: 21 per second. Without WebGPU 240 ms for the depth: 4 per second |
