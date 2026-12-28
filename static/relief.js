@@ -78,7 +78,7 @@ export function makeRelief() {
   const level = new Float32Array(N * N), depth = new Float32Array(N * N), rgb = new Float32Array(N * N * 3);
   return {
     get far() { return goal?.far; }, // the depth that counts as far for the colours
-    shade: (r, g, b) => Math.min(1, 1.7 * Math.max(r, g, b)), // in one colour, eyes and mouth still have to show
+    shade(r, g, b) { const t = goal?.texture ?? 1; return 1 - t + t * Math.min(1, 1.7 * Math.max(r, g, b)); }, // in one colour, eyes and mouth still have to show
     take(relief, seconds) { gone = !relief; if (relief) { goal = relief; glide = seconds; } }, // nothing: fades out
     draw(_, dt, paint) {
       if (!goal) return;
