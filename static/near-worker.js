@@ -10,7 +10,7 @@ const near = makeNear();
 let ort, session, side, input, light = 1, count = 0, before = 0;
 
 async function open() {
-  const chip = await navigator.gpu?.requestAdapter().catch(() => null), half = chip?.features.has('shader-f16'); // half precision is smaller and quicker, but not every chip has it
+  const chip = await navigator.gpu?.requestAdapter().catch(() => null), half = !chip || chip.features.has('shader-f16'); // half precision is smaller, but not every graphics chip has it
   const f = await load([...FILES.near, ...(half ? FILES.nearHalf : FILES.nearFull)], share => postMessage({ type: 'progress', share }));
   ort = await import(asUrl(f.code, 'text/javascript'));
   ort.env.wasm.numThreads = 1; // more need headers that GitHub Pages cannot send
@@ -23,8 +23,10 @@ async function open() {
     session = await ort.InferenceSession.create(new Uint8Array(f.model), { executionProviders: [way], freeDimensionOverrides: { batch_size: 1, height: side, width: side } });
     await think(new Float32Array(side * side * 3)); // the first run prepares everything and takes longer
   };
-  if (chip) await start('webgpu'); else await start('wasm');
-  postMessage({ type: 'ready', slow: !chip });
+  let slow = !chip;
+  if (chip) await start('webgpu').catch(() => { slow = true; }); // some drivers promise more than they can do
+  if (slow) await start('wasm');
+  postMessage({ type: 'ready', slow });
 }
 async function think(values) {
   const out = await session.run({ pixel_values: new ort.Tensor('float32', values, [1, 3, side, side]) });
