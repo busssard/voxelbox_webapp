@@ -37,7 +37,7 @@ Tests never touch the real box, a public server, a camera or a microphone. Some 
 
 * `git worktree add -b my-idea ../voxelbox-my-idea main`, one folder per topic. The main folder may be the one whose page somebody has open.
 * Small commits, each one finished and tested. The title says what changed for people.
-* **A push to `main` publishes the page**: `.github/workflows/pages.yml` runs all tests and then puts `static/` online. A new test has to be added there by hand.
+* **A push to `main` publishes the page**: `.github/workflows/pages.yml` runs all tests and then puts `static/` online. A new file in `tests/` runs there by itself; one that measures time closely gets its own line, so that it runs alone.
 * Texts belong to the change: a line in `docs/features.md`, more in `docs/games.md` or `docs/tools.md`, and the test in `docs/tests.md`.
 * Look at the result as a visitor would: on a wide screen, on a narrow one, in every skin, and in the box itself if you have one.
 

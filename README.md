@@ -45,7 +45,10 @@ It needs Python 3.9 or newer and a browser with WebGL2, nothing else. The server
 
 | You want to | Look here |
 |---|---|
-| add an animation or a game | [CONTRIBUTING.md](CONTRIBUTING.md), then [docs/presets.md](docs/presets.md) |
+| add an animation, a game or a tool | [CONTRIBUTING.md](CONTRIBUTING.md), then [docs/howto-applet.md](docs/howto-applet.md) and [docs/presets.md](docs/presets.md) |
+| understand how it all works | [docs/architecture.md](docs/architecture.md), and why it is so: [docs/decisions.md](docs/decisions.md) |
+| use another box, other ports or your own fork | [docs/howto-box-and-ports.md](docs/howto-box-and-ports.md) |
+| build a bigger cube, 40 x 40 x 40 for example | [docs/howto-40x40x40.md](docs/howto-40x40x40.md) |
 | know how a game or the Game of life works | [docs/games.md](docs/games.md) |
 | know how the camera, the microphone, drawing, the sandbox or Python work | [docs/tools.md](docs/tools.md) |
 | send to the box from your own program, or understand the queue | [docs/box.md](docs/box.md) |
@@ -53,8 +56,9 @@ It needs Python 3.9 or newer and a browser with WebGL2, nothing else. The server
 | use a MIDI controller | [docs/midi.md](docs/midi.md) |
 | run the tests | [docs/tests.md](docs/tests.md) |
 | know where fonts, models and ideas come from | [docs/sources.md](docs/sources.md) |
+| see everything | [docs/README.md](docs/README.md) |
 
-The code is plain JavaScript and one Python file, without a framework and without a build step. What you see in `static/` is what runs.
+The code is plain JavaScript and one Python file, without a framework and without a build step. What you see in `static/` is what runs. Working with an AI assistant? Let it read [CLAUDE.md](CLAUDE.md) first.
 
 ## Good to know at the box
 
