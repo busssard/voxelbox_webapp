@@ -86,6 +86,7 @@ aside { background: var(--side); border-left: 1.5px solid; border-image: linear-
 h1 img { display: block; width: 100%; max-width: 290px; filter: drop-shadow(0 0 10px rgb(255 41 117 / .55)); }
 #skinRow { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: -12px 0 -8px; color: var(--soft); font-size: 15px; }
 #skin { margin: 0; padding: 2px 6px; }
+#groups, #another { display: none; } /* only on phones, see phone.css */
 #patterns { display: grid; gap: 7px; }
 #patterns [role=group] { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 6px; }
 #patterns h2, #board h2, dialog h2 { background: var(--title); background-clip: text; color: transparent; width: fit-content; }
@@ -260,10 +261,6 @@ body.coding #patterns [role=group] { grid-template-columns: repeat(auto-fill, mi
   #halves p { align-content: start; padding: 10px 16px; }
   #half2 { grid-row: 1; rotate: 180deg; border-left: 0; border-top: 1.5px solid rgb(255 255 255 / .35); }
 }
-@media (max-height: 520px) { /* a phone in landscape format: nearly all of it for the picture, the rest is below */
-  body.both { display: block; height: auto; }
-  .both main { grid-template-rows: calc(100dvh - 68px) auto auto; }
-}
 @media (max-width: 820px) {
   #air { top: auto; bottom: 14px; font-size: 18px; }
   .game #air { bottom: calc(var(--row) + 8px); }
@@ -278,15 +275,6 @@ body.coding #patterns [role=group] { grid-template-columns: repeat(auto-fill, mi
   #pad { right: auto; left: 50%; transform: translateX(-50%); }
   #pad:not([hidden]) ~ #say { right: 20px; bottom: auto; top: 72px; height: auto; font-size: 17px; }
   .dodge #pad:not([hidden]) ~ #say { right: 20px; font-size: 24px; }
-}
-@media (max-height: 520px) and (orientation: landscape) { /* Rock belt on a phone held sideways: the picture in the middle and a thumb on each side of it */
-  :is(body.flight, body.dodge) { --row: 0px; display: block; height: auto; }
-  :is(.flight, .dodge) main { grid-template-rows: calc(100dvh - 68px) auto auto; }
-  :is(.flight, .dodge) canvas#view, :is(.flight, .dodge) #labels { inset: 0; height: 100%; }
-  .flight #pad { left: 16px; right: 16px; transform: none; grid-template-columns: var(--key) var(--key) var(--key) 1fr calc(1.7 * var(--key)); pointer-events: none; }
-  .flight #pad button { pointer-events: auto; }
-  .flight #pad:not([hidden]) ~ #say { inset: 76px auto auto 16px; width: 200px; height: auto; font-size: 15px; text-align: left; }
-  .dodge #pad:not([hidden]) ~ #say { inset: 76px auto auto 16px; width: 26vw; height: auto; font-size: 22px; text-align: left; }
 }
 
 dialog { margin: auto; max-width: 480px; padding: 26px; border-radius: var(--round); --fill: var(--panel); box-shadow: 0 0 60px rgb(242 34 255 / .35); color: var(--text); }

@@ -1,0 +1,127 @@
+/* Phones, upright and held sideways. Computers and tablets read nothing of this file.
+   The page scrolls as a whole. The picture stays at the top (sideways: on the left) and "Send to the box" at the bottom, tiles and settings move between them.
+   A game takes the whole screen, only the next thing below it looks out a little, to show that there is more. */
+@media (max-width: 600px), (max-height: 520px) and (orientation: landscape) {
+  body { --stage: 42svh; --send: 90px; --peek: 52px; display: flex; flex-direction: column; height: auto; min-height: 100svh; background: var(--side); }
+  main { display: contents; }
+  .stage { position: sticky; top: 0; z-index: 2; flex: none; height: var(--stage); background: var(--hall); }
+  body:has(main > .bar:not(.send, [hidden])) { --peek: 66px; } /* its first row of buttons */
+  button, select, label, input, summary { touch-action: manipulation; } /* two quick taps do not zoom, two fingers still do */
+
+  /* the bar for the thumb: one line of text, then the button */
+  main > .bar.send { order: 1; position: sticky; bottom: 0; z-index: 3; display: grid; grid-template: 'text text' auto 'go stop' 48px / 1fr auto; align-items: stretch; gap: 5px 12px; padding: 6px 12px max(8px, env(safe-area-inset-bottom)); box-shadow: 0 -1.5px var(--line); }
+  #send { grid-area: go; min-width: 0; padding: 0 12px; }
+  .send > div { grid-area: text; font-size: 13px; line-height: 17px; }
+  #status, #note { display: inline; font-size: 13px; }
+  .send label { grid-area: stop; display: flex; align-items: center; font-size: 14px; }
+  #stopAfter { height: 100%; }
+  #clock { display: none; } /* a phone has its own */
+  body:has(textarea:focus, input[type=text]:focus, #playerName:focus) .send { position: static; } /* the keyboard needs the room */
+
+  /* one group of tiles at a time, chosen by its name */
+  aside { flex: 1; padding: 10px 12px 20px; gap: 16px; overflow: visible; border: 0; background: none; }
+  #groups { display: flex; gap: 4px; }
+  #groups button { flex: 1 1 auto; min-height: 44px; padding: 0 4px; font-size: 15px; background: color-mix(in srgb, var(--violet) 14%, transparent); border: 1.5px solid transparent; }
+  #groups [aria-pressed=true] { background: linear-gradient(var(--box-over), var(--box-over)) padding-box, var(--neon) border-box; font-weight: 600; }
+  #patterns { margin-top: -10px; }
+  #patterns [role=group], body.coding #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  #patterns [role=group]:not(.open) { display: none; }
+  #patterns h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* its button above says it */
+  #patterns button { flex-direction: column; gap: 4px; padding: 6px 1px 4px; text-align: center; font-size: 13px; }
+  #skinRow { order: 2; margin: 0; }
+  #midi { order: 1; }
+  #privacy { order: 3; margin: 0; }
+  h1 { order: 4; }
+  #skin, #playerName { min-height: 44px; }
+  #pythonTools a { padding-block: 11px; }
+
+  /* large enough for a finger, 44 px */
+  .settings { gap: 6px; }
+  .settings label { min-height: 44px; }
+  aside select, aside .quiet, .tools .quiet, .choices button, .stage > .quiet { min-height: 44px; }
+  .settings input[type=range] { height: 44px; margin: -8px 0 0; }
+  input[type=color] { height: 44px; }
+  aside summary { padding-block: 11px; }
+  .samples button, #boardOff, #boardOn, #midiOff { min-width: 44px; min-height: 44px; }
+  #palette button { min-height: 44px; }
+  #palette .secret { width: 36px; }
+  #brush button { width: 44px; height: 44px; }
+
+  /* on the picture */
+  #queue { left: 8px; top: 8px; padding: 2px 10px; font-size: 15px; }
+  #queueCount { font-size: 21px; }
+  #queueOurs { font-size: 12px; }
+  #front { right: 8px; top: 8px; }
+  #air { max-width: calc(100% - 16px); width: max-content; white-space: normal; text-align: center; line-height: 1.2; }
+  .stage:has(#air:not([hidden])) { --sign: 52px; } /* the text stands above it */
+  #say { bottom: calc(10px + var(--sign, 0px)); }
+  #pictures { left: 8px; grid-template-columns: 72px 72px; }
+  .camera #pictures:not([hidden]) ~ #say { bottom: calc(90px + var(--sign, 0px)); }
+  :is(.play, .drawing, .sandbox) #another { display: block; position: absolute; right: 8px; top: 58px; }
+  .both #another { display: none; }
+  #groups { scroll-margin-top: 10px; }
+  .sandbox #groups { scroll-margin-top: calc(var(--stage) + 10px); }
+
+  /* games */
+  .game { --key: clamp(56px, min(8.2svh, 16vw), 70px); }
+  .play { --stage: calc(100svh - var(--send) - var(--peek)); }
+  .play .stage { position: relative; touch-action: none; } /* a finger that slips off a key does not move the page */
+  .play #turn { top: 0; padding-block: 14px; }
+  .flight #pad { grid-template: 'pause up steer . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) calc(.2 * var(--key)) calc(1.5 * var(--key)); }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .coding { --stage: 32svh; }
+
+  .game #pad:not([hidden]) ~ #say { top: auto; bottom: calc(var(--row) + 8px + var(--sign, 0px)); }
+  .dodge #pad:not([hidden]) ~ #say { top: 112px; bottom: auto; } /* the small picture of the camera is below */
+  .pong :is(canvas#view, #labels) { top: 0; height: calc(100% - var(--row)); }
+
+  /* keys that are not a game: one row, and the settings stay in sight */
+  .game:not(.play) { --key: 50px; --row: calc(var(--key) + 18px); --stage: calc(36svh + var(--row)); }
+  .game:not(.play) #pad { bottom: 8px; grid-template: 'pause left up down right' var(--key) / var(--key) var(--key) var(--key) var(--key) var(--key); }
+  .sandbox.game #pad { grid-template: 'pause left up down right pour' var(--key) / var(--key) var(--key) var(--key) var(--key) var(--key) var(--key); gap: 5px; }
+
+  /* Draw: picture, drawing area, tools and the button on one screen. The sign on the picture says what the box does, so the bar has no text, unless something is wrong */
+  .drawing { --send: 64px; --tools: 158px; --pad: min(100vw - 16px, max(250px, 75svh - var(--send) - var(--tools))); --stage: calc(100svh - var(--send) - var(--tools) - var(--pad)); }
+  .drawing.inspace { --tools: 206px; }
+  .drawing .stage { position: relative; height: var(--stage); }
+  .drawing .send > div:not(:has(.bad)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .drawing #padRoom { height: var(--pad); }
+  #drawWay button, #drawLife button { min-height: 40px; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  /* the picture on the left, everything else on the right */
+  body { --stage: 100svh; display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(290px, 42%); align-items: start; }
+  .stage { grid-area: 1 / 1 / span 2 / 2; }
+  main > .bar { grid-area: 1 / 2; }
+  aside { grid-area: 2 / 2; padding-bottom: calc(var(--send) + 10px); }
+  main > .bar.send { grid-area: 1 / 2 / span 2 / 3; align-self: end; }
+
+  /* a game: the whole screen, and a thumb on each side */
+  .game { --row: 0px; --key: 56px; }
+  .game :is(canvas#view, #labels) { inset: 0; height: 100%; }
+  .game #pad { left: 12px; right: 12px; bottom: 10px; transform: none; pointer-events: none; grid-template: 'pause . . pour up' var(--key) 'left right . . down' var(--key) / var(--key) var(--key) 1fr var(--key) var(--key); }
+  .game #pad button { pointer-events: auto; }
+  .flight #pad { grid-template: 'pause up steer . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) 1fr calc(1.7 * var(--key)); }
+  .dodge #pad { grid-template: 'pause . again' var(--key) / calc(1.6 * var(--key)) 1fr calc(2.4 * var(--key)); }
+  .game #pad:not([hidden]) ~ #say { inset: 66px auto auto 12px; width: 200px; height: auto; font-size: 15px; text-align: left; }
+  .dodge #pad:not([hidden]) ~ #say { width: 26vw; font-size: 22px; }
+  .play { --send: 57px; --peek: 0px; display: flex; align-items: stretch; }
+  .play:has(main > .bar:not(.send, [hidden])) { --peek: 64px; }
+  .play aside { padding-bottom: 20px; }
+  .play main > .bar.send { align-self: stretch; grid-template: 'go text stop' 44px / auto 1fr auto; }
+  .play .send > div { align-self: center; max-height: 51px; overflow-y: auto; }
+  .dodge #pictures { bottom: calc(var(--key) + 22px); }
+  #patterns button { font-size: 12px; }
+
+  /* Draw: the drawing area gets the whole height, the bar stands below the picture */
+  .drawing { grid-template-columns: minmax(0, 1fr) 1fr; grid-template-rows: auto auto 1fr; --stage: calc(100svh - var(--send)); }
+  .drawing .stage { position: relative; grid-area: 1 / 1; }
+  .drawing main > .bar.send { grid-area: 2 / 1; position: static; min-height: var(--send); }
+  .drawing #drawer { grid-area: 1 / 2 / span 2 / 3; height: 100svh; overflow-y: auto; padding: 6px 8px; gap: 6px; border-top: 0; }
+  .drawing #padRoom { flex: none; min-height: 0; height: min(50vw - 20px, 100svh - 54px); }
+  .drawing.inspace #padRoom { height: min(50vw - 20px, 100svh - 98px); }
+  .drawing aside { grid-area: 3 / 1 / 4 / 3; padding-bottom: 20px; }
+}

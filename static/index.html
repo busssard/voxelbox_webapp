@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="code.css">
 <link rel="stylesheet" href="sandbox.css">
 <link rel="stylesheet" href="draw.css">
+<link rel="stylesheet" href="phone.css">
 </head>
 <body>
 <main>
@@ -23,6 +24,7 @@
       <canvas id="depthMap" role="img" aria-label="How near everything is: near is pink, far is cyan"></canvas>
     </div>
     <button id="front" class="quiet">Front view</button>
+    <button id="another" class="quiet">Choose another</button>
     <p id="air" role="status" hidden></p>
     <p id="turn" role="alert" hidden></p>
     <p id="queue" role="status" hidden><strong id="queueCount"></strong> <span id="queuePlace"></span> <small id="queueOurs"></small></p>
@@ -103,6 +105,7 @@
 <aside>
   <h1><img src="logo.svg" alt="VoxelBox"></h1>
   <label id="skinRow">Skin <select id="skin"></select></label>
+  <div id="groups" role="group" aria-label="Groups of patterns"></div>
   <div id="patterns" role="radiogroup" aria-label="Pattern"></div>
   <div id="cameraBox" class="settings" hidden>
     <div id="cameraMode" class="row" role="radiogroup" aria-label="What the camera shows"><button data-mode="face" class="quiet" role="radio">My face</button><button data-mode="body" class="quiet" role="radio">My body</button><button data-mode="near" class="quiet" role="radio">Everything near</button></div>

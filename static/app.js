@@ -97,6 +97,7 @@ function drawThumb({ id, flat }) {
   document.querySelector(`[data-id="${id}"] canvas`).getContext('2d').putImageData(new ImageData(flat, 20, 20), 0, 0);
 }
 function reveal() { // the sliders of a pattern are below the list. If the sidebar hides them, it scrolls just far enough to show them
+  if ($('groups').offsetParent) return scrollTo({ top: 0, behavior: 'instant' }); // a phone: at the top are the picture, the tiles and the sliders together
   const side = $('options').closest('aside'), box = $('options').parentElement.getBoundingClientRect(), frame = side.getBoundingClientRect();
   if (box.bottom > frame.bottom) side.scrollTop += Math.min(box.bottom - frame.bottom + 20, box.top - frame.top);
 }
@@ -119,8 +120,23 @@ for (const [name, list] of TILES) {
     return b;
   }));
   $('patterns').append(group);
+  const b = document.createElement('button'); // a phone shows one group at a time
+  b.textContent = name;
+  b.onclick = () => openGroup(name);
+  $('groups').append(b);
 }
-const mark = id => { for (const [own, b] of tiles) b.setAttribute('aria-checked', own === id); };
+function openGroup(name) {
+  for (const g of $('patterns').children) g.classList.toggle('open', g.firstChild.textContent === name);
+  for (const b of $('groups').children) b.setAttribute('aria-pressed', b.textContent === name);
+}
+function mark(id) {
+  for (const [own, b] of tiles) b.setAttribute('aria-checked', own === id);
+  openGroup(tiles.get(id).parentElement.firstChild.textContent);
+}
+$('another').onclick = () => {
+  $('groups').scrollIntoView();
+  $('groups').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+};
 const forLife = p => p.id === 'life' && optionsOf(p).start === 'mine' && codeOf(p).includes("'mine'"); // the visitor draws the first cells
 function stand(p) { // the camera
   const place = forLife(p) ? PATTERNS.find(o => o.id === 'draw').view : p.view;
@@ -153,6 +169,7 @@ function choose(restart) {
   game = /\bfunction key\(/.test(code);
   document.body.classList.toggle('sandbox', pours);
   showPad();
+  document.body.classList.toggle('play', Boolean(p.game));
   document.body.classList.toggle('pong', p.id === 'pong');
   document.body.classList.toggle('both', pong.local);
   document.body.classList.toggle('flight', p.id === 'rocks');
