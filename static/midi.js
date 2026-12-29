@@ -54,7 +54,7 @@ const NANO_DOES = {
   'Fader 2': 'speed', 'Fader 3': 'brightness', 'Fader 4': 'colour', 'Fader 5': 'size', 'Fader 6': 'spin', 'Knob 5': 'turn', 'Knob 6': 'tilt', 'Knob 7': 'roll',
   'Track ◀': 'previous', 'Track ▶': 'next',
 };
-const NANO_PATTERNS = ['S 1', 'S 2', 'S 3', 'S 4', 'S 5', 'S 6', 'S 7', 'S 8', 'M 1', 'M 2', 'M 3', 'M 4', 'M 5', 'R 1', 'R 2', 'R 3', 'R 4', 'R 5'];
+const NANO_PATTERNS = ['S 1', 'S 2', 'S 3', 'S 4', 'S 5', 'S 6', 'S 7', 'S 8', 'M 1', 'M 2', 'M 3', 'M 4', 'M 5', 'M 6', 'R 1', 'R 2', 'R 3', 'R 4', 'R 5'];
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 const nano = {
