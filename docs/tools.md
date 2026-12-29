@@ -122,7 +122,7 @@ A tiger or a lion lives in the cube, on grass, with a bone and a pool of water. 
 
 | What you do | What happens |
 |---|---|
-| Tap on a place | the cat gets up, comes there and looks up |
+| Tap on a place | the cat gets up, comes there and looks up. If you keep the finger down and move it, the cat follows |
 | Tap on the bone | it goes there, lies down, holds the bone and gnaws |
 | Tap on the water | it goes to the pool, lowers its head and laps |
 | Drag the bone | the bone goes along, and the cat after it |

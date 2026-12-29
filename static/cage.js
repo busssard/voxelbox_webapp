@@ -242,10 +242,12 @@ function call(x, z) { asked = wet(x, z) ? ['drink'] : atBone(x, z) ? ['eat'] : [
 function touch({ from, to, on: down, tap }) {
   const [x, z] = where(from, to);
   if (!down) {
-    if (grab?.goal) grab.end = true; else grab = null;
-    if (tap && !grab) call(x, z);
-  } else if (!grab || grab.end) grab = { x, z, mine: atBone(x, z), dx: bone.x - x, dz: bone.z - z };
-  else if (grab.mine && (grab.goal || Math.hypot(x - grab.x, z - grab.z) > 1)) { const to = [clamp(x + grab.dx, 3.2, 15.8), clamp(z + grab.dz, 3.2, 15.8)]; if (!grab.goal || !wet(...to)) grab.goal = to; }
+    if (grab?.goal) grab.end = true; else { if (grab?.mine && tap) call(x, z); grab = null; }
+  } else if (!grab || grab.end) {
+    grab = { x, z, mine: atBone(x, z), dx: bone.x - x, dz: bone.z - z };
+    if (!grab.mine) call(x, z);
+  } else if (!grab.mine) { if (Math.hypot(x - grab.x, z - grab.z) > 2.5) { Object.assign(grab, { x, z }); call(x, z); } } // it follows the finger
+  else if (grab.goal || Math.hypot(x - grab.x, z - grab.z) > 1) { const to = [clamp(x + grab.dx, 3.2, 15.8), clamp(z + grab.dz, 3.2, 15.8)]; if (!grab.goal || !wet(...to)) grab.goal = to; }
 }
 function key(name) { if (name === 'space') { mark.left = 6; call(mark.x, mark.z); } else mark.keys.add(name); }
 function release(name) { mark.keys.delete(name); }
