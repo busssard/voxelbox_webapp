@@ -61,3 +61,9 @@ The code is plain JavaScript and one Python file, without a framework and withou
 * The box gives everybody a turn of about 30 seconds. If somebody waits behind you, the page makes room after one minute.
 * Pictures of your camera and the sound of your microphone stay on your device. Only the colours of the LEDs go to the box, and only after you press "Send to the box".
 * Scores, player names and the number of players go through public servers run by others, see [docs/box.md](docs/box.md#players-queue-and-leaderboard).
+
+## Licence
+
+[MIT](LICENSE), the same as the [VoxelBox](https://codeberg.org/VoxelBox/voxelbox) itself: use it, change it, pass it on, as long as the licence text stays with it.
+
+It covers our own code and texts. Fonts, 3D models and the software that finds faces and bodies come from others and keep their own licences, see [docs/sources.md](docs/sources.md). The phoenix is not covered.
