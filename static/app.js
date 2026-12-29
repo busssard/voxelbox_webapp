@@ -177,7 +177,7 @@ let game = false, paused = false, said = '', scriptError = '';
 //   input(1, 'left', true)      player 1 presses left, and input(1, 'left', false) lets go. Also right, up and down, always as this player sees the box
 //   input(2, { x: 0.3, y: 1 })  the paddle of player 2 goes to this position: x from 0 left to 1 right, y from 0 top to 1 bottom, one of them is enough
 //   input(1, 'pause')           pause, or go on
-//   input(1, 'boost', true)     the boost of Rock belt until it is let go, and 'laser' for one shot. Other games do not get these two
+//   input(1, 'boost', true)     the boost of Spaceship until it is let go, and 'laser' for one shot. Other games do not get these two
 // Player 2 counts only while two people play on this device. Games without paddles ignore positions, games without release only see the press.
 function input(player, what, down = true) {
   if (!game || (player !== 1 && !pong.local) || (EXTRA.includes(what) && current().id !== 'rocks')) return;

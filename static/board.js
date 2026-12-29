@@ -2,7 +2,7 @@
 // It connects when the page opens, unless the visitor switched it off.
 import { connect, cleanName, newSecret, BOARDS } from './online.js';
 
-const GAMES = { snake: 'Snake', rocks: 'Rock belt', dodge: 'Block dodge' }; // presets with a leaderboard. Snake has two, the others one that is named like the preset
+const GAMES = { snake: 'Snake', rocks: 'Spaceship', dodge: 'Block dodge' }; // presets with a leaderboard. Snake has two, the others one that is named like the preset
 const TITLES = { walls: ' with walls', open: ' without walls', rocks: '', dodge: '' }, UNITS = { walls: 'eaten', open: 'eaten', rocks: 'points', dodge: 'points' };
 const BEAT = 20000, CALM = 5000, AWAY = 60000, AGAIN = 30000; // ms: between signs of life, at least between two games, not playing any more after so long without a key, until a score is sent again
 

@@ -277,7 +277,7 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
   #pad:not([hidden]) ~ #say { right: 20px; bottom: auto; top: 72px; height: auto; font-size: 17px; }
   .dodge #pad:not([hidden]) ~ #say { right: 20px; font-size: 24px; }
 }
-@media (max-height: 520px) and (orientation: landscape) { /* Rock belt on a phone held sideways: the picture in the middle and a thumb on each side of it */
+@media (max-height: 520px) and (orientation: landscape) { /* Spaceship on a phone held sideways: the picture in the middle and a thumb on each side of it */
   :is(body.flight, body.dodge) { --row: 0px; display: block; height: auto; }
   :is(.flight, .dodge) main { grid-template-rows: calc(100dvh - 68px) auto auto; }
   :is(.flight, .dodge) canvas#view, :is(.flight, .dodge) #labels { inset: 0; height: 100%; }

@@ -633,7 +633,7 @@ function voxel(x, y, z) { return world.voxel(x, y, z); }
 function hear(message) { world.hear(message); }
 function key(name) { world.key(name); }
 function release(name) { world.release(name); }` },
-  { id: 'rocks', name: 'Rock belt', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
+  { id: 'rocks', name: 'Spaceship', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
   { id: 'dodge', name: 'Block dodge', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: DODGE },
   { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'all', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },

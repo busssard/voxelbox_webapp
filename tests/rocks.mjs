@@ -1,4 +1,4 @@
-// node tests/rocks.mjs [waves to fly]. Checks the game Rock belt: always a way through, hits, rings, lives, the same flight for the same seed, boost and laser, no flicker, colours.
+// node tests/rocks.mjs [waves to fly]. Checks the game Spaceship: always a way through, hits, rings, lives, the same flight for the same seed, boost and laser, no flicker, colours.
 import { ROCKS } from '../static/rocks.js';
 
 let failed = 0;

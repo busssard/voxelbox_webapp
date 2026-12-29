@@ -40,7 +40,7 @@ const keys = (player, name) => [['input', player, name, true], ['input', player,
   same('player 1 like the arrow keys', [61, 42, 41, 45].map(n => press(n)), ['up', 'left', 'down', 'right'].map(k => keys(1, k)));
   same('player 2 on the right', [54, 69, 70, 71].map(n => press(n)), ['up', 'left', 'down', 'right'].map(k => keys(2, k)));
   same('the numbers of the VoxelBox script too', [115, 116, 118].map(n => press(n)), ['left', 'down', 'right'].map(k => keys(1, k)));
-  same('Forward is the boost of Rock belt, Rewind the laser', [44, 43, 113].map(n => press(n)), ['boost', 'laser', 'laser'].map(k => keys(1, k)));
+  same('Forward is the boost of Spaceship, Rewind the laser', [44, 43, 113].map(n => press(n)), ['boost', 'laser', 'laser'].map(k => keys(1, k)));
   same('Cycle pauses once per press', press(46), [['input', 1, 'pause']]);
   same('S 1 and S 2 show the first two patterns', [press(32), press(33)], [[['show', PATTERNS[0].id]], [['show', PATTERNS[1].id]]]);
   same('Track goes back and forth', [press(58), press(59)], [[['step', -1]], [['step', 1]]]);
