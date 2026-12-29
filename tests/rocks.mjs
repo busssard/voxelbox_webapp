@@ -194,13 +194,13 @@ const calm = (game, seed = 5) => { game.start(true, seed); game.set('things', []
   game.release('laser');
 
   // the bar on the side: what of it is lit, in LEDs
-  const lit = () => Array.from({ length: BAR }, (_, i) => game.light[(19 + (17 - i) * 20) * 3 + 1]), empty = 0.12, bright = 0.6, levels = [];
+  const lit = () => Array.from({ length: BAR }, (_, i) => game.light[(19 + (17 - i) * 20) * 3 + 1]), empty = 0.25, bright = 0.7, levels = [];
   fly(LOAD + 0.1); shoot(); game.frame(0, 0);
   for (let i = 0; i < 10; i++) { levels.push(lit().reduce((n, v) => n + (v - empty) / (bright - empty), 0)); fly(LOAD / 10); }
   check('the bar fills evenly', levels.every((v, i) => Math.abs(v - BAR * i / 10) < 0.2), `${levels.map(v => v.toFixed(1)).join(', ')} of ${BAR} LEDs, every half a second`);
   const blink = []; for (let i = 0; i < 90; i++) { fly(DT); blink.push(lit()); }
-  const turns = blink.filter((v, i) => i && v[0] >= 0.65 && blink[i - 1][0] < 0.65).length;
-  check('ready, the whole bar blinks slowly', turns === 3 && blink.every(v => v.every(l => Math.abs(l - v[0]) < 1e-6)) && Math.max(...blink.map(v => v[0])) > 0.95 && Math.min(...blink.map(v => v[0])) < 0.35, `${turns} times in 3 seconds`);
+  const turns = blink.filter((v, i) => i && v[0] >= 0.7 && blink[i - 1][0] < 0.7).length;
+  check('ready, the whole bar blinks slowly', turns === 3 && blink.every(v => v.every(l => Math.abs(l - v[0]) < 1e-6)) && Math.max(...blink.map(v => v[0])) > 0.95 && Math.min(...blink.map(v => v[0])) < 0.45, `${turns} times in 3 seconds`);
 }
 
 // 6. The computer at the controls, and somebody with human eyes

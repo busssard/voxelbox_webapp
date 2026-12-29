@@ -32,7 +32,7 @@ export function createReader() {
 }
 
 // What a control can do. "1 left" is a key of player 1, "1 across" the place of a paddle or a ship, "show snake" a preset.
-const KEYS = { left: 'Left', right: 'Right', up: 'Up', down: 'Down' }, PLACES = { across: 'Position left and right', height: 'Position up and down' };
+const KEYS = { left: 'Left', right: 'Right', up: 'Up', down: 'Down', boost: 'Boost', laser: 'Laser' }, PLACES = { across: 'Position left and right', height: 'Position up and down' };
 const SETTINGS = { speed: 'Speed', brightness: 'Brightness', colour: 'Colour' };
 const MODEL = { size: 'Size', spin: 'Turns per minute', turn: 'Turn', tilt: 'Tilt', roll: 'Roll' };
 const isPlace = action => /^(\d (across|height)|speed|brightness|colour|size|spin|turn|tilt|roll)$/.test(action); // needs a knob or a fader
@@ -49,6 +49,7 @@ for (let i = 0; i < 8; i++) Object.entries({ Fader: 0, Knob: 16, S: 32, M: 48, R
 const NANO_DOES = {
   'Knob 1': '1 across', 'Fader 1': '1 height', 'Knob 8': '2 across', 'Fader 8': '2 height',
   'Marker ◀': '1 up', Stop: '1 left', Play: '1 down', Record: '1 right', Cycle: 'pause', // like the arrow keys of a computer
+  Forward: '1 boost', Rewind: '1 laser', // left of them, for the other hand
   'M 7': '2 up', 'R 6': '2 left', 'R 7': '2 down', 'R 8': '2 right',
   'Fader 2': 'speed', 'Fader 3': 'brightness', 'Fader 4': 'colour', 'Fader 5': 'size', 'Fader 6': 'spin', 'Knob 5': 'turn', 'Knob 6': 'tilt', 'Knob 7': 'roll',
   'Track ◀': 'previous', 'Track ▶': 'next',
@@ -76,10 +77,10 @@ const any = {
       return ['1 across', '1 height', 'speed', 'brightness', 'colour', 'size', '2 across', '2 height'][at];
     }
     if (c.channel === 10) { // pads, 4 in a row from 36 at the bottom left: two rows for each player
-      const at = c.number - 36, name = { 0: 'left', 1: 'down', 2: 'right', 3: 'pause', 5: 'up' }[at & 7];
+      const at = c.number - 36, name = { 0: 'left', 1: 'down', 2: 'right', 3: 'pause', 5: 'up', 6: 'laser', 7: 'boost' }[at & 7];
       return at < 0 || at > 15 || !name ? undefined : name === 'pause' ? name : `${at < 8 ? 1 : 2} ${name}`;
     }
-    const name = { 0: 'left', 1: 'up', 2: 'down', 3: 'up', 4: 'right', 7: 'pause' }[c.number % 12]; // C, D and E, and the black keys between them
+    const name = { 0: 'left', 1: 'up', 2: 'down', 3: 'up', 4: 'right', 7: 'pause', 9: 'laser', 11: 'boost' }[c.number % 12]; // C, D and E, and the black keys between them. G, A and B
     return name && (name === 'pause' ? name : `${c.number < MIDDLE_C ? 1 : 2} ${name}`);
   },
 };
@@ -154,7 +155,7 @@ export function createDesk({ presets, input, set, at, turn, show, step, changed 
     if (action === 'pause') input(1, 'pause');
     else if (action === 'next' || action === 'previous') step(action === 'next' ? 1 : -1);
     else if (action.startsWith('show ')) show(action.slice(5));
-    else if (/^\d (left|right|up|down)$/.test(action)) { input(+action[0], action.slice(2), true); if (c.kind === 'program') input(+action[0], action.slice(2), false); }
+    else if (/^\d (left|right|up|down|boost|laser)$/.test(action)) { input(+action[0], action.slice(2), true); if (c.kind === 'program') input(+action[0], action.slice(2), false); }
   }
   function release(d, key) {
     const action = d.down.get(key);

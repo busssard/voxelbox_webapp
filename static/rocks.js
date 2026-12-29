@@ -292,10 +292,10 @@ function drawShip(t, push) {
   for (const a of [-2, 2]) put(x + a, y, 0, [0.1, 0.45, 1], push * flame); // with the boost the wings burn too
 }
 function drawLoad() { // the bar on the right side: a third of a second for every LED. When it is full, it blinks once per second
-  const full = loaded / LOAD * BAR, level = full < BAR ? 0.6 : 0.65 + 0.35 * Math.cos((loaded - LOAD) * 2 * Math.PI);
+  const full = loaded / LOAD * BAR, level = full < BAR ? 0.7 : 0.7 + 0.3 * Math.cos((loaded - LOAD) * 2 * Math.PI);
   for (let i = 0; i < BAR; i++) {
     light.fill(0, (19 + (17 - i) * 20) * 3, (20 + (17 - i) * 20) * 3); // nothing else shines through it
-    put(19, 17 - i, 0, LASER, 0.12 + (level - 0.12) * clamp(full - i));
+    put(19, 17 - i, 0, LASER, 0.25 + (level - 0.25) * clamp(full - i));
   }
 }
 
@@ -320,4 +320,4 @@ function voxel(x, y, z) {
   return [light[o], light[o + 1], light[o + 2]];
 }
 start(false, 71271); // a flight that looks good on the small picture
-say('Press an arrow key to fly. Dodge the rocks, fly through the rings. Shift is the boost, Space the laser.');`;
+say('Press an arrow key to fly. Shift is the boost, Space fires the laser.');`;

@@ -159,6 +159,7 @@ function showPad() {
   const pours = current().id === 'sandbox', pad = game && (!pours || sandbox.keys); // the Sandbox shows the keys only if asked
   $('pad').hidden = !pad || pong.local; // two on one device have half of the picture each instead
   $('pour').hidden = !pours;
+  $('boost').hidden = $('laser').hidden = current().id !== 'rocks';
   document.body.classList.toggle('game', pad);
 }
 let game = false, paused = false, said = '', scriptError = '';
@@ -167,9 +168,10 @@ let game = false, paused = false, said = '', scriptError = '';
 //   input(1, 'left', true)      player 1 presses left, and input(1, 'left', false) lets go. Also right, up and down, always as this player sees the box
 //   input(2, { x: 0.3, y: 1 })  the paddle of player 2 goes to this position: x from 0 left to 1 right, y from 0 top to 1 bottom, one of them is enough
 //   input(1, 'pause')           pause, or go on
+//   input(1, 'boost', true)     the boost of Rock belt until it is let go, and 'laser' for one shot. Other games do not get these two
 // Player 2 counts only while two people play on this device. Games without paddles ignore positions, games without release only see the press.
 function input(player, what, down = true) {
-  if (!game || (player !== 1 && !pong.local)) return;
+  if (!game || (player !== 1 && !pong.local) || (EXTRA.includes(what) && current().id !== 'rocks')) return;
   board.touch();
   if (typeof what === 'object') engine.postMessage({ type: 'aim', player, x: what.x, y: what.y });
   else if (what !== 'pause') engine.postMessage({ type: down ? 'key' : 'release', player, name: what }); // the engine drops a key during a pause
@@ -185,7 +187,9 @@ function letGo(key) {
   if (held.delete(key) && ![...held.values()].some(h => h[0] === player && h[1] === name)) input(player, name, false); // unless another key for the same is still down
 }
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
-const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : KEYS[e.key?.toLowerCase()]);
+const EXTRA = ['boost', 'laser'];
+const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || KEYS[e.key?.toLowerCase()]);
+const ownsSpace = e => sandbox.ownsSpace(e.target) || e.target.dataset.id === settings.pattern; // on the tile of the running game it would only start again
 function setPause(on) {
   paused = on;
   document.body.classList.toggle('paused', on);
@@ -195,11 +199,15 @@ function setPause(on) {
 }
 window.addEventListener('keydown', e => {
   const key = e.key?.toLowerCase(), name = nameOf(e);
-  if (!name || !game || (name === 'pour' && !sandbox.ownsSpace(e.target)) || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
+  if (!name || !game || (e.key === ' ' && !ownsSpace(e)) || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
   e.preventDefault(); e.stopPropagation();
   if (name !== 'pause' || !e.repeat) press(e.code, pong.local && key.startsWith('arrow') ? 2 : 1, name);
 }, true);
-window.addEventListener('keyup', e => { if (held.get(e.code)?.[1] === 'pour') e.preventDefault(); letGo(e.code); }, true);
+window.addEventListener('keyup', e => {
+  if (e.key === ' ' && held.has(e.code)) e.preventDefault(); // or it presses a button
+  letGo(e.code);
+  if (!e.shiftKey) ['ShiftLeft', 'ShiftRight'].forEach(letGo); // with both held, Windows only tells about one
+}, true);
 window.addEventListener('blur', () => [...held.keys()].forEach(letGo)); // the end of a key press goes to the other window
 for (const b of $('pad').children) {
   const name = b.dataset.key;
