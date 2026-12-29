@@ -294,6 +294,7 @@ const finger = createTouch({ canvas: $('view'), view: () => view, send: m => eng
 
 // microphone
 const mic = createMic($, {
+  store,
   say: text => { said = text; $('say').textContent = text; },
   send: (data, list) => engine.postMessage({ type: 'hear', data }, list),
 });

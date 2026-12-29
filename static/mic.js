@@ -9,7 +9,7 @@ const REFUSED = {
   NotReadableError: 'The microphone does not start. Perhaps another program is using it.',
 };
 
-export function createMic($, { say, send }) {
+export function createMic($, { store, say, send }) {
   let audio = null, stream = null, way = null, run = 0; // way: the last station of the sound on this page
   const info = (text, bad = false) => { $('micInfo').textContent = text; $('micInfo').classList.toggle('bad', bad); };
 
@@ -23,7 +23,7 @@ export function createMic($, { say, send }) {
       context.onstatechange = () => { if (mine === run && context.state !== 'running') context.resume().catch(() => {}); }; // after a phone call
       context.resume().catch(() => {});
       const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 }; // made for calls, they swallow music and claps
-      const s = await navigator.mediaDevices.getUserMedia({ video: false, audio: raw });
+      const s = await open(raw);
       if (mine !== run) return s.getTracks().forEach(t => t.stop()); // stopped while the browser was asking
       stream = s;
       stream.getAudioTracks()[0].onended = () => stop('The microphone was switched off.');
@@ -37,8 +37,27 @@ export function createMic($, { say, send }) {
     }
     connect();
     say('');
-    info('');
+    list();
     $('view').scrollIntoView({ block: 'start', behavior: 'smooth' }); // on phones the button is far below the box
+  }
+  async function open(raw) { // the microphone somebody chose here, or the standard one of the system
+    const chosen = store.get('mic', null), get = which => navigator.mediaDevices.getUserMedia({ video: false, audio: { ...raw, ...which } });
+    if (!chosen) return get();
+    const one = await get({ deviceId: { exact: chosen.id } }).catch(e => { if (REFUSED[e.name] !== REFUSED.NotFoundError) throw e; });
+    if (one) return one;
+    const other = await get(); // unplugged, or it has a new number. With the permission the browser tells the names
+    const same = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && d.label && d.label === chosen.name);
+    if (!same) return other;
+    other.getTracks().forEach(t => t.stop());
+    return get({ deviceId: { exact: same.deviceId } });
+  }
+  async function list() { // which one listens, and which others there are. Browsers tell the names only after the permission
+    const track = stream?.getAudioTracks()[0], all = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications');
+    if (!track || track !== stream?.getAudioTracks()[0]) return; // stopped in the meantime
+    info(`Listening with: ${track.label || 'your microphone'}`);
+    $('micWhich').replaceChildren(...all.map((d, i) => new Option(d.label || `Microphone ${i + 1}`, d.deviceId)));
+    $('micWhich').value = track.getSettings().deviceId;
+    $('micRow').hidden = all.length < 2;
   }
   function connect() { // from the audio thread straight into the engine, so nothing on the page can hold it up
     const { port1, port2 } = new MessageChannel();
@@ -51,6 +70,7 @@ export function createMic($, { say, send }) {
     audio?.close().catch(() => {});
     audio = stream = way = null;
     $('micGo').textContent = 'Start microphone';
+    $('micRow').hidden = true;
     info('');
   }
   function stop(problem = '') {
@@ -61,6 +81,8 @@ export function createMic($, { say, send }) {
   }
 
   $('micGo').onclick = () => ($('micGo').textContent === 'Stop microphone' ? stop() : start());
+  $('micWhich').onchange = () => { store.set('mic', { id: $('micWhich').value, name: $('micWhich').selectedOptions[0].text }); halt(); start(); };
+  navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (stream) list(); }); // one was plugged in or out
   window.addEventListener('pagehide', () => { if (stream) stop(); });
 
   { // the small picture on the button: the line of a sound, and older ones behind it
