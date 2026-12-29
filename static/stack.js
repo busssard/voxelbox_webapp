@@ -5,7 +5,7 @@ export const STACK = `// Block stacker: pieces of three and four blocks sink int
 // The game ends when the next piece finds no room at the top. tests/stack.mjs plays it.
 const SIZE = 5, HIGH = 6; // the well, counted in blocks: 5 x 5 on the ground, 6 layers
 const WIDE = 4, TALL = 3, TOP = 1; // LEDs from one block to the next, across and down, and the row where the well begins. Between two pieces one LED stays dark
-const SLOW = 2, MORE = 0.04, DROP = 60; // LEDs per second: the first piece, how much faster each next one is, and a dropped one
+const SLOW = 1.6, MORE = 0.03, DROP = 60; // LEDs per second: the first piece, how much faster each next one is, and a dropped one
 const REST = 0.6, PATIENCE = 8; // seconds a piece can still be moved after it has landed, and how often moving it starts them again
 const FADE = 0.7, SINK = 12; // seconds until a full layer is gone, LEDs per second at which the ones above move down
 const WORTH = [0, 10, 30, 60], MOST = 9999; // points for 1, 2 or 3 layers at once, every piece is 1 more. More does not fit into the box as a number
@@ -23,8 +23,8 @@ const KINDS = [ // tint, the cube it turns in, and its blocks in there as [x, y,
 ];
 const FLAT = 6, EDGE = [0.5, 0.65, 1], WHITE = [1, 1, 1];
 const clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v)), sign = v => (v > 0) - (v < 0);
-const light = new Float32Array(24000), held = {};
-let stack, piece, bag, phase, points, layers, count, gone, lift, told, since, wait = 0, plan = null, goal = null, grab = null; // phase: demo, play or over. gone: full layers that fade. lift: how many LEDs a layer still has to sink
+const light = new Float32Array(24000), glow = Array(SIZE).fill(0), held = {}; // glow: how much each slice from front to back shines, 0 to 1
+let stack, piece, bag, phase, points, layers, count, gone, lift, told, since, last = '', calm = 2, wait = 0, plan = null, goal = null, grab = null; // phase: demo, play or over. gone: full layers that fade. lift: how many LEDs a layer still has to sink. last, calm: the last step, and how often it may still go straight back
 
 // the well: stack[layer][x + z * SIZE] is empty or { kind, id }
 const layer = () => Array(SIZE * SIZE).fill(null);
@@ -46,7 +46,10 @@ const KICKS = [-1, 0, 1].flatMap(y => [-1, 0, 1].flatMap(x => [-1, 0, 1].map(z =
 function far([x, y, z]) { return Math.abs(x) + Math.abs(z) + Math.abs(y) * 2.5; }
 function rotate(way) {
   if (!piece || piece.drops) return false;
-  const blocks = WAYS[way](piece.blocks, KINDS[piece.kind].cube - 1), out = Math.min(...blocks.map(b => b[1])) * TALL + piece.y < 0;
+  const last = KINDS[piece.kind].cube - 1, same = list => list.every(b => piece.blocks.some(o => String(o) === String(b)));
+  let blocks = WAYS[way](piece.blocks, last);
+  if (way === 'tip' && same(blocks)) blocks = WAYS.tip(WAYS.turn(piece.blocks, last), last); // a bar that lies across stands up too
+  const out = Math.min(...blocks.map(b => b[1])) * TALL + piece.y < 0;
   for (const y of new Set([piece.y, Math.floor(piece.y / TALL) * TALL])) for (const [a, b, c] of KICKS) {
     if (b > 0 && !out) continue; // down only if it would stick out at the top
     if (!fits(blocks, piece.x + a, y + b * TALL, piece.z + c)) continue;
@@ -56,9 +59,11 @@ function rotate(way) {
   return false;
 }
 function move(dx, dz) {
-  if (!piece || piece.drops) return false;
+  const back = last === [-dx, -dz].join();
+  if (!piece || piece.drops || (back && calm < 1)) return false; // two opposite keys in a wild hurry would make the picture flicker
   for (const y of new Set([piece.y, Math.floor(piece.y / TALL) * TALL])) if (fits(piece.blocks, piece.x + dx, y, piece.z + dz)) { // a piece that has only begun to sink into the next layer goes back up for it
     Object.assign(piece, { x: piece.x + dx, y, z: piece.z + dz });
+    last = [dx, dz].join(); if (back) calm--;
     return moved();
   }
   return false;
@@ -176,7 +181,7 @@ function touch({ from, to, on, tap, swipe }) {
 function hold() { // which way is right, up and far away for this eye, and what the finger points at
   const line = grab.to.map((v, i) => v - grab.from[i]), long = Math.hypot(...line) || 1, [a, b, c] = line.map(v => v / long), flat = Math.hypot(a, c), [fx, fz] = flat > 0.05 ? [a / flat, c / flat] : [0, 1];
   const mid = [piece.x, piece.y / TALL, piece.z].map((v, k) => { const list = piece.blocks.map(o => o[k]); return (v + (Math.min(...list) + Math.max(...list) + 1) / 2) * (k === 1 ? TALL : WIDE); });
-  Object.assign(grab, { id: piece.id, x: piece.x, z: piece.z, age: 0, moved: false, done: [0, 0], mid, right: [fz, 0, -fx], up: [fx * b, -flat, fz * b], ahead: [fx, fz], steep: (b < 0 ? -1 : 1) * Math.max(0.3, Math.abs(b)) });
+  Object.assign(grab, { id: piece.id, x: piece.x, z: piece.z, age: 0, moved: false, done: [0, 0], mid, right: [fz, 0, -fx], up: [fx * b, -flat, fz * b], ahead: [fx, fz], steep: b < -0.3 ? b : Math.max(0.3, b) }); // from the front, up is away too
   grab.start = beside(grab);
 }
 function beside({ from, to, mid }) { // the point of the line of sight that is nearest to the piece
@@ -253,10 +258,15 @@ function block(own, x, y, z, paint) { // the LEDs of one block. The dark line be
     for (let j = 0; j < TALL; j++) paint(x * WIDE + i, y * TALL + j, z * WIDE + k, j);
   }
 }
+function shine(dt) { // what is as deep in the well as the piece shines, the rest steps back. So one sees from the front, at eye level, what it will land on
+  const here = z => (!piece ? 0.4 : piece.blocks.some(b => piece.z + b[2] === z) ? 1 : 0);
+  glow.forEach((v, z) => { glow[z] = v + clamp(here(z) - v, -3 * dt, 3 * dt); });
+}
 function drawWell() {
   const end = SIZE * WIDE - 2;
   for (let i = 0; i <= end; i++) for (const [x, z] of [[i, 0], [i, end], [0, i], [end, i]]) put(x, TOP + HIGH * TALL, z, EDGE, 0.3);
   for (let y = TOP; y < TOP + HIGH * TALL; y++) for (const [x, z] of [[0, 0], [end, 0], [0, end], [end, end]]) put(x, y, z, EDGE, 0.2);
+  if (piece) for (const b of piece.blocks) for (let k = 0; k < WIDE - 1; k++) for (const x of [0, end]) for (const y of [0, TOP + HIGH * TALL]) put(x, y, (piece.z + b[2]) * WIDE + k, KINDS[piece.kind].tint, 0.9); // marks on the edges, as deep as the piece
 }
 function drawStack(level) {
   stack.forEach((row, y) => row.forEach((b, i) => {
@@ -265,7 +275,7 @@ function drawStack(level) {
     let open = true;
     for (let r = 0; r < y; r++) if (at(x, r, z)) open = false;
     const { tint } = KINDS[b.kind], fade = gone?.rows.includes(y) ? 1 - gone.age / FADE : 1;
-    block(own, x, y, z, (a, r, c, j) => put(a, TOP + r - up, c, tint, level * fade * (open ? 0.65 : 0.35) * (j === TALL - 1 ? 0.7 : 1)));
+    block(own, x, y, z, (a, r, c, j) => put(a, TOP + r - up, c, tint, level * fade * (open ? 1 : 0.6) * (0.4 + 0.35 * glow[z]) * (j === TALL - 1 ? 0.7 : 1)));
   }));
 }
 function drawPiece() {
@@ -279,7 +289,7 @@ function drawPiece() {
   }
 }
 function frame(t, dt) {
-  since += dt;
+  since += dt; calm = Math.min(2, calm + 3.5 * dt);
   if (grab) drag(dt);
   if (phase !== 'over') {
     if (piece) { if (phase === 'demo') pilot(dt); else { repeat(dt); if (goal) follow(); } }
@@ -291,6 +301,7 @@ function frame(t, dt) {
     for (const [x, y] of digits(points)) for (let z = 0; z < 3; z++) put(x, y, 7 + z, z ? [1, 0.5, 0] : [1, 0.85, 0.5], z ? 0.7 - z * 0.15 : 1);
     return;
   }
+  shine(dt);
   drawWell();
   drawStack(phase === 'over' ? clamp(1 - since / 1.5) : 1);
   if (piece) drawPiece();
