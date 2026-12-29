@@ -5,7 +5,7 @@
   body { --stage: 42svh; --send: 90px; --peek: 52px; display: flex; flex-direction: column; height: auto; min-height: 100svh; background: var(--side); }
   main { display: contents; }
   .stage { position: sticky; top: 0; z-index: 2; flex: none; height: var(--stage); background: var(--hall); }
-  body:has(main > .bar:not(.send, [hidden])) { --peek: 66px; } /* its first row of buttons */
+  body:has(main > .bar:not(.send, #motion, [hidden])) { --peek: 66px; } /* its first row of buttons */
   button, select, label, input, summary { touch-action: manipulation; } /* two quick taps do not zoom, two fingers still do */
 
   /* the bar for the thumb: one line of text, then the button */
@@ -42,6 +42,7 @@
   .settings input[type=range] { height: 44px; margin: -8px 0 0; }
   input[type=color] { height: 44px; }
   aside summary { padding-block: 11px; }
+  aside > details:not([open]) { margin-block: -8px; }
   .samples button, #boardOff, #boardOn, #midiOff { min-width: 44px; min-height: 44px; }
   #palette button { min-height: 44px; }
   #palette .secret { width: 36px; }
@@ -67,7 +68,18 @@
   .play { --stage: calc(100svh - var(--send) - var(--peek)); }
   .play .stage { position: relative; touch-action: none; } /* a finger that slips off a key does not move the page */
   .play #turn { top: 0; padding-block: 14px; }
-  .flight #pad { grid-template: 'pause up steer . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) calc(.2 * var(--key)) calc(1.5 * var(--key)); }
+  .flight #pad { grid-template: 'pause up . . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) calc(.2 * var(--key)) calc(1.5 * var(--key)); }
+
+  /* steering the Spaceship by moving the phone: the button stands on the picture. While it is on, its words take the place of the arrow keys. Nothing of it lies over the middle, a tap there means something */
+  main > #motion { --edge: calc(50% - 2.35 * var(--key) - 12px); position: absolute; z-index: 2; inset: 0 0 auto; height: var(--stage); padding: 0; border: 0; background: none; pointer-events: none; }
+  #motion .tools { display: contents; }
+  #motion button { position: absolute; pointer-events: auto; }
+  #motionGo { left: 8px; top: 58px; }
+  #motionSwap { left: calc(var(--edge) + var(--key) + 6px); bottom: calc(16px + var(--key)); width: calc(2 * var(--key) + 6px); height: var(--key); padding: 0 6px; }
+  #motionInfo { position: absolute; left: var(--edge); bottom: 6px; width: calc(3.2 * var(--key) + 12px); min-height: calc(var(--key) + 4px); font-size: 12.5px; line-height: 15px; }
+  #motionInfo.bad { left: 8px; top: 108px; bottom: auto; width: 220px; min-height: 0; padding: 8px; background: var(--field); }
+  #motionInfo:empty { display: none; }
+  .flight:has(#motionGo[aria-pressed=true]) #pad [data-key]:not([id]) { display: none; }
 }
 
 @media (max-width: 600px) and (orientation: portrait) {
@@ -104,12 +116,15 @@
   .game :is(canvas#view, #labels) { inset: 0; height: 100%; }
   .game #pad { left: 12px; right: 12px; bottom: 10px; transform: none; pointer-events: none; grid-template: 'pause . . pour up' var(--key) 'left right . . down' var(--key) / var(--key) var(--key) 1fr var(--key) var(--key); }
   .game #pad button { pointer-events: auto; }
-  .flight #pad { grid-template: 'pause up steer . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) 1fr calc(1.7 * var(--key)); }
+  .flight #pad { grid-template: 'pause up . . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) 1fr calc(1.7 * var(--key)); }
+  main > #motion { --edge: 12px; }
+  .flight:has(#motion:not([hidden])) #pad:not([hidden]) ~ #say { top: 108px; }
+  #motionInfo:not(.bad) { width: 214px; }
   .dodge #pad { grid-template: 'pause . again' var(--key) / calc(1.6 * var(--key)) 1fr calc(2.4 * var(--key)); }
   .game #pad:not([hidden]) ~ #say { inset: 66px auto auto 12px; width: 200px; height: auto; font-size: 15px; text-align: left; }
   .dodge #pad:not([hidden]) ~ #say { width: 26vw; font-size: 22px; }
   .play { --send: 57px; --peek: 0px; display: flex; align-items: stretch; }
-  .play:has(main > .bar:not(.send, [hidden])) { --peek: 64px; }
+  .play:has(main > .bar:not(.send, #motion, [hidden])) { --peek: 64px; }
   .play aside { padding-bottom: 20px; }
   .play main > .bar.send { align-self: stretch; grid-template: 'go text stop' 44px / auto 1fr auto; }
   .play .send > div { align-self: center; max-height: 51px; overflow-y: auto; }
