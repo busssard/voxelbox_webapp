@@ -14,7 +14,7 @@ Always the simplest kind that is enough. Most ideas are a or b.
 
 ## a) A pattern
 
-1. Add an entry to `PATTERNS` in `static/patterns.js`, where the tile should stand: the order of the list is the order on the page and of the MIDI buttons. The tile, its small picture, the code window and the speed slider come by themselves.
+1. Add an entry to `PATTERNS` in `static/patterns.js`, with the `group` it belongs to, where the tile should stand: the order of the list is the order on the page and of the MIDI buttons. The tile, its small picture, the code window and the speed slider come by themselves.
 2. Code of more than about 80 lines gets its own file, `` export const NAME = `...`; ``, and an `import` at the top of `patterns.js`, as `fireflies.js` does.
 3. One line in `docs/features.md`.
 4. `node tests/test.mjs` runs every preset of the list: it has to compile, light something and take less than 25 ms per picture. A pattern without rules needs no test of its own.

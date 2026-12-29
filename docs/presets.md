@@ -32,6 +32,7 @@ A checkbox with the id `rainbow` hides the colour picker while it is ticked. `th
 |---|---|
 | `id` | short, never changed again: settings, own code and MIDI layouts of visitors hang on it |
 | `name` | the text on the tile |
+| `group` | the heading the tile belongs to: `'Games'`, `'Interactive'`, `'Geometry'`, `'Text'` or `'Dev'` |
 | `code` | the program as text. Without it the engine needs a program of its own, as for Camera, Microphone, Draw and 3D models |
 | `options` | own settings, see above |
 | `thumb` | how the small picture is made: `options` for it, `still: true` for the first frame, `code` for a version of the code only for the picture |
