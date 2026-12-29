@@ -87,10 +87,17 @@ h1 img { display: block; width: 100%; max-width: 290px; filter: drop-shadow(0 0 
 #skinRow { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: -12px 0 -8px; color: var(--soft); font-size: 15px; }
 #skin { margin: 0; padding: 2px 6px; }
 #toApplets { display: none; } /* only on phones, see phone.css */
-#patterns { display: grid; gap: 7px; }
-#patterns [role=group] { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 6px; }
+#patterns { display: grid; gap: 4px; }
+#patterns summary { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--round); background: rgb(162 75 255 / .13); list-style: none; }
+#patterns summary::-webkit-details-marker { display: none; }
+#patterns summary::before { content: ''; flex: none; width: 7px; height: 7px; border: solid var(--soft); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+#patterns [open] > summary::before { transform: rotate(45deg); }
+#patterns summary:hover { background: rgb(162 75 255 / .26); }
+#patterns summary span { margin-left: auto; color: var(--soft); font-size: 15px; font-weight: 400; text-align: right; }
+#patterns .now > summary span { color: var(--text); }
+#patterns [role=group] { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 6px; padding: 6px 0 10px; }
 #patterns h2, #board h2, dialog h2 { background: var(--title); background-clip: text; color: transparent; width: fit-content; }
-#patterns h2 { grid-column: 1 / -1; font-size: 15px; line-height: 1.2; }
+#patterns h2 { font-size: 18px; line-height: 1.2; }
 #patterns button { background: none; border: 1.5px solid transparent; display: flex; align-items: center; gap: 10px; padding: 3px 6px; text-align: left; line-height: 1.15; }
 #patterns button:hover:not([aria-checked=true]) { background: rgb(162 75 255 / .22); }
 #patterns button[aria-checked=true] { --fill: #3b1670; box-shadow: 0 0 16px rgb(162 75 255 / .5); }

@@ -103,27 +103,43 @@ function reveal() { // the sliders of a pattern are below the list. If the sideb
   const side = $('options').closest('aside'), box = $('options').parentElement.getBoundingClientRect(), frame = side.getBoundingClientRect();
   if (box.bottom > frame.bottom) side.scrollTop += Math.min(box.bottom - frame.bottom + 20, box.top - frame.top);
 }
-const tiles = new Map(); // the button of each preset
-for (const [name, list] of TILES) {
-  const group = document.createElement('div'), title = document.createElement('h2');
+const tiles = new Map(), shelves = new Map(); // the button of each preset, and the group it stands in
+for (const [name, list] of TILES) { // folded, because there are so many. Opening one closes the others
+  const shelf = document.createElement('details'), head = document.createElement('summary'), title = document.createElement('h2'), group = document.createElement('div');
+  shelf.name = 'applets';
   title.textContent = name;
   title.id = 'group' + name;
   group.setAttribute('role', 'group');
   group.setAttribute('aria-labelledby', title.id);
-  group.append(title, ...list.map(p => {
+  head.append(title, document.createElement('span')); // the span: how many there are, or which of them runs
+  group.append(...list.map(p => {
     const b = document.createElement('button');
     b.dataset.id = p.id;
     b.setAttribute('role', 'radio');
     const c = document.createElement('canvas');
     c.width = c.height = 20;
     b.append(c, p.name);
-    b.onclick = () => { settings.pattern = p.id; choose(true); reveal(); };
-    tiles.set(p.id, b);
+    b.onclick = () => { settings.pattern = p.id; choose(true); fold(); reveal(); };
+    tiles.set(p.id, b); shelves.set(p.id, shelf);
     return b;
   }));
-  $('patterns').append(group);
+  shelf.append(head, group);
+  $('patterns').append(shelf);
 }
-const mark = id => { for (const [own, b] of tiles) b.setAttribute('aria-checked', own === id); };
+const headOf = id => shelves.get(id).querySelector('summary');
+function mark(id) {
+  for (const [own, b] of tiles) b.setAttribute('aria-checked', own === id);
+  for (const shelf of $('patterns').children) {
+    const here = shelf === shelves.get(id);
+    shelf.classList.toggle('now', here);
+    shelf.querySelector('summary span').textContent = here ? PATTERNS.find(p => p.id === id).name : shelf.querySelectorAll('button').length;
+  }
+}
+function fold() { // after a choice. The keyboard goes on at the heading of the group
+  const inside = $('patterns').contains(document.activeElement);
+  for (const shelf of $('patterns').children) shelf.open = false;
+  if (inside) headOf(settings.pattern).focus({ preventScroll: true });
+}
 
 // A computer shows the tiles first and the controls below them, a phone the controls first and the tiles at the end.
 // The elements themselves move, so that keyboards and screen readers go through them as the eye does.
@@ -142,7 +158,7 @@ arrange();
 PHONE.addEventListener('change', arrange);
 $('toApplets').onclick = () => {
   $('patterns').scrollIntoView({ behavior: CALM.matches ? 'instant' : 'smooth' });
-  tiles.get(settings.pattern).focus({ preventScroll: true });
+  headOf(settings.pattern).focus({ preventScroll: true });
 };
 const forLife = p => p.id === 'life' && optionsOf(p).start === 'mine' && codeOf(p).includes("'mine'"); // the visitor draws the first cells
 function stand(p) { // the camera
@@ -244,7 +260,7 @@ function letGo(key) {
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
 const EXTRA = ['boost', 'laser'];
 const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || (current().id === 'dodge' && e.key === ' ' && 'start') || (current().act && e.key === ' ' && 'space') || KEYS[e.key?.toLowerCase()]);
-const ownsSpace = e => sandbox.ownsSpace(e.target) || e.target.dataset.id === settings.pattern; // on the tile of the running game it would only start again
+const ownsSpace = e => sandbox.ownsSpace(e.target) || e.target.dataset.id === settings.pattern || e.target.matches('#patterns summary'); // on the tile of the running game it would only start again, on its heading only open the group
 function setPause(on) {
   paused = on;
   document.body.classList.toggle('paused', on);
