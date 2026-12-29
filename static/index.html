@@ -39,6 +39,7 @@
       <button data-key="right" aria-label="Turn right" aria-keyshortcuts="ArrowRight D">▲</button>
       <button data-key="laser" id="laser" aria-keyshortcuts="Space" title="Space" hidden>Laser</button>
       <button data-key="start" id="again" aria-keyshortcuts="Space" title="Space" hidden>Start</button>
+      <button data-key="space" id="act" aria-keyshortcuts="Space" title="Space" hidden></button>
       <button data-key="boost" id="boost" title="Shift, held down" hidden>Boost</button>
     </div>
     <div id="halves" hidden><p id="half1"></p><p id="half2"></p></div>
@@ -123,6 +124,7 @@
   <div id="micBox" class="settings" hidden>
     <button id="micGo" class="quiet wide">Start microphone</button>
     <p id="micInfo" role="status"></p>
+    <label id="micRow" hidden>Microphone <select id="micWhich"></select></label>
     <p class="hint">The sound stays on this device and is not saved. Only the colours of the LEDs go to the cube, when you press send.</p>
   </div>
   <div id="modelBox" class="settings">

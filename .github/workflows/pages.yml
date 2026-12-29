@@ -28,7 +28,7 @@ jobs:
       - run: python3 -B tests/test_status.py
       - name: the other tests, four at a time
         run: |
-          printf '%s\n' online messenger python pong skins sandbox rocks tilt camera pose midi draw mic | xargs -P 4 -I{} sh -c 'if node tests/{}.mjs > {}.log 2>&1; then echo "{}: $(tail -1 {}.log)"; else cat {}.log; echo "{} FAILED"; exit 1; fi'
+          printf '%s\n' online messenger python pong skins sandbox rocks tilt camera pose midi draw mic animals | xargs -P 4 -I{} sh -c 'if node tests/{}.mjs > {}.log 2>&1; then echo "{}: $(tail -1 {}.log)"; else cat {}.log; echo "{} FAILED"; exit 1; fi'
       - run: node scripts/get-camera-files.mjs # models and runtimes of the camera, checked against their checksums
       - run: cp server.py static/
       - uses: actions/configure-pages@v5

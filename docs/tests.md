@@ -13,6 +13,7 @@ node tests/send.mjs    # sending straight to the box, with a fake box that has t
 node tests/fireflies.mjs # Fireflies: every step as in the Python program it comes from, who sees whom, the delay, the walk, colours, time per picture
 node tests/rocks.mjs   # Spaceship: always a way through, hits, rings, boost, laser, no flicker, colours
 node tests/tilt.mjs    # steering the Spaceship by moving the phone: directions, the middle, trembling hands, no jumps, the delay
+node tests/animals.mjs # Fish tank and Rubber ducks: everybody stays whole and inside, fish eat, come and hide, the water keeps its amount, ducks come up again, nothing jumps, no flashes
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/skins.mjs   # every skin has its files, the address wins, the main colours can be read

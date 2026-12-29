@@ -2,6 +2,8 @@ import { EXAMPLES } from './examples.js';
 import { ROCKS } from './rocks.js';
 import { DODGE } from './dodge.js';
 import { FIREFLIES } from './fireflies.js';
+import { FISHTANK } from './fishtank.js';
+import { BATHTUB } from './bathtub.js';
 
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
@@ -14,6 +16,7 @@ import { FIREFLIES } from './fireflies.js';
 // letters(text, high) draws any text, 20 LEDs high or less: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
 // pages(text, most) draws a whole text in rows, as large as it fits on one side but not higher than most: a list of { high, at }.
 // person makes the figure of the camera from the directions of its limbs, see pose.js: build(directions), stand(joints, scale, x), fill(joints, scale, put).
+// touch({ from, to, on, tap }) is optional and gets a finger or the mouse on the box: where its line of sight goes in and out, see touch.js. act: 'Food' gives the preset a big key with this name, it sends key('space').
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 // group is the heading above its tile, one of GROUPS. The page shows the groups in this order, and the tiles of a group in the order of this list.
 export const GROUPS = ['Games', 'Interactive', 'Geometry', 'Text', 'Dev'];
@@ -437,6 +440,14 @@ function voxel(x, y, z) { return world.voxel(x, y, z); }
 function hear(message) { world.hear(message); }
 function key(name) { world.key(name); }
 function release(name) { world.release(name); }` },
+  { id: 'fishtank', name: 'Fish tank', group: 'Interactive', act: 'Food', view: { yaw: 0.32, pitch: 0.16, dist: 46 }, thumb: { options: { light: 'day', fish: 1 } }, options: [
+    { id: 'fish', type: 'slider', label: 'How many fish', min: 3, max: 20, default: 13 },
+    { id: 'light', type: 'choice', label: 'Light', choices: [['turns', 'Day and night in turn'], ['day', 'Day'], ['night', 'Night']], default: 'turns' },
+  ], code: FISHTANK },
+  { id: 'bathtub', name: 'Rubber ducks', group: 'Interactive', act: 'Splash', view: { yaw: 0.4, pitch: 0.3, dist: 47 }, thumb: { options: { ducks: 1, foam: false } }, options: [
+    { id: 'ducks', type: 'slider', label: 'How many ducks', min: 1, max: 5, default: 3 },
+    { id: 'foam', label: 'Foam and soap bubbles', default: true },
+  ], code: BATHTUB },
   { id: 'life', name: 'Game of life', group: 'Interactive', thumb: { options: { start: 'cloud' } }, options: [
     { id: 'rule', type: 'choice', label: 'Rule', choices: [['sparks', 'Sparks, short and wild'], ['blocks', 'Blocks, closest to the original'], ['embers', 'Embers, glow for longer'], ['coral', 'Coral, leaves shapes behind']], default: 'embers' },
     { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All four in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders'], ['layer', 'Only the first layer'], ['mine', 'My drawing']], default: 'turns' },

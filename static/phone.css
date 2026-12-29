@@ -86,7 +86,7 @@
   /* keys that are not a game: one row, and the settings stay in sight */
   .game:not(.play) { --key: 50px; --row: calc(var(--key) + 18px); --stage: calc(36svh + var(--row)); }
   .game:not(.play) #pad { bottom: 8px; grid-template: 'pause left up down right' var(--key) / var(--key) var(--key) var(--key) var(--key) var(--key); }
-  .sandbox.game #pad { grid-template: 'pause left up down right pour' var(--key) / var(--key) var(--key) var(--key) var(--key) var(--key) var(--key); gap: 5px; }
+  .game:is(.sandbox, .acts) #pad { grid-template: 'pause left up down right pour' var(--key) / var(--key) var(--key) var(--key) var(--key) var(--key) var(--key); gap: 5px; }
 
   /* Draw: picture, drawing area, tools and the button on one screen. The sign on the picture says what the box does, so the bar has no text, unless something is wrong */
   .drawing { --send: 64px; --tools: 158px; --pad: min(100vw - 16px, max(250px, 75svh - var(--send) - var(--tools))); --stage: calc(100svh - var(--send) - var(--tools) - var(--pad)); }
