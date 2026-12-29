@@ -208,11 +208,13 @@ function sign(rows, x, y, c, l) { // a small picture on the front
 }
 function draw(dt, t) {
   light.fill(0);
-  for (const b of blocks) {
+  for (const b of [...blocks].sort((a, b) => a.red - b.red)) { // the red ones last
     const near = clamp((b.y + b.h + LEAD * b.v) / (9 + LEAD * b.v)), dim = b.done ? 0.25 : 1, tint = b.red ? RED : YELLOW;
     for (let x = b.x; x < b.x + b.w; x++) for (let z = b.z; z < b.z + b.d; z++) {
       const side = x === b.x || x === b.x + b.w - 1, end = z === b.z || z === b.z + b.d - 1;
-      put(x, 19, z, tint, (side || end ? 0.55 + 0.45 * near : 0.6 * near) * dim); // the mark on the floor fills up until the block is there
+      const mark = (side || end ? 0.55 + 0.45 * near : 0.6 * near) * dim, o = (x + 380 + z * 400) * 3; // on the floor. It fills up until the block is there
+      if (b.red && mark > 0.3) light.fill(0, o, o + 3); // where a yellow one comes down too, one still sees the red
+      put(x, 19, z, tint, mark);
       for (let y = Math.max(0, Math.floor(b.y)); y <= Math.min(19, Math.ceil(b.y + b.h - 1)); y++) {
         const cover = Math.min(1, y - b.y + 1, b.y + b.h - y), flat = y - b.y < 1 || b.y + b.h - y < 2, edges = side + end + flat;
         put(x, y, z, tint, cover * dim * (edges > 1 ? 1 : !edges ? 0 : b.red ? 0.3 : 0.75)); // a red one is a frame, a yellow one is full

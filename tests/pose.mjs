@@ -275,6 +275,8 @@ const drop = (game, x, y, w = 4, v = 6, red = true, z = 8, d = 4) => { const b =
   const early = empty(0); early.set('next', 0); run(early, 0.1, 0); const [first] = early.now.blocks, wait = (-first.y - first.h) / first.v + 0.1, lone = empty(0), b = drop(lone, 14, -6, 5, 6, true, 13, 4); run(lone, 0.05, 0);
   const marks = []; for (let i = 0; i < 400; i++) if (lone.light[(i % 20 + 380 + Math.floor(i / 20) * 400) * 3] > 0.45 && i % 20 > 12) marks.push([i % 20, Math.floor(i / 20)]);
   check('the mark on the floor is there before the block, as wide and as deep as it is', wait > 0.7 && marks.length === 14 && marks.every(([x, z]) => x >= b.x && x < b.x + 5 && z >= b.z && z < b.z + 4), `${wait.toFixed(1)} seconds before, its outline has ${marks.length} LEDs`);
+  drop(lone, 13, -4, 7, 6, false, 13, 6); run(lone, 0.05, 0); const under = marks.map(([x, z]) => lone.light[(x + 380 + z * 400) * 3 + 1]);
+  check('a red mark also shows under a yellow one', Math.max(...under) < 0.1);
   const ring = red => { const g = empty(0); if (red) drop(g, 8, -3); run(g, 0.1, 0); let white = 0; for (let i = 7; i < 13; i++) for (const z of [7, 8, 11, 12]) white += Math.min(...g.light.subarray((i + 380 + z * 400) * 3, (i + 380 + z * 400) * 3 + 3)) > 0.95; return white; };
   check('the ring around the feet turns white when something comes down there', ring(true) > 6 && ring(false) === 0, `${ring(true)} white LEDs`);
 
