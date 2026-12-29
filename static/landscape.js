@@ -80,7 +80,5 @@ export function createWorld(gl, program, line, buffer) {
     for (let i = 0; i < 4; i++) k[12 + i] += m[8 + i] * slide;
     gl.uniformMatrix4fv(line.m, false, k);
     draw(floorB, gl.LINES);
-    gl.depthFunc(gl.LESS);
-    gl.clear(gl.DEPTH_BUFFER_BIT); // the box always stands in front
   };
 }

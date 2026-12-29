@@ -4,6 +4,8 @@
   const SKINS = {
     eighties: { name: 'Eighties' }, // app.css itself
     matrix: { name: 'Matrix', world: './skins/matrix.js' },
+    win98: { name: 'Windows 98 style', world: './skins/win98.js' },
+    circuit: { name: 'Circuit board', world: './skins/circuit.js' },
   };
   const root = document.documentElement;
   const kept = () => { try { return localStorage.getItem('skin'); } catch { return null; } };
@@ -18,7 +20,7 @@
   const style = id => new Promise((done, failed) => {
     const href = `skins/${id}.css`;
     if (id === 'eighties' || document.querySelector(`link[href="${href}"]`)) return done();
-    document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: done, onerror: e => { e.target.remove(); failed(e); } }));
+    document.querySelector('link[rel=stylesheet]').before(Object.assign(document.createElement('link'), { rel: 'stylesheet', href, onload: done, onerror: e => { e.target.remove(); failed(e); } })); // where the first one is written too
   });
   async function wear(id, view) {
     worn = id;

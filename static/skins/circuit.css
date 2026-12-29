@@ -1,0 +1,66 @@
+/* Circuit board: the page is the board that drives the box. White as the boards for lamps are, because white throws the light back,
+   with black print, gold pads, a chip for whatever is chosen, and gold fingers where the data leaves for the box. */
+@font-face { font-family: RoutedGothic; src: url(../fonts/RoutedGothic.woff2); }
+@font-face { font-family: One; src: url(../fonts/NationalPark-1.woff2); unicode-range: U+31; } /* its own 1 is a bare stroke and looks like an I */
+:root[data-skin=circuit] {
+  --font: One, RoutedGothic, sans-serif; --round: 4px;
+  --hall: #f1f3f1; --panel: #f1f3f1; --raised: #dde1dd; --text: #17191b; --soft: #54595c;
+  --truss: #755200; --stop: #b01c14; --line: #17191b; --pink: #17191b; --violet: #17191b;
+  --chip: #1f2123; --gold: #dcae48; --copper: #a67a1f;
+  --sunset: linear-gradient(#ecc969, #d3a03a); --neon: linear-gradient(#17191b 0 0); --title: linear-gradient(#17191b 0 0);
+  --ink: #17191b; --box: #fff; --box-over: #f3dc9c; --field: #fff; --tile: linear-gradient(#1f2123 0 0); --keys: linear-gradient(#34373a 0 0);
+  --halo: inset 0 0 0 6px var(--gold), inset 0 0 90px 10px rgb(220 174 72 / .4);
+  --bar: repeating-linear-gradient(90deg, var(--gold) 0 9px, transparent 9px 14px) 0 0 / 100% 9px no-repeat #f1f3f1;
+  --side: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='350' height='800' fill='none' stroke='%23e2e6e2' stroke-width='4'%3E%3Cpath d='M335 0v210l-60 60v440M322 0v204l-60 60v300L152 674v66M309 0v198L120 387v313M296 0v192L24 464v252M283 0v186L20 449'/%3E%3Cg fill='%23f1f3f1'%3E%3Ccircle cx='275' cy='712' r='6'/%3E%3Ccircle cx='152' cy='742' r='6'/%3E%3Ccircle cx='120' cy='702' r='6'/%3E%3Ccircle cx='24' cy='718' r='6'/%3E%3Ccircle cx='12' cy='457' r='6'/%3E%3C/g%3E%3C/svg%3E") 0 0 no-repeat #f1f3f1;
+  color-scheme: light;
+
+  h1 img { filter: brightness(0) opacity(.9); }
+  aside { border: 0; border-left: 1.5px solid var(--line); }
+  main > .bar, main > .bar ~ .bar { border: 0; background: var(--bar); padding-top: 23px; }
+  .bar:not([hidden]) ~ .send { background: #f1f3f1; padding-top: 14px; }
+
+  /* the picture is dark in every skin, so text on it is light */
+  .stage { --text: #f4f5f2; --soft: #c9cdc9; --truss: #ffd56b; --stop: #ff8f86; --hall: #0b0c0e; --field: #0b0c0e; --line: #dcae48; color: var(--text); background: #0b0c0e; }
+  .stage > button, .stage > #queue { --text: #17191b; --field: #fff; --truss: #755200; color: var(--text); }
+  .stage > button:focus-visible, #pad button:focus-visible { outline-color: #ffd56b; }
+
+  #air, #turn { box-shadow: 0 0 0 3px #0b0c0e; }
+
+  /* pads */
+  #send:not(.live, :disabled), #duelGo:not(.quiet) { box-shadow: 0 0 0 3px #f1f3f1, 0 0 0 4.5px var(--line); }
+  #send:disabled { box-shadow: 0 0 0 1.5px var(--soft); }
+  #send.live { background: radial-gradient(circle at 15px 50%, #57f08a 4px, transparent 4.8px) var(--chip); color: #fff; box-shadow: none; }
+
+  #patterns canvas { background-color: var(--chip); }
+
+  /* chosen: a chip with pins above and below */
+  #patterns button { border: 0 solid transparent; border-width: 5px 1.5px; padding: 4px 6px; }
+  #patterns button[aria-checked=true] { color: #fff; box-shadow: none; background: linear-gradient(var(--chip) 0 0) padding-box, repeating-linear-gradient(90deg, transparent 0 6px, #a9adb0 6px 11px) 0 0 / 100% 100% border-box; }
+  #patterns button:hover:not([aria-checked=true]) { background: var(--box-over) padding-box; }
+  #patterns [data-id=model] canvas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52' fill='none' stroke='%23dcae48' stroke-width='2'%3E%3Cpath d='M26 9l15 8.5v17L26 43l-15-8.5v-17zM11 17.5L26 26l15-8.5M26 26v17'/%3E%3Cg fill='%231f2123'%3E%3Ccircle cx='26' cy='9' r='3'/%3E%3Ccircle cx='41' cy='17.5' r='3'/%3E%3Ccircle cx='41' cy='34.5' r='3'/%3E%3Ccircle cx='26' cy='43' r='3'/%3E%3Ccircle cx='11' cy='34.5' r='3'/%3E%3Ccircle cx='11' cy='17.5' r='3'/%3E%3Ccircle cx='26' cy='26' r='3'/%3E%3C/g%3E%3C/svg%3E"); }
+  #patterns [data-id=script] canvas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52' fill='none' stroke='%23dcae48' stroke-width='3'%3E%3Cpath d='M4 26h12l8-9h14M16 26l8 9h14'/%3E%3Cg fill='%231f2123'%3E%3Ccircle cx='41' cy='17' r='4'/%3E%3Ccircle cx='41' cy='35' r='4'/%3E%3C/g%3E%3C/svg%3E"); }
+
+  /* a line with a drilled hole */
+  input[type=range]::-webkit-slider-runnable-track { background: var(--copper); }
+  input[type=range]::-moz-range-track { background: var(--copper); }
+  input[type=range]::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -8px; background: radial-gradient(circle, #17191b 3.5px, var(--gold) 4.2px); box-shadow: 0 0 0 1.5px var(--copper); }
+  input[type=range]::-moz-range-thumb { width: 20px; height: 20px; background: radial-gradient(circle, #17191b 3.5px, var(--gold) 4.2px); box-shadow: 0 0 0 1.5px var(--copper); }
+  input[type=checkbox]:checked { border-color: var(--line); }
+  input[type=color] { border: 1.5px solid var(--line); background: #fff; }
+  #handle { background: #ffd84a; box-shadow: 0 0 0 3px #0b0c0e, 0 0 0 4.5px #ffd84a; } /* the text calls it the yellow handle */
+  #pad :is(#pause, #pour) { background: #34373a; }
+
+  #palette svg { padding: 2px; border-radius: 3px; background: var(--chip); }
+  #board .me { background: #f3dc9c; box-shadow: inset 3px 0 var(--copper); }
+  .codewindow .lines { background: #e8ebe8; color: var(--soft); }
+  .codewindow pre.wrong { background-image: linear-gradient(#ffd9d6 0 0); }
+  .c-comment { color: #5a6063; } .c-text { color: #1b6a35; } .c-number { color: #0a5a8c; } .c-word { color: #9c1458; } .c-call { color: #755200; }
+  dialog { --hole: #1f2123 4px, var(--gold) 5px 8px, transparent 9px; /* one in every corner */
+    padding: 34px; border: 1.5px solid var(--line); border-radius: 10px; box-shadow: none;
+    background: radial-gradient(circle at 16px 16px, var(--hole)), radial-gradient(circle at calc(100% - 16px) 16px, var(--hole)), radial-gradient(circle at 16px calc(100% - 16px), var(--hole)), radial-gradient(circle at calc(100% - 16px) calc(100% - 16px), var(--hole)), #f1f3f1; }
+  dialog::backdrop { background: rgb(11 12 14 / .78); }
+  dialog code { background: #fff; }
+  body.drop::after { background: rgb(11 12 14 / .85); color: #fff; box-shadow: inset 0 0 0 6px var(--gold); }
+
+  @media (max-width: 820px) { aside { border: 0; } }
+}
