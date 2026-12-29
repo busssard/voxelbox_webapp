@@ -1,6 +1,6 @@
 // Other people: the queue for the box in the corner of the picture, the players and the leaderboards of the games, and who looks for an opponent in Pong. online.js talks to the servers.
 // It connects when the page opens, unless the visitor switched it off.
-import { connect, cleanName, newSecret, BOARDS } from './online.js';
+import { connect, cleanName, newSecret, seconds, BOARDS } from './online.js';
 
 const GAMES = { snake: 'Snake', rocks: 'Spaceship', dodge: 'Block dodge', bricks: 'Brick breaker' }; // presets with a leaderboard. Snake has two, the others one that is named like the preset
 const TITLES = { walls: ' with walls', open: ' without walls', rocks: '', dodge: '', bricks: '' }, UNITS = { walls: 'eaten', open: 'eaten', rocks: 'points', dodge: 'points', bricks: 'points' };
@@ -27,10 +27,11 @@ export function createBoard($, store) {
     put('queueCount', !ready || real === undefined ? '?' : String(Math.max(0, real - 1)));
     put('queuePlace', !ready ? 'waiting, connecting' : real === undefined ? 'waiting, no news' : real ? 'waiting, 1 on the box' : 'waiting, the box is free');
     put('queueOurs', link?.state === 'ready' ? `${counted.sending} via this page` : ''); // everyone who sends from this page, also from other devices, oneself included
-    if (!link) return;
+    if (!link) return put('waits', '');
     const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), looking = link.looking(), four = link.lookingFour();
     put('boardPong', state !== 'ready' || !looking ? '' : `${looking === 1 ? '1 person is' : `${looking} people are`} looking for an opponent in Pong`);
     put('boardFour', state !== 'ready' || !four ? '' : `${four === 1 ? '1 person is' : `${four} people are`} looking for a game of four in Pong`);
+    put('waits', state !== 'ready' || !(looking + four) ? '' : `${looking + four === 1 ? '1 person is' : `${looking + four} people are`} waiting in Pong. Play`); // on the picture, for whoever looks at something else
     put('boardPlayers', state !== 'ready' ? '' : !playing ? 'Nobody else is playing right now'
       : playing === 1 ? `1 other person is playing${onBox ? ', on the real box' : ''}`
         : `${playing} others are playing${onBox ? `, ${onBox === 1 ? 'one' : onBox} of them on the real box` : ''}`);
@@ -116,7 +117,7 @@ export function createBoard($, store) {
       now = { ...values, game: values.game in GAMES ? values.game : '' };
       if (now.game !== old.game) late = true;
       if (now.game && (late || now.wrap !== old.wrap)) shown = boardOf(now.wrap || (game && !game.over && game.used.wrap));
-      since = now.live ? since || Math.floor(Date.now() / 1000) : 0;
+      since = now.live ? since || seconds() : 0;
       follow();
     },
     box(says) { // null without an answer from the box

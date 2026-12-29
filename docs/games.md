@@ -85,15 +85,23 @@ Everybody begins as the host of a group of one and invites others over the relay
 
 ## Pong against someone else
 
+**Steering.** The arrow keys or W A S D, or a finger or the mouse on the box: the paddle goes to where one points, 1.5 times as fast as with keys, but it never jumps. Beside the box a finger turns the view as always.
+
 "Look for an opponent" is the only press. Whoever waits is paired with somebody else who waits, both see 3, 2, 1, and the game begins. Each player sees the box from behind the own paddle, orange in front, blue at the back.
 
 **How two people find each other.** Everybody who looks says so on the relays every 8 seconds, with a new key for every search. The one with the smaller key invites, the other one says yes or no, and from then on both refuse everybody else. The one who invited confirms with an offer of a direct connection, the other one answers. When the connection is open, both say the number of the game to each other, and only then it starts. If a step takes too long (6 to 10 seconds), both go on looking.
 
+**Nobody waits in vain.** Everybody with another applet open sees "1 person is waiting in Pong. Play" on the picture (`#waits`), one press leads into the search. Whoever looks for one opponent while only somebody for a game of four is there gets the button "Join the game of four". An opponent who does not answer, leaves before the start or does not come to the page does not end the search, it goes on by itself. It also goes on in a hidden page, with a timer in a worker, because browsers slow down the timers of hidden pages. The title of the page then says "Opponent found".
+
+**Wrong clocks.** Relays and other pages refuse what is more than a minute old. So the page asks its own server for the time when it connects (`setClock()` in `online.js`), and corrects its messages if its clock is more than 3 seconds off.
+
 **The game** runs over a direct connection (WebRTC). The one who invited is the host and calculates everything, the other one sends only the paddle, 30 times per second. The guest sees the ball as far ahead as the own paddle needs to get to the host and back, so the delay does not cost the guest the ball. Everything from the other side is checked for type and range, and only 60 messages per second are read.
+
+**Without a direct connection** the game goes over the relays (`static/relayed.js`): if the direct one is not there 5 seconds after both have agreed, or breaks during a game for 2.5 seconds. Both change over as soon as one of them does. Each player sends 8 messages per second instead of 30, each one to two of the five relays in turn, so about 3 per second and relay. They are sealed like the messages of the search. In the tests, with 80 to 250 ms each way and one of twenty messages lost, the ball hardly jumps for the guest, and the paddle of the other one is about one LED behind. Signing a message takes about 6 ms on a laptop, that is why there are not more.
 
 **What others can see**
 
-* Relays: that somebody looks for an opponent, and that two one time keys exchange about five short messages. The messages are sealed for the two players (ECDH on secp256k1, then AES-GCM), so the network addresses in them cannot be read by others. The keys do not lead to the name on the leaderboard.
+* Relays: that somebody looks for an opponent, and that two one time keys exchange about five short messages, or 16 per second during a game without a direct connection. The messages are sealed for the two players (ECDH on secp256k1, then AES-GCM), so the network addresses in them cannot be read by others. The keys do not lead to the name on the leaderboard.
 * The opponent can learn your IP address, and you theirs. The page says so next to the button.
 * Two STUN servers, `stun.cloudflare.com:3478` and `stun.l.google.com:19302`, tell the browser its own public address. They see that address and nothing of the game. They are the list `STUN` in `static/peer.js`.
 
@@ -101,13 +109,13 @@ Everybody begins as the host of a group of one and invites others over the relay
 
 **What does not work**
 
-* There is no relay server (TURN) for the game itself. Two players behind strict networks, often mobile ones or company networks, cannot connect. The page says so after 15 seconds. Another network usually helps.
-* Browsers hide local addresses behind names that only work inside one network. In a guest WLAN that keeps its visitors apart, two players next to each other may not connect.
-* The page has to stay in front. If it is hidden, the game waits 20 seconds and then ends. Two tabs of one window can therefore not play against each other, two windows can.
+* There is no server of our own (TURN) that passes on the game. Two players behind strict networks, often mobile ones, company networks or a guest WLAN that keeps its visitors apart, play over the relays, a little less smoothly. If the relays refuse that many messages, the game ends after 5 seconds of silence.
+* A game of four needs direct connections, it does not go over the relays: the host would have to sign 24 messages per second.
+* During a game the page has to stay in front. If it is hidden, the game waits 20 seconds and then ends. Two tabs of one window can therefore not play against each other, two windows can.
 * The host could cheat, because it calculates the game. Pong has no leaderboard.
 * Changes to the Pong code count only against the computer. Two players always use the original, so that both have the same rules.
 
-`static/pair.js` is the pairing without any network, `static/peer.js` the direct connection and the check of its messages, `static/pong.js` the bar below the picture. A preset talks to the other player with `tell(data)` and `hear(data)`.
+`static/pair.js` is the pairing without any network, `static/peer.js` the direct connection and the check of its messages, `static/relayed.js` the way over the relays, `static/pong.js` the bar below the picture. A preset talks to the other player with `tell(data)` and `hear(data)`.
 
 ## Rules of the Game of life
 

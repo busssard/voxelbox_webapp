@@ -23,6 +23,8 @@ canvas#view:active { cursor: grabbing; }
 #labels { position: absolute; inset: 0; pointer-events: none; font-weight: 600; }
 #labels span { position: absolute; left: 0; top: 0; white-space: nowrap; }
 #front { position: absolute; right: 16px; top: 16px; }
+#waits { position: absolute; z-index: 1; left: 16px; top: 78px; }
+:is(.play, .drawing) #waits { display: none; } /* they are busy, and Pong shows it in its bar */
 #full { position: absolute; right: 16px; top: 58px; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
 #full::before, #full::after { display: none; }
 #full svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }

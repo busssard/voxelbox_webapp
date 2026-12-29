@@ -26,7 +26,7 @@ export function readCall(m) { // null if anything about it is wrong
 }
 
 // me: the own key. look(on) and call(to, message) send. describe(offer) gives a promise of the own offer, or of the answer to an offer.
-// found({ host, game, sdp }) is called once both have confirmed, sdp is the answer for the host. gone() if the other one takes it back after that.
+// found({ host, partner, game, sdp }) is called once both have confirmed, sdp is the answer for the host. gone() if the other one takes it back after that.
 export function createPairing({ me, look, call, describe, found, gone, newGame, now = 0, random = Math.random }) {
   const others = new Map(), silent = new Map(); // who is looking, when that was heard and whether they are free as far as known; who did not answer how often
   let time = now, step = 'look', partner = '', game = '', last = null, since = 0, said = 0, next = 0, over = false; // next: when to say again that I am looking
@@ -61,7 +61,7 @@ export function createPairing({ me, look, call, describe, found, gone, newGame, 
     go(to, { type, sdp });
     if (type === 'answer') finish({ host: false });
   }
-  function finish(result) { over = true; look(false); found({ ...result, game }); }
+  function finish(result) { over = true; look(false); found({ ...result, partner, game }); }
 
   announce();
   return {
