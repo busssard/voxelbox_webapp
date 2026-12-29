@@ -76,7 +76,7 @@ Sorted by what has to happen. Constants and functions are named, because line nu
 
 | Place | Assumes | What to do |
 |---|---|---|
-| `static/patterns.js`, `rocks.js`, `dodge.js`, `fireflies.js`, `fishtank.js`, `bathtub.js`, `water.js` | everything, more than 300 numbers | see the table above |
+| `static/patterns.js`, `rocks.js`, `dodge.js`, `fireflies.js`, `fishtank.js`, `bathtub.js`, `cage.js`, `water.js` | everything, more than 300 numbers | see the table above |
 | `static/engine.js`, `digits()` | 20 wide, 3 x 3 LEDs per dot, begins in row 2 | bigger dots |
 | `static/engine.js`, `modelProgram()` | `i / 400`, rainbow over 22 LEDs | N |
 | `static/engine.js`, `flatten()` and `static/app.js`, `drawThumb()`, tile `canvas` | small pictures of 20 x 20 | N, or keep 20 and take the brightest of each block |

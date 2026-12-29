@@ -36,14 +36,17 @@ const far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 const turned = (a, b) => Math.abs(((a - b) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
 
 // A flash is a change of a tenth of the full brightness and back. More than three per second on a quarter of the picture could cause a seizure (WCAG 2.3.1). Seen from three sides.
+const SHINE = [0.2126, 0.7152, 0.0722].map(share => Float32Array.from({ length: 1025 }, (_, i) => share * (BRIGHT * i / 1024) ** LINEAR)); // how bright each colour looks
 function flashes() {
-  const eyes = [(x, y) => x + y * 20, (x, y, z) => z + y * 20, (x, y, z) => x + z * 20].map(cell => ({ cell, low: new Float32Array(400).fill(9), high: new Float32Array(400).fill(-9), way: new Int8Array(400), turns: Array.from({ length: 400 }, () => []), shine: new Float32Array(400) }));
+  const eyes = [0, 1, 2].map(() => ({ low: new Float32Array(400).fill(9), high: new Float32Array(400).fill(-9), way: new Int8Array(400), turns: Array.from({ length: 400 }, () => []), shine: new Float32Array(400) }));
   const f = { worst: 0, look(light, t) {
     for (const e of eyes) e.shine.fill(0);
     for (let i = 0; i < 8000; i++) {
       let v = 0;
-      for (let k = 0; k < 3; k++) if (light[i * 3 + k] > 0) v += [0.2126, 0.7152, 0.0722][k] * (BRIGHT * light[i * 3 + k]) ** LINEAR;
-      if (v) for (const e of eyes) e.shine[e.cell(i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400))] += v;
+      for (let k = 0; k < 3; k++) v += SHINE[k][Math.min(1, Math.max(0, light[i * 3 + k])) * 1024 | 0];
+      if (!v) continue;
+      const x = i % 20, y = Math.floor(i / 20) % 20, z = Math.floor(i / 400);
+      eyes[0].shine[x + y * 20] += v; eyes[1].shine[z + y * 20] += v; eyes[2].shine[x + z * 20] += v; // from the front, the side and above
     }
     for (const { low, high, way, turns, shine } of eyes) {
       for (let i = 0; i < 400; i++) {
@@ -200,6 +203,110 @@ const calm = (name, worst) => check(`${name}: no flashes`, worst < 0.15, `at mos
   const tilted = p.lean[0] > 0.25 && p.level(18, 9) > 1.5;
   p.aim({ x: 0.5 }); p.key('left'); p.run(1.5); const other = p.lean[0] < -0.2; p.release('left'); p.run(2);
   check('Bathtub: pushing, the water tap, keys and knobs', pushed > 0.7 && runs && closes && tilted && other && Math.abs(p.lean[0]) < 0.01, `a duck goes ${pushed.toFixed(1)} LEDs along`);
+}
+
+// Tiger and lion
+{
+  const cat = (seed, options) => make('cage', seed, options, 'bones, pose, paws, bone, place, misfit, rings, wet, build, mark, settled, on, BODY, LEG, NECK, FACE, TAIL, get act() { return act; }, get stage() { return stage; }, get pace() { return pace; }, get length() { return run; }, get asleep() { return sleepy; }');
+  const STATES = ['rest', 'circle', 'pace', 'eat', 'drink'];
+  const worst = { fast: [0, ''], bone: [0, ''], out: [-9, ''], slide: [0, ''], air: 0, lights: [0, ''], reach: [0, ''] };
+  const more = (what, v, text) => { if (v > worst[what][0]) worst[what] = [v, text]; };
+  function watch(p, label) { // looks at every picture: joints, lengths, paws and LEDs
+    let before = null, was = null, ground = [];
+    return t => {
+      const { bones: b } = p, where = `${label} after ${t.toFixed(1)} s`, points = [...b.spine, ...b.legs.flat(), b.base, b.head, b.nose, ...b.tail];
+      if (before) points.forEach((q, i) => more('fast', far(q, before[i]) / DT, `point ${i}, ${where}`));
+      before = points;
+      for (const [j, k, f] of b.legs) { more('bone', Math.abs(far(j, k) - p.LEG), `a leg, ${where}`); more('bone', Math.abs(far(k, f) - p.LEG), `a leg, ${where}`); }
+      more('bone', Math.abs(far(b.base, b.head) - p.NECK), `the neck, ${where}`); more('bone', Math.abs(far(b.head, b.nose) - p.FACE), `the head, ${where}`);
+      b.tail.slice(1).forEach((q, i) => more('bone', Math.abs(far(q, b.tail[i]) - p.TAIL), `the tail, ${where}`));
+      points.forEach(([x, h, z], i) => more('out', Math.max(-x, x - 19, -z, z - 19, -h), `point ${i}, ${where}`));
+      p.paws.forEach((paw, i) => {
+        if (!paw.air && ground[i]) { more('slide', far(paw.at, ground[i]), where); more('reach', far(b.legs[i][2], [paw.at[0], 0.4, paw.at[2]]), where); }
+        ground[i] = paw.air ? null : [...paw.at];
+      });
+      worst.air = Math.max(worst.air, p.paws.filter(paw => paw.air).length);
+      if (was) { let change = 0; for (let i = 0; i < 24000; i++) change += Math.abs(p.light[i] - was[i]); more('lights', change, where); }
+      was = p.light.slice();
+    };
+  }
+  // from everything to everything else, once when it is there and once somewhere on the way
+  let pairs = 0, seed = 0, late = 0;
+  const lost = [];
+  for (const from of STATES) for (const to of STATES) if (from !== to) for (const early of [30, 0.4 + (seed * 1.37) % 11]) {
+    const p = cat(++seed, { does: from, animal: seed % 2 ? 'tiger' : 'lion' }), each = watch(p, `${from} to ${to}`);
+    for (let i = 0; i < early * 10 && !(early === 30 && p.stage === 'do' && i > 50); i++) p.run(0.1, each);
+    p.options.does = to;
+    let t = 0;
+    while (t < 40 && !(p.act === to && p.stage === 'do')) { p.run(0.1, each); t += 0.1; }
+    p.run(2.5, each);
+    late = Math.max(late, t); pairs++;
+    if (t >= 40) lost.push(`${from} to ${to}, seed ${seed}`);
+  }
+  check('Cat: gets from everything to everything else', !lost.length, lost[0] ?? `${pairs} changes, half of them while it was still busy with the one before, after ${late.toFixed(0)} s at the latest`);
+
+  const flash = flashes(), own = cat(100), seen = new Set(), all = watch(own, 'by itself'); // four minutes by itself
+  let longest = 0, same = 0, last = '';
+  own.run(240, t => { all(t); flash.look(own.light, t); seen.add(own.act); if (own.act === last) same += DT; else { longest = Math.max(longest, same); same = 0; last = own.act; } });
+  check('Cat: by itself it does everything', STATES.every(s => seen.has(s)) && longest < 70, `${[...seen].join(', ')}, nothing for longer than ${longest.toFixed(0)} s`);
+
+  const text = ([v, w], n = 2) => `${v.toFixed(n)} (${w})`;
+  check('Cat: no joint moves too fast', worst.fast[0] < 22, `at most ${text(worst.fast, 1)} LEDs per second`);
+  check('Cat: bones keep their length', worst.bone[0] < 0.02, `at most ${text(worst.bone, 3)} LEDs`);
+  check('Cat: it stays in the cage', worst.out[0] < 0.5, `at most ${text(worst.out)} LEDs outside`);
+  check('Cat: paws on the ground stay where they are', worst.slide[0] < 1e-6 && worst.reach[0] < 0.05 && worst.air <= 2, `they slide ${text(worst.slide, 3)} LEDs, the legs miss them by ${text(worst.reach, 3)}, at most ${worst.air} in the air`);
+  check('Cat: the picture never changes at once', worst.lights[0] < 260, `at most ${text(worst.lights, 0)} of 24000 lights`);
+  calm('Cat', flash.worst);
+
+  // what it is good at: the walk, the bone, the water, the bed
+  const w = cat(7, { does: 'circle' }), steps = [0, 0, 0, 0], order = [];
+  w.run(15);
+  const start = w.length, up = w.paws.map(() => false);
+  let turn = 0, course = w.on(w.length)[2];
+  w.run(20, () => { w.paws.forEach((paw, i) => { if (paw.air && !up[i]) { steps[i]++; order.push(i); } up[i] = paw.air; }); const now = w.on(w.length)[2]; turn += Math.atan2(Math.sin(now - course), Math.cos(now - course)); course = now; });
+  const walked = w.length - start, regular = order.every((v, i) => i < 4 || v === order[i - 4]);
+  check('Cat: four paws in turn, in a circle', regular && Math.min(...steps) > 10 && Math.abs(turn) > 2 * Math.PI, `${steps.join(', ')} steps on ${walked < 0 ? 'a way' : walked.toFixed(0) + ' LEDs'}, ${Math.abs(turn / 2 / Math.PI).toFixed(1)} times around`);
+  const there = [], from = { from: [9.5, 0, 9.5], to: [9.5, 19, 9.5] };
+  for (let n = 1; n < 6; n++) {
+    const p = cat(20 + n), line = (x, z) => ({ from: [x, 0, z], to: [x, 19, z] }), tap = (x, z) => { p.touch({ ...line(x, z), on: true }); p.touch({ ...line(x, z), on: false, tap: true }); };
+    const until = (name, more = 0) => { let t = 0; while (t < 40 && !(p.act === name && p.stage === 'do')) { p.run(0.1); t += 0.1; } p.run(more); return t < 40; };
+    p.run(n * 2.3);
+    tap(p.bone.x, p.bone.z);
+    const eats = until('eat', 4), [mx, mh, mz] = p.bones.nose, at = Math.hypot(mx - p.bone.x, mz - p.bone.z), lies = p.pose.front.v < 2.2 && p.pose.back.v < 2.2;
+    tap(17, 17);
+    const drinks = until('drink', 3), [dx, dh, dz] = p.bones.nose, wet = p.wet(dx, dz) && p.pose.back.v > 4.5;
+    const laps = p.rings.length;
+    const [x, z] = [[5, 14], [15, 5], [9, 9], [3, 9], [12, 3]][n - 1];
+    tap(x, z);
+    const comes = until('come', 0.5), near = Math.hypot(p.bones.nose[0] - x, p.bones.nose[2] - z);
+    there.push({ eats: eats && at < 1.6 && mh < 2.4 && lies, drinks: drinks && wet && dh < 1.8 && laps > 0, comes: comes && near < 3.6, text: `bone ${at.toFixed(1)} LEDs, ${mh.toFixed(1)} high, water ${dh.toFixed(1)} high, place ${near.toFixed(1)} LEDs` });
+  }
+  for (const what of ['eats', 'drinks', 'comes']) check(`Cat: it ${what} when one taps`, there.every(o => o[what]), there.map(o => o.text)[there.findIndex(o => !o[what])] ?? there[0].text);
+
+  const flat = cat(41); // the page looks almost from the side: 1 LED down on 5 LEDs to the back
+  const pointed = [[flat.bone.x, 0.75, flat.bone.z, 'eat'], [16.5, 0.5, 16.5, 'drink'], [10, 0, 8, 'come']].map(([x, h, z, act]) => {
+    const line = { from: [x, 18.5 - h - (z + 0.5) / 5, -0.5], to: [x, 19.5, z + (1 + h) * 5] };
+    flat.touch({ ...line, on: true }); flat.touch({ ...line, on: false, tap: true }); flat.run(0.1);
+    return flat.act;
+  });
+  check('Cat: it knows what one points at, also in the flat view of the page', pointed.join() === 'eat,drink,come', pointed.join(', '));
+
+  const p = cat(40, { does: 'rest' }), old = [p.bone.x, p.bone.z]; // the bone can be moved, and the cat goes after it
+  p.run(12);
+  const sleeps = p.asleep && p.pose.front.v < 2.1;
+  for (let i = 0; i <= 20; i++) { p.touch({ from: [old[0] + i * 0.4, 0, old[1] + i * 0.2], to: [old[0] + i * 0.4, 19, old[1] + i * 0.2], on: true }); p.run(DT); }
+  p.touch({ ...from, on: false, tap: false }); p.run(1);
+  const moved = far([p.bone.x, p.bone.z], [old[0] + 8, old[1] + 4]) < 0.7;
+  let t = 0;
+  while (t < 40 && !(p.act === 'eat' && p.stage === 'do')) { p.run(0.1); t += 0.1; }
+  p.run(4);
+  check('Cat: the bone can be moved, and the cat goes there', sleeps && moved && Math.hypot(p.bones.nose[0] - p.bone.x, p.bones.nose[2] - p.bone.z) < 1.8, `after ${t.toFixed(0)} s`);
+  p.key('left'); p.run(0.5); p.release('left'); p.run(0.2);
+  const x = p.mark.x;
+  p.key('space'); p.run(0.1);
+  const calls = p.act === 'come' && x < 6;
+  p.aim({ x: 1, y: 0 }); p.key('space'); p.run(0.1);
+  check('Cat: keys and knobs do the same', calls && p.act === 'drink');
 }
 
 for (const [id, list] of Object.entries(times)) {

@@ -4,6 +4,7 @@ import { DODGE } from './dodge.js';
 import { FIREFLIES } from './fireflies.js';
 import { FISHTANK } from './fishtank.js';
 import { BATHTUB } from './bathtub.js';
+import { CAGE } from './cage.js';
 
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
@@ -448,6 +449,11 @@ function release(name) { world.release(name); }` },
     { id: 'ducks', type: 'slider', label: 'How many ducks', min: 1, max: 5, default: 3 },
     { id: 'foam', label: 'Foam and soap bubbles', default: true },
   ], code: BATHTUB },
+  { id: 'cage', name: 'Tiger and lion', group: 'Interactive', act: 'Call', view: { yaw: 0.14, pitch: 0.17, dist: 44 }, thumb: { options: { animal: 'lion', does: 'circle', bars: false } }, options: [
+    { id: 'animal', type: 'choice', label: 'Animal', choices: [['tiger', 'Tiger'], ['lion', 'Lion']], default: 'tiger' },
+    { id: 'does', type: 'choice', label: 'What it does', choices: [['self', 'What it likes'], ['rest', 'Lie down'], ['circle', 'Walk in circles'], ['pace', 'Walk back and forth'], ['eat', 'Gnaw on the bone'], ['drink', 'Drink']], default: 'self' },
+    { id: 'bars', label: 'Bars of the cage', default: true },
+  ], code: CAGE },
   { id: 'life', name: 'Game of life', group: 'Interactive', thumb: { options: { start: 'cloud' } }, options: [
     { id: 'rule', type: 'choice', label: 'Rule', choices: [['sparks', 'Sparks, short and wild'], ['blocks', 'Blocks, closest to the original'], ['embers', 'Embers, glow for longer'], ['coral', 'Coral, leaves shapes behind']], default: 'embers' },
     { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All four in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders'], ['layer', 'Only the first layer'], ['mine', 'My drawing']], default: 'turns' },

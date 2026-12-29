@@ -170,7 +170,7 @@ Both stop when another tile is chosen.
 | `app.js` | the page: tiles, settings, keys, sending, queue |
 | `engine.js` | the worker that calculates and sends every frame |
 | `patterns.js` | the list of all presets, most with their code |
-| `fireflies.js`, `rocks.js`, `dodge.js`, `fishtank.js`, `bathtub.js` | the code of Fireflies, Spaceship (`rocks`), Block dodge, Fish tank and Rubber ducks. `water.js` is the water surface that the last two share |
+| `fireflies.js`, `rocks.js`, `dodge.js`, `fishtank.js`, `bathtub.js`, `cage.js` | the code of Fireflies, Spaceship (`rocks`), Block dodge, Fish tank, Rubber ducks, and Tiger and lion. `water.js` is the water surface that Fish tank and Rubber ducks share |
 | `examples.js` | Python examples and answers |
 | `view.js` | draws the box, turns and zooms, finds what a pointer meets (`ray()`) |
 | `landscape.js` | the world of the skin Eighties |
