@@ -1,4 +1,4 @@
-// node tests/rocks.mjs [waves to fly]. Checks the game Rock belt: always a way through, hits, rings, lives, the same flight for the same seed, no flicker, colours.
+// node tests/rocks.mjs [waves to fly]. Checks the game Rock belt: always a way through, hits, rings, lives, the same flight for the same seed, boost and laser, no flicker, colours.
 import { ROCKS } from '../static/rocks.js';
 
 let failed = 0;
@@ -7,8 +7,8 @@ const dist = (x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), DT = 1 / 30;
 function make(code = ROCKS) { // one game with a view inside
   const log = { said: [], scores: [] };
   const game = new Function('dist', 'say', 'score', 'digits', code + `
-;return { start, launch, settle, fill, frame, key, release, aim, points, pilot, light, ahead, ship, stone, plate, hoop, SHIP, SHAPE, MOVE, FAST, SAFE, DANGER, RING, STAR,
-  get now() { return { phase, way, speed, wave, end, things, rings, shield, safe }; }, set: (name, value) => ({ way: v => way = v, end: v => end = v, things: v => things = v, speed: v => speed = v, shield: v => shield = v, wave: v => wave = v })[name](value) };`)(
+;return { start, launch, settle, fill, frame, key, release, aim, points, pilot, light, ahead, ship, stone, plate, hoop, bar, giant, SHIP, SHAPE, MOVE, FAST, BOOST, LOAD, BAR, SAFE, DANGER, RING, STAR, LASER,
+  get now() { return { phase, way, speed, wave, end, things, rings, shield, safe, loaded, sparks }; }, set: (name, value) => ({ way: v => way = v, end: v => end = v, things: v => things = v, speed: v => speed = v, shield: v => shield = v, wave: v => wave = v })[name](value) };`)(
     dist, text => log.said.push(text), (points, over = false) => log.scores.push([points, over]), text => [...String(text)].map((c, i) => [i, +c]));
   return Object.assign(game, log);
 }
@@ -148,7 +148,62 @@ const calm = (game, seed = 5) => { game.start(true, seed); game.set('things', []
   check('the same seed gives the same flight', flights[0] === flights[1] && flights[0] === flights[2] && flights[0] !== flights[3], `${flights[0].split('|').length} things in the first wave, also with half the pictures`);
 }
 
-// 5. The computer at the controls, and somebody with human eyes
+// 5. Boost and laser
+{
+  const game = calm(make()), { FAST, BOOST, LOAD, BAR } = game, fly = seconds => { for (let i = 0; i < Math.round(seconds / DT); i++) game.frame(0, DT); };
+  const shoot = () => { game.key('laser'); game.release('laser'); }, aimAt = (x, y) => Object.assign(game.ship, { x, y });
+  const rates = [], pace = seconds => { for (let i = 0; i < Math.round(seconds / DT); i++) { const { way } = game.now; game.frame(0, DT); rates.push((game.now.way - way) / DT); } return rates.at(-1); };
+  const before = pace(0.5); game.key('boost'); const soon = pace(0.1), on = pace(0.9); game.release('boost'); const less = pace(0.1), after = pace(0.9), jump = Math.max(...rates.map((v, i) => Math.abs(v - (rates[i - 1] ?? v))));
+  check('the boost comes and goes softly', Math.abs(before - FAST) < 1e-6 && Math.abs(on - BOOST) < 1e-6 && Math.abs(after - FAST) < 1e-6 && soon > FAST + 1 && soon < BOOST - 1 && less > FAST + 1 && less < BOOST - 1 && jump <= 2,
+    `${FAST} to ${BOOST} LEDs per second and back, at most ${jump.toFixed(1)} faster from one picture to the next`);
+  const run = boost => { const g = make(), seen = new Set(); g.start(true, 77); g.set('shield', 99); if (boost) g.key('boost'); while (g.now.wave < 4) { g.frame(0, DT); for (const o of g.now.things) seen.add([o.at, o.x, o.y, o.gap].join()); } return [...seen].join('|'); };
+  check('the boost does not change the way', run(false) === run(true), `${run(true).split('|').length} things in three waves`);
+  const demo = make(); demo.key('boost'); demo.key('laser');
+  check('boost and laser do not begin a flight', demo.now.phase === 'demo');
+
+  // [what comes, what must be left of it]. The ship is at 9, 10
+  aimAt(9, 10); fly(LOAD);
+  const at = far => game.now.way + far, tries = {
+    'the first rock in line, the next one stays': () => { game.stone(at(10), 9, 10, 2); game.stone(at(16), 9, 10, 2); return things => things.length === 1 && things[0].at > at(12); },
+    'not the rocks beside it': () => { game.stone(at(8), 15, 10, 1.5); game.stone(at(8), 9, 3, 1.5); game.stone(at(14), 9, 10, 1.5); return things => things.length === 2 && things.every(o => o.at < at(12)); },
+    'through a ring': () => { game.hoop(at(8), 9, 10); game.stone(at(14), 9, 10, 2); return things => things.length === 1 && things[0].ring; },
+    'through the gap of a wall': () => { game.plate(at(8), [20, 20]); game.stone(at(14), 9, 10, 2); return things => things.length === 1 && things[0].gap; },
+    'not through a wall': () => { game.plate(at(8), [20, 20]); game.now.things[0].gap = [0, 0, 5, 5]; game.stone(at(14), 9, 10, 2); return things => things.length === 2; },
+    'not through the bar': () => { game.bar(at(8)); Object.assign(game.now.things[0], { x: 9, y: 10 }); game.stone(at(14), 9, 10, 2); return things => things.length === 2; },
+  };
+  const wrong = [];
+  for (const name in tries) {
+    game.set('things', []); fly(LOAD + 0.1); const right = tries[name]();
+    shoot(); game.frame(0, 0); game.set('way', game.now.way + 1e-6); fly(DT);
+    if (!right(game.now.things) || game.now.loaded > 0.1) wrong.push(name);
+  }
+  check('the laser breaks', !wrong.length, wrong.length ? `WRONG: ${wrong.join('; ')}` : Object.keys(tries).join('; '));
+
+  game.set('things', []); fly(LOAD); game.giant(at(-20)); fly(DT);
+  const big = game.now.things.find(o => o.v < 1), size = o => Math.max(...o.balls.map(b => b[3])), was = size(big);
+  game.set('things', [big]); aimAt(Math.round(big.x), Math.round(big.y)); shoot(); fly(DT);
+  check('a giant only gets smaller', game.now.things[0] === big && Math.abs(size(big) / was - 0.6) < 1e-9, `radius ${was.toFixed(1)}, then ${size(big).toFixed(1)}`);
+
+  game.set('things', []); aimAt(9, 10); fly(LOAD + 0.1); let shots = 0;
+  const shot = () => { const { loaded } = game.now; game.key('laser'); const fired = game.now.loaded < loaded; shots += fired; return fired; };
+  const first = shot(); // into empty space, and the key stays down
+  for (let i = 0; i < 9 / DT; i++) { game.key('laser'); fly(DT); } // a held key repeats
+  const held = game.now.loaded; game.release('laser'); const second = shot(); game.release('laser');
+  const early = []; for (let t = 0.5; t < LOAD; t += 0.5) { fly(0.5); if (shot()) early.push(t); game.release('laser'); }
+  fly(0.6); check('one press is one shot, at most every 5 seconds', first && held > 8.9 && second && !early.length && shot() && LOAD === 5, `${shots} shots, a miss loads as long as a hit`);
+  game.release('laser');
+
+  // the bar on the side: what of it is lit, in LEDs
+  const lit = () => Array.from({ length: BAR }, (_, i) => game.light[(19 + (17 - i) * 20) * 3 + 1]), empty = 0.12, bright = 0.6, levels = [];
+  fly(LOAD + 0.1); shoot(); game.frame(0, 0);
+  for (let i = 0; i < 10; i++) { levels.push(lit().reduce((n, v) => n + (v - empty) / (bright - empty), 0)); fly(LOAD / 10); }
+  check('the bar fills evenly', levels.every((v, i) => Math.abs(v - BAR * i / 10) < 0.2), `${levels.map(v => v.toFixed(1)).join(', ')} of ${BAR} LEDs, every half a second`);
+  const blink = []; for (let i = 0; i < 90; i++) { fly(DT); blink.push(lit()); }
+  const turns = blink.filter((v, i) => i && v[0] >= 0.65 && blink[i - 1][0] < 0.65).length;
+  check('ready, the whole bar blinks slowly', turns === 3 && blink.every(v => v.every(l => Math.abs(l - v[0]) < 1e-6)) && Math.max(...blink.map(v => v[0])) > 0.95 && Math.min(...blink.map(v => v[0])) < 0.35, `${turns} times in 3 seconds`);
+}
+
+// 6. The computer at the controls, and somebody with human eyes
 const times = [];
 // Sees only the LEDs, `late` pictures behind, and has only the four keys. What it does with that is the game's own pilot().
 function player() {
@@ -161,7 +216,7 @@ function player() {
       const r = seen[i * 3], g = seen[i * 3 + 1], b = seen[i * 3 + 2], x = i % 20, y = Math.floor(i / 20) % 20, z = Math.floor(i / 400);
       if (z < SHIP - 1 || Math.max(r, g, b) < 0.15) continue;
       if (r < 0.05 && g > 0.3) { if (z > SHIP + 1) [x, y, z, 1].forEach((v, k) => { ring[k] += v; }); continue; }
-      if (Math.abs(r - g) < 0.05 && Math.abs(r - b) < 0.05 || (g > b * 0.45 && b > r) || (z === SHIP && r < 0.6)) continue; // the ship, a star, the shadow
+      if (Math.abs(r - g) < 0.05 && Math.abs(r - b) < 0.05 || (g > b * 0.45 && b > r) || (r < g && b < 0.05) || (z === SHIP && r < 0.6)) continue; // the ship, a star, the shadow
       mind.ahead[i % 400] = Math.min(mind.ahead[i % 400], Math.max(0, z - SHIP - late * DT * speed));
     }
     Object.assign(mind.ship, game.ship); mind.set('speed', speed);
@@ -186,17 +241,19 @@ function player() {
   check('one can play by looking at the LEDs', flights.every(f => f.t > 20), `${LATE / 30 * 1000} ms late, with the four keys: ${flights.map(f => `wave ${f.wave}, ${f.points} points, ${Math.round(f.t)} s`).join('; ')}`);
 }
 
-// 6. What the eyes get: no flicker, and colours that stay apart
+// 7. What the eyes get: no flicker, and colours that stay apart
 const LINEAR = 2.2, BRIGHT = 0.8; // as in engine.js
 {
   // A flash is a change of a tenth of the full brightness and back. More than three per second on a quarter of the picture could cause a seizure (WCAG 2.3.1).
   const worst = { share: 0, seen: 0 }, hidden = [];
-  for (let n = 1; n <= 4; n++) {
+  for (let n = 1; n <= 6; n++) {
     const game = make(), low = new Float32Array(400).fill(9), high = new Float32Array(400).fill(-9), way = new Int8Array(400), turns = Array.from({ length: 400 }, () => []);
     game.start(n % 2 === 1, n); // half of them without anybody steering, so they crash
-    if (n > 2) { game.set('things', []); game.set('wave', 11); game.launch(0); } // half of them in a late wave, with more and denser things
+    if (n > 2) { game.set('things', []); game.set('wave', 11); game.launch(0); } // most of them in a late wave, with more and denser things
+    if (n > 4) { game.set('shield', 99); game.key('boost'); } // two with boost and laser for the whole time
     for (let t = 0; t < 30; t += DT) {
       if (game.now.phase === 'over' && n === 1 && t > 25) game.key('up');
+      if (n > 4) { game.key('laser'); game.release('laser'); if (t > 20) game.release('boost'); }
       const t0 = performance.now(); game.frame(t, DT); times.push(performance.now() - t0);
       for (let i = 0; i < 400; i++) {
         let shine = 0;
@@ -219,7 +276,7 @@ const LINEAR = 2.2, BRIGHT = 0.8; // as in engine.js
   // colours as people see them who have no red, no green or no blue cones (Machado, Oliveira and Fernandes 2009), distance in CIELAB
   const EYES = { 'all cones': [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 'no red': [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
     'no green': [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]], 'no blue': [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]] };
-  const { DANGER, RING, STAR } = make(), found = [];
+  const { DANGER, RING, STAR, LASER } = make(), found = [];
   for (const [name, m] of Object.entries(EYES)) {
     const lab = c => {
       const [r, g, b] = m.map(row => Math.min(1, Math.max(0, row.reduce((sum, v, i) => sum + v * c[i] ** LINEAR, 0)))), f = v => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
@@ -227,9 +284,9 @@ const LINEAR = 2.2, BRIGHT = 0.8; // as in engine.js
       return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
     };
     const apart = (a, b) => dist(...lab(a), ...lab(b)), least = c => Math.min(...DANGER.map(d => apart(d, c)));
-    found.push([name, least(RING), least([1, 1, 1]), apart(RING, [1, 1, 1]), apart(DANGER[3], DANGER[19]), apart(DANGER[19], STAR.map(v => v * 0.7))].map(v => (v > 0 ? Math.round(v) : v)));
+    found.push([name, least(RING), least([1, 1, 1]), apart(RING, [1, 1, 1]), apart(DANGER[3], DANGER[19]), apart(DANGER[19], STAR.map(v => v * 0.7)), Math.min(least(LASER), ...[RING, [1, 1, 1], STAR].map(c => apart(LASER, c)))].map(v => (v > 0 ? Math.round(v) : v)));
   }
-  check('colour blind people can tell rocks, rings, ship and depth apart', found.every(([, ...all]) => Math.min(...all) > 15), `${found.map(([name, ...all]) => `${name} ${all.join(' ')}`).join(', ')} (rock to ring, rock to ship, ring to ship, near to far, far to star; 2 is just visible)`);
+  check('colour blind people can tell rocks, rings, ship, laser and depth apart', found.every(([, ...all]) => Math.min(...all) > 15), `${found.map(([name, ...all]) => `${name} ${all.join(' ')}`).join(', ')} (rock to ring, rock to ship, ring to ship, near to far, far to star, laser and its bar to everything else; 2 is just visible)`);
 }
 times.sort((a, b) => a - b);
 check('fast enough for 30 pictures per second', times[times.length * 0.99 | 0] < 25, `${times[times.length >> 1].toFixed(2)} ms in the middle, 99 of 100 below ${times[times.length * 0.99 | 0].toFixed(1)} ms, ${times.length} pictures`);

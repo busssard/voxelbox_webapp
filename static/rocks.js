@@ -1,33 +1,35 @@
 // The code of the game Rock belt, a preset in patterns.js. It runs in engine.js like every other pattern and can be changed in the page.
 export const ROCKS = `// Rock belt: you sit behind the front and fly into the depth. Dodge everything from dark blue far away to orange right in front of you, fly through the light blue rings.
 // The arrow keys or W A S D move the ship, held down. Three hits and it is over, five rings repair one. A ring is 10 points, 5 LEDs of flight are 1.
+// Shift is the boost, held down. Space fires the laser at the first rock ahead, then it loads for 5 seconds: the bar on the right side fills up and blinks when it is ready.
 // Everything has its place on the way, counted in LEDs from the start, and the seed decides it all, so the same seed is the same flight.
 // tests/rocks.mjs flies thousands of waves and checks that there is always a way through.
 const SHIP = 2, MOVE = 18; // how deep in the box the ship is, LEDs per second it moves
 const SHAPE = [[0, 0, 0], [0, 0, 1], [0, 0, 2], [-1, 0, 0], [1, 0, 0], [-2, 0, -1], [-1, 0, -1], [1, 0, -1], [2, 0, -1], [0, -1, -1]]; // its LEDs: body, nose, wings and fin
-const FAST = 12; // LEDs per second, from the first wave on
+const FAST = 12, BOOST = 20, PUSH = 32; // LEDs per second: always, with the boost, and how much of it comes or goes in a second
+const LOAD = 5, BAR = 15; // seconds until the laser is ready again, LEDs of the bar that shows it
 const SHIELD = 3, SAFE = 2, REPAIR = 5, MOST = 9999; // hits, seconds without another one, rings that repair one, points that fit into the box
-const FAR = [0.22, 0.2, 0.85], MIDDLE = [0.8, 0.04, 0.42], NEAR = [1, 0.5, 0], RING = [0, 0.85, 1], STAR = [0.5, 0.65, 1]; // tests/rocks.mjs checks that colour blind people can tell them apart
+const FAR = [0.22, 0.2, 0.85], MIDDLE = [0.8, 0.04, 0.42], NEAR = [1, 0.5, 0], RING = [0, 0.85, 1], STAR = [0.5, 0.65, 1], LASER = [0.7, 1, 0]; // tests/rocks.mjs checks that colour blind people can tell them apart
 const clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
 const mix = (a, b, s) => a.map((v, i) => v + (b[i] - v) * s);
 const DANGER = Array.from({ length: 20 }, (_, z) => (z > 11 ? mix(MIDDLE, FAR, (z - 11) / 8) : mix(NEAR, MIDDLE, clamp((z - 4) / 7)))); // the colour of a rock tells how near it is
 const light = new Float32Array(24000), ahead = new Float32Array(400); // ahead: how many LEDs of flight until something is there, for each place on the front
 const ship = { x: 9.5, y: 10 }, held = {};
-let phase, since, seed, way, speed, wave, end, things, rings, shield, safe, told, tone, sparks, door, place = null; // door: the last gap in a wall. phase: demo, fly or over. place: where a knob wants the ship
+let phase, since, seed, way, speed, wave, end, things, rings, shield, safe, loaded, told, tone, sparks, door, place = null; // door: the last gap in a wall. loaded: seconds since the last shot. phase: demo, fly or over. place: where a knob wants the ship
 const stars = Array.from({ length: 18 }, () => star({}, Math.random() * 20));
 
-// the way: every kind puts its things at a place and gives back where the next one may begin
+// the way: every kind puts its things at a place and gives back where the next one may begin. It is made for the normal speed, the boost is your own risk
 function rnd(n = 1) { seed = seed * 16807 % 2147483647; return seed / 2147483647 * n; } // the same numbers for the same seed
 const whole = n => Math.floor(rnd(n)), pick = list => list[whole(list.length)];
 const KINDS = [rocks, ring, wall, tunnel, bar, giant]; // every wave brings a new one
 function launch(from) { // the next wave
-  wave++; speed = FAST;
+  wave++;
   let at = from + 18;
   for (let i = 0; i < 6 + Math.min(wave, 8); i++) {
     const kind = !i && phase === 'fly' ? KINDS[wave] ?? pick(KINDS) : rnd() < 0.4 ? rocks : pick(KINDS.slice(0, wave + 1));
-    at = kind(at) + speed * Math.max(0.8, 1.3 - wave * 0.05);
+    at = kind(at) + FAST * Math.max(0.8, 1.3 - wave * 0.05);
   }
-  end = at + speed * 1.5; // a short break
+  end = at + FAST * 1.5; // a short break
 }
 function stone(at, x, y, r, v = 1) { // a ball with lumps. v: how fast it comes, compared with the stars
   const balls = [[0, 0, 0, r, 1]];
@@ -35,7 +37,7 @@ function stone(at, x, y, r, v = 1) { // a ball with lumps. v: how fast it comes,
     const a = rnd(6.28), up = rnd(2) - 1, out = r * 0.75, flat = Math.sqrt(1 - up * up) * out;
     balls.push([Math.cos(a) * flat, Math.sin(a) * flat, up * out, r * (0.45 + rnd(0.3)), 0.6 + 0.15 * i]);
   }
-  things.push({ at, v, x, y, wide: r * 1.5 + 1, half: r * 1.5 + 1, balls, spin: [rnd(0.3) - 0.15, 0.08 + rnd(0.12)] });
+  things.push({ at, v, x, y, rock: true, wide: r * 1.5 + 1, half: r * 1.5 + 1, balls, spin: [rnd(0.3) - 0.15, 0.08 + rnd(0.12)] });
 }
 function rocks(at) {
   const n = 3 + whole(1 + Math.min(4, wave * 0.6)), step = Math.max(2, 4 - wave * 0.25);
@@ -49,19 +51,19 @@ function ring(at) { // with a rock on the way to it
   return at + 6;
 }
 function plate(at, size, more) { // a wall over the whole box. Its gap is always where the ship can get to in time from the last one
-  const far = Math.max(0, at - door.at - 6) * MOVE / speed, gap = size.map((s, i) => Math.round(clamp(whole(21 - s), door.gap[i] + door.gap[i + 2] - s - far, door.gap[i] + far)));
+  const far = Math.max(0, at - door.at - 6) * MOVE / FAST, gap = size.map((s, i) => Math.round(clamp(whole(21 - s), door.gap[i] + door.gap[i + 2] - s - far, door.gap[i] + far)));
   things.push({ at, v: 1, x: 9.5, y: 9.5, wide: 10, half: 1.5, gap: [...gap, ...size], ...more });
   door = { at, gap: [...gap, ...size] };
   return gap;
 }
 function wall(at) { // a window, a slot across or a slot from top to bottom
   const small = Math.min(2, wave * 0.3);
-  at += speed * 0.4; // a wall needs a little more room
+  at += FAST * 0.4; // a wall needs a little more room
   plate(at, pick([[10 - small, 8 - small], [20, 7 - small], [9 - small, 20]]).map(Math.round));
   return at;
 }
 function tunnel(at) { // a wall with a tube behind it that bends, and a ring at its end
-  at += speed * 0.4;
+  at += FAST * 0.4;
   const long = 14, size = [9, 7], bend = [0, 0], from = plate(at, size, { long, bend }), to = from.map((v, i) => clamp(v + rnd(10) - 5, 0, 20 - size[i]));
   to.forEach((v, i) => { bend[i] = (v - from[i]) / long; });
   door = { at: at + long, gap: [...to, ...size] };
@@ -113,7 +115,7 @@ function fill(o, x, y, deep) {
 // flying
 function start(play, from = 1 + Math.floor(Math.random() * 2147483645)) {
   phase = play ? 'fly' : 'demo'; seed = from; wave = play ? 0 : 3; // the demo shows more kinds from the start
-  way = since = safe = rings = told = 0; shield = SHIELD; things = []; sparks = []; door = { at: -99, gap: [0, 0, 20, 20] };
+  way = since = safe = rings = told = 0; speed = FAST; loaded = LOAD; shield = SHIELD; things = []; sparks = []; door = { at: -99, gap: [0, 0, 20, 20] };
   ship.x = 9.5; ship.y = 10;
   launch(play ? 0 : -14); // the demo begins with something in sight
   if (play) score(0);
@@ -121,7 +123,8 @@ function start(play, from = 1 + Math.floor(Math.random() * 2147483645)) {
 const points = () => Math.min(MOST, Math.floor(way / 5) + rings * 10);
 const tellPlayer = text => { if (phase !== 'demo') say(text); };
 function fly(dt) {
-  way += speed * dt; safe -= dt;
+  speed += clamp((held.boost && phase === 'fly' ? BOOST : FAST) - speed, -PUSH * dt, PUSH * dt);
+  way += speed * dt; safe -= dt; loaded += dt;
   if (way > end) { launch(end); tellPlayer('Wave ' + wave + ', ' + points() + ' points, shield ' + shield + ' of ' + SHIELD); }
   const x = Math.round(ship.x), y = Math.round(ship.y);
   for (const o of things) {
@@ -149,17 +152,42 @@ function hit(o) {
   phase = 'over'; since = 0; score(points(), true);
   say('The ship is lost in wave ' + wave + ', ' + points() + ' points. Press an arrow key to fly again.');
 }
-function burst(c, n, { x, y }) { // sparks around one place, never a flash of the whole box
+function inLine() { // the first thing straight ahead of the nose. Rings let the laser through
+  const x = Math.round(ship.x), y = Math.round(ship.y);
+  let z = 20, hit = null;
+  for (const o of things) {
+    if (o.ring || o.done) continue;
+    settle(o);
+    for (let to = SHIP + 3; to < z; to++) if (touches(o, x, y, to)) { z = to; hit = o; }
+  }
+  return { x, y, z, hit };
+}
+function touches(o, x, y, z) { // a rock also counts one LED beside the beam, nobody can aim better than that
+  return o.rock ? o.now.some(([a, b, c, r]) => dist(x, y, z, o.x + a, o.y + b, o.z + c) < r + 1) : fill(o, x, y, z - o.z) > 0.5;
+}
+function shoot() { // walls, tunnels and the bar stop the beam, only rocks break
+  const { x, y, z, hit } = inLine();
+  loaded = 0;
+  for (let i = SHIP + 3; i < z; i++) sparks.push({ x, y, z: i, a: 0, b: 0, c: 0, left: 0.35, tint: LASER }); // the beam: sparks that stand still
+  if (!hit) return;
+  burst(LASER, hit.rock ? 24 : 5, { x, y, z });
+  if (hit.v < 1) hit.balls = hit.balls.map(([a, b, c, r, shade]) => [a * 0.6, b * 0.6, c * 0.6, r * 0.6, shade]); // a giant only gets smaller
+  else if (hit.rock) hit.done = true;
+}
+function burst(c, n, { x, y, z = SHIP }) { // sparks around one place, never a flash of the whole box
   for (let i = 0; i < n; i++) {
     const a = Math.random() * 6.28, out = 4 + Math.random() * 8;
-    sparks.push({ x, y, z: SHIP, a: Math.cos(a) * out, b: Math.sin(a) * out, c: Math.random() * 12 - 2, left: 0.3 + Math.random() * 0.5, tint: c });
+    sparks.push({ x, y, z, a: Math.cos(a) * out, b: Math.sin(a) * out, c: Math.random() * 12 - 2, left: 0.3 + Math.random() * 0.5, tint: c });
   }
 }
 
 // steering
 function key(name) {
   const fresh = !held[name];
-  held[name] = true; place = null;
+  held[name] = true;
+  if (name === 'laser' && fresh && phase === 'fly' && loaded >= LOAD) shoot();
+  if (name === 'laser' || name === 'boost') return; // these two never begin a flight, somebody may still press them when the ship is lost
+  place = null;
   if (phase === 'demo' || (phase === 'over' && since > 1.5 && fresh)) begin();
   if (fresh) move((name === 'right') - (name === 'left'), (name === 'down') - (name === 'up')); // a short press is one LED
 }
@@ -215,11 +243,12 @@ function put(x, y, z, c, level) {
   for (let k = 0; k < 3; k++) light[o + k] = Math.max(light[o + k], c[k] * level);
 }
 function draw(dt, t) {
+  const push = (speed - FAST) / (BOOST - FAST); // how much of the boost is on, 0 to 1
   light.fill(0); ahead.fill(99);
   for (const s of stars) {
     s.z -= s.v * speed * dt;
     if (s.z < -1) star(s, 19 + Math.random() * 6);
-    for (let k = 0; k < 2; k++) put(s.x, s.y, Math.round(s.z) + k, STAR, 0.7 - k * 0.3);
+    for (let k = 0; k < 2 + push * 5; k++) put(s.x, s.y, Math.round(s.z) + k, STAR, 0.7 - k * 0.3 / (1 + push * 2)); // long lines with the boost
   }
   const soon = speed * 0.8, from = v => Math.max(0, Math.ceil(v)), to = v => Math.min(19, v); // soon: the shadow comes this many LEDs before the thing
   for (const o of things) {
@@ -246,10 +275,10 @@ function draw(dt, t) {
     put(Math.round(s.x), Math.round(s.y), Math.round(s.z), s.tint, clamp(s.left * 3));
   }
   sparks = sparks.filter(s => s.left > 0);
-  if (phase !== 'over') drawShip(t);
+  if (phase !== 'over') { drawShip(t, push); drawLoad(); }
   for (let i = 0; i < SHIELD; i++) for (let k = 0; k < 2; k++) put(6 + i * 3 + k, 19, 0, RING, i < shield ? 0.9 : 0.2);
 }
-function drawShip(t) {
+function drawShip(t, push) {
   const x = Math.round(ship.x), y = Math.round(ship.y);
   for (let z = SHIP + 4; z < Math.min(20, SHIP + ahead[x + y * 20]); z += 2) put(x, y, z, STAR, 0.45); // a beam shows where it is heading, up to the first thing in the way
   for (let z = 0; z <= SHIP + 1; z++) for (let b = Math.max(0, y - 2); b < Math.min(20, y + 2); b++) { // nothing hides the ship
@@ -258,11 +287,21 @@ function drawShip(t) {
   }
   const shine = safe > 0 ? 0.8 + 0.2 * Math.cos(safe * 4 * Math.PI) : 1; // pulses twice per second as long as nothing can hit it
   for (const [a, b, c] of SHAPE) put(x + a, y + b, SHIP + c, [1, 1, 1], shine);
-  for (let k = 0; k < 2; k++) put(x, y, SHIP - 1 - k, [0.1, 0.45, 1], (0.8 - k * 0.3) * (0.8 + 0.2 * Math.sin(t * 40)));
+  const flame = 0.8 + 0.2 * Math.sin(t * 40);
+  for (let k = 0; k < 2; k++) put(x, y, SHIP - 1 - k, [0.1, 0.45, 1], (0.8 - k * 0.3) * flame);
+  for (const a of [-2, 2]) put(x + a, y, 0, [0.1, 0.45, 1], push * flame); // with the boost the wings burn too
+}
+function drawLoad() { // the bar on the right side: a third of a second for every LED. When it is full, it blinks once per second
+  const full = loaded / LOAD * BAR, level = full < BAR ? 0.6 : 0.65 + 0.35 * Math.cos((loaded - LOAD) * 2 * Math.PI);
+  for (let i = 0; i < BAR; i++) {
+    light.fill(0, (19 + (17 - i) * 20) * 3, (20 + (17 - i) * 20) * 3); // nothing else shines through it
+    put(19, 17 - i, 0, LASER, 0.12 + (level - 0.12) * clamp(full - i));
+  }
 }
 
 function frame(t, dt) {
   const to = phase === 'demo' ? pilot() : place;
+  if (phase === 'demo' && loaded > LOAD + 2 && inLine().hit?.rock) shoot(); // now and then, so that everybody sees it
   for (let left = dt; left > 1e-6 && phase !== 'over'; left -= 1 / 60) { // small steps, so that nothing skips the ship
     const step = Math.min(left, 1 / 60);
     steer(MOVE * step, to); fly(step);
@@ -281,4 +320,4 @@ function voxel(x, y, z) {
   return [light[o], light[o + 1], light[o + 2]];
 }
 start(false, 71271); // a flight that looks good on the small picture
-say('Press an arrow key to fly. Dodge the rocks, fly through the rings.');`;
+say('Press an arrow key to fly. Dodge the rocks, fly through the rings. Shift is the boost, Space the laser.');`;
