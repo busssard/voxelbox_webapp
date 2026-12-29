@@ -339,7 +339,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   {
     const p = run({}, 48); p.frame(0, 0.01);
     check('settings from before the size existed still run', p.asked.includes('Hello') && rows(400, i => p.voxel(i % 20, Math.floor(i / 20), 0, 0)).some(Boolean), 'all at once, automatic size');
-    check('every setting is used, or the page would hide it', PATTERNS.every(p => (p.options ?? []).every(o => p.code.includes('options.' + o.id))));
+    check('every setting is used, or the page would hide it', PATTERNS.every(p => !p.code || (p.options ?? []).every(o => p.code.includes('options.' + o.id))));
     check('defaults fit their own options', PATTERNS.flatMap(p => p.options ?? []).every(o => ({ choice: () => o.choices.some(([id]) => id === o.default), text: () => o.default.length <= o.max, slider: () => o.default >= o.min && o.default <= o.max })[o.type]?.() ?? o.default === Boolean(o.default)));
   }
 

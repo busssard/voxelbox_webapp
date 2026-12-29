@@ -6,6 +6,7 @@ import { makeRelief, neon } from './relief.js';
 import { openBox } from './box.js';
 import { createWorld } from './sandbox.js';
 import { makeBody } from './draw-body.js';
+import { makeSound } from './sound.js';
 
 const N = 20, LEDS = N * N * N;
 const GAMMA = 2.2; // the firmware passes values on unchanged, LEDs are linear, eyes are not
@@ -106,6 +107,16 @@ function drawProgram() { // what somebody draws on the page
   return { hear: body.hear, render() {
     const out = new Uint8Array(LEDS * 3), full = 255 * state.brightness ** GAMMA;
     body.draw(1 / state.fps, (i, r, g, b) => { out[i * 3] = full * r + 0.5; out[i * 3 + 1] = full * g + 0.5; out[i * 3 + 2] = full * b + 0.5; });
+    return out;
+  } };
+}
+
+function micProgram() { // the sound of the microphone
+  const sound = makeSound();
+  let on = false, told = false;
+  return { hear(from) { on = Boolean(from); if (!on) told = false; else from.port.onmessage = ({ data }) => sound.hear(data, from.rate); }, render() {
+    const out = Uint8Array.from(sound.draw(1 / state.fps, options, colour, hsv), v => table[Math.min(1024, v * 1024) | 0]);
+    if (told !== (told = on && sound.silent > 2)) postMessage({ type: 'say', text: told ? 'No sound arrives. Is the microphone switched off?' : '' });
     return out;
   } };
 }
@@ -234,6 +245,9 @@ onmessage = ({ data: m }) => {
   } else if (m.type === 'draw') {
     pythonOff();
     program = drawProgram();
+  } else if (m.type === 'mic') {
+    pythonOff();
+    program = micProgram();
   } else if (m.type === 'relief') {
     program?.model?.take?.(m.relief, m.glide);
   } else if (m.type === 'python') {
