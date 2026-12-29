@@ -403,7 +403,7 @@ function showSettings() {
   for (const key of ['faceTurn', 'faceTilt']) $(key + 'Out').value = `${settings[key]}°`;
   const p = current(), film = p.id === 'camera', coloured = film || vol?.colour, filePaint = settings.paint === 'file' && coloured;
   $('paint').options[0].disabled = !coloured;
-  $('paint').options[0].textContent = `Colours from the ${film ? 'camera' : 'file'}`;
+  $('paint').options[0].textContent = film ? 'Natural colours' : 'Colours from the file';
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
   $('colourRow').hidden = p.lang ? true : p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }

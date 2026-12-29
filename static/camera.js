@@ -2,6 +2,7 @@
 // Pictures only go from the video to that worker, they are not kept and not sent.
 const MODES = {
   face: { worker: 'face-worker.js', size: 'The first start loads 7 MB.', hello: 'Press "Start camera" and look into it.', wait: 'Look into the camera.', lost: 'No face in the picture. Look into the camera.' },
+  body: { worker: 'pose-worker.js', size: 'The first start loads 8 MB.', hello: 'Press "Start camera" and step back until it sees all of you.', wait: 'Step back until the camera sees you.', lost: 'Nobody in the picture. Step back until the camera sees you.' },
   near: { worker: 'near-worker.js', size: 'The first start loads 25 to 33 MB.', hello: 'Press "Start camera". What is near shows up in the cube.', wait: '', lost: '' },
 };
 const REFUSED = {
@@ -69,6 +70,7 @@ export function createCamera($, store, { settings, say, show }) {
   function showMode() {
     for (const b of $('cameraMode').children) b.setAttribute('aria-checked', mode === MODES[b.dataset.mode]);
     $('reachRow').hidden = mode !== MODES.near;
+    $('depthMap').hidden = mode === MODES.body;
   }
   function stop(problem = '') { // also when the visitor picks another preset, so that the camera light goes off
     run++;

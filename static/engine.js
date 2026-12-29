@@ -3,6 +3,7 @@
 import { makeModel } from './model.js';
 import { letters, pages, fontReady } from './letters.js';
 import { makeRelief, neon } from './relief.js';
+import { makeFigure } from './pose.js';
 import { openBox } from './box.js';
 import { createWorld } from './sandbox.js';
 import { makeBody } from './draw-body.js';
@@ -235,6 +236,8 @@ onmessage = ({ data: m }) => {
     pythonOff();
     program = drawProgram();
   } else if (m.type === 'relief') {
+    const { model } = program ?? {}, body = Boolean(m.relief?.joints);
+    if (model?.take && m.relief && body !== Boolean(model.body)) program = modelProgram(body ? makeFigure() : makeRelief(), true); // the visitor changed what the camera shows
     program?.model?.take?.(m.relief, m.glide);
   } else if (m.type === 'python') {
     script.shown = false; // the page forgets its message with every change
