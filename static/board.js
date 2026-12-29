@@ -124,6 +124,7 @@ export function createBoard($, store) {
       told = says;
       if (news) update();
     },
+    sending: () => link?.queue(since).sending ?? 0, // how many send from this page, oneself too
     news: () => link?.news() ?? null, // the queue of the box from the messenger
     frameSent() { if (Date.now() - checked > 1000) pulse(); }, // timers nearly stop in a hidden tab, sending does not
     report(m) { // from the running game, null when its program was replaced

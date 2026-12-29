@@ -1,7 +1,7 @@
 // node tests/send.mjs. The page sends straight to the box (static/box.js), here to a fake box on this computer with the rules of the real one.
 import { createServer } from 'node:net';
 import { createServer as createWeb } from 'node:http';
-import { openBox, understand, watchQueue, BOX, STATUS } from '../static/box.js';
+import { openBox, understand, watchQueue, used, FAIR, BOX, STATUS } from '../static/box.js';
 import { acceptSocket } from './websocket.mjs';
 import { startBox, picture, wait, until, gaps, FRAME, RULE } from './box.mjs';
 
@@ -114,6 +114,13 @@ await Promise.all(Object.entries(tests).map(([name, test]) => test().catch(e => 
   say({ type: 'set', values: { sending: true, server: 'http://helper', run: 1 } });
   check('no box: the frames go to server.py', said.some(m => m.type === 'box' && m.error) && await until(() => posted.length > 3) && posted.every(([url, size]) => url === 'http://helper/frame' && size === FRAME), `${posted.length} frames`);
   say({ type: 'set', values: { sending: false } });
+}
+{ // a minute on the box for everybody while others wait
+  const me = (state, queue) => ({ state, queue, position: state === 'active' ? 1 : 2 }), run = (n, says, here = 1) => { let s = 0; for (let i = 0; i < n * 30; i++) s += used(says, here, 1 / 30); return Math.round(s); };
+  check('alone on the box nothing is used up', FAIR === 60 && run(600, me('active', 1)) === 0);
+  check('with somebody behind every second counts, waiting does not', run(30, me('active', 3)) === 30 && run(90, me('waiting', 3)) === 0);
+  check('thrown out of the queue nothing counts', run(30, { queue: 2 }) === 0);
+  check('without news from the box the turns are shared among those who send from this page', run(60, null, 1) === 0 && run(180, null, 3) === 60);
 }
 { // the queue from port 5006, once that is a WebSocket. Here it is one already
   let queue = ['1.2.3.4 active, nobody is waiting'], whole = true, words = [], open = new Set(), news = [];

@@ -15,6 +15,15 @@ export function understand(text) {
   return { queue: rows.length, ...(mine && { position: +mine[1] }), ...(['active', 'waiting'].includes(state) && { state }), ...(seconds && { seconds: +seconds }) };
 }
 
+// Whoever has somebody waiting behind them makes room after a minute on the box. Alone one may stay.
+// Gives how many seconds of that minute are used up in dt. here: how many send from this page, for the time without news from the box:
+// then the turns are shared among them, which is a guess.
+export const FAIR = 60;
+export function used(says, here, dt) {
+  if (says) return says.state === 'active' && says.queue > 1 ? dt : 0;
+  return here > 1 ? dt / here : 0;
+}
+
 // Runs in engine.js. tell() gets { type: 'box', box } when frames may come, or { type: 'box', error, text } if it does not work at all,
 // then { type: 'sent', ... } like the answers of server.py, { type: 'again', text } when the connection broke and it tries again,
 // and { type: 'sendError', text } when it gives up. text is what the box says about it, often nothing.

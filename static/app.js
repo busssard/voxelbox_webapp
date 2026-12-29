@@ -2,7 +2,7 @@ import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
 import { ownPlace } from './online.js';
-import { watchQueue } from './box.js';
+import { watchQueue, used, FAIR } from './box.js';
 import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
@@ -436,7 +436,7 @@ $('midi').addEventListener('toggle', loadMidi, { once: true });
 if (store.get('midi')) loadMidi();
 
 // sending
-let live = false, starting = false, startedAt = 0, onBox = 0, counted = 0, run = 0, box = 'the box', direct = false; // direct: without server.py
+let live = false, starting = false, startedAt = 0, onBox = 0, shared = 0, counted = 0, run = 0, box = 'the box', direct = false; // direct: without server.py
 const ANDROID = /Android/.test(navigator.userAgent);
 $('android').hidden = !ANDROID;
 if (ANDROID) $('command').textContent = `pkg install -y python curl && ${$('command').textContent}`;
@@ -465,23 +465,30 @@ function turn() { // in plain words, once the box has us in its list
 // a halo around the picture: big while the box shows us, thin while we wait, calm if the box does not say
 let title = document.title;
 // The box does not tell a page that sends to it directly whether it is its turn. If server.py runs on the same device, it knows:
-// both have the same address. Asked only while sending, and never without the visitor: a press on the button, or the browser's permission.
-let near = false, port = false; // port: the page reads port 5006 of the box itself, which beats every other way
+// both have the same address. Never asked without the visitor: a press on the button, or the browser's permission. Once it has answered, the page
+// asks it every time and goes on trying, because server.py may be started later or again.
+let near = false, port = false, watching = false; // near: server.py answers. port: the page reads port 5006 of the box itself, which beats every other way
 async function askNear(pressed) {
-  if (near || port || !direct || !live) return;
-  if (!pressed && !store.get('near', false) && !await nearAllowed()) return;
-  near = true;
-  for (let fails = 0; live && direct && !told && !port && fails < 3;) {
-    try {
+  let known = store.get('near', false);
+  if (!PUBLIC || watching || !(pressed || known || await nearAllowed()) || watching) return;
+  watching = true;
+  const needed = () => !told && !port && (!live || direct);
+  for (let fails = 0; known || fails < 3;) {
+    if (!needed()) near = false;
+    else try {
       const news = await (await fetch(SERVER + '/info')).json();
       fails = 0;
-      store.set('near', true);
-      if (live && direct && !told && !port) hear(news.status ?? null);
-    } catch { fails++; }
-    await new Promise(r => setTimeout(r, 1000));
+      if (!known) store.set('near', known = true);
+      near = needed();
+      if (near) hear(news.status ?? null);
+    } catch {
+      fails++;
+      if (near) { near = false; hear(null); }
+    }
+    await new Promise(r => setTimeout(r, fails > 2 ? 5000 : live ? 1000 : 2000));
   }
-  near = false;
-  if (live && direct && !told && !port) { store.set('near', false); hear(null); if (pressed) $('note').textContent = 'No server.py answers on this device.'; }
+  watching = false;
+  if (pressed) $('note').textContent = 'No server.py answers on this device.';
 }
 async function nearAllowed() {
   for (const name of ['loopback-network', 'local-network-access']) try { if ((await navigator.permissions.query({ name })).state === 'granted') return true; } catch { /* this browser does not know it */ }
@@ -522,11 +529,13 @@ async function again() { // a new connection, so that the box takes us as somebo
 let turnTimer = 0;
 function turned(before, air) { // a big sign when we come onto the box or have to leave it
   const text = air === 'active' ? 'You are on the box!' : before === 'active' && air === 'waiting' ? 'Your turn is over' : air === 'lost' ? 'Thrown out of the queue' : '';
-  if (!text) return;
+  if (text) sign(text, air);
+}
+function sign(text, kind) {
   $('turn').textContent = text;
-  $('turn').dataset.kind = air;
+  $('turn').dataset.kind = kind;
   $('turn').hidden = false;
-  navigator.vibrate?.(air === 'active' ? 120 : [200, 100, 200]);
+  navigator.vibrate?.(kind === 'active' ? 120 : [200, 100, 200]);
   clearTimeout(turnTimer);
   turnTimer = setTimeout(() => { $('turn').hidden = true; }, 4000);
 }
@@ -537,7 +546,7 @@ function onAir() {
   const text = air === 'active' ? `On the box now${time === undefined ? '' : `, ${time} s left`}` : air === 'waiting' ? `Number ${says.position} in the queue${time === undefined ? '' : `, your turn in ${time} s`}` : gone ? 'Not on the box any more, trying to come back' : air && direct ? 'Sending. The box does not say if it is your turn' : '';
   if ($('air').textContent !== text) $('air').textContent = text;
   $('air').hidden = !text;
-  $('askNear').hidden = !(air === 'sending' && direct && !near && !says);
+  $('askNear').hidden = !(air === 'sending' && direct && !watching && !says);
   document.title = text ? `${text} | ${title}` : title;
 }
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
@@ -582,7 +591,7 @@ async function start() {
     listed = false; missed = tries = 0;
     began = [Date.now() / 1000]; ownSince = undefined;
     startedAt = counted = performance.now();
-    onBox = 0;
+    onBox = shared = 0;
     $('send').textContent = 'Stop sending';
     $('send').classList.add('live');
     pushSettings();
@@ -598,10 +607,10 @@ async function start() {
   $('send').disabled = !live && Boolean(pong.blocked);
   if (pong.silent) stop();
 }
-async function stop(error) {
+async function stop(error, news) { // news: why, if it is no fault
   if (!live) return;
   live = false;
-  if (PUBLIC) hear(told = null); // the public page asks server.py only while it sends
+  if (PUBLIC) { told = null; if (!near && !port) hear(null); }
   pushSettings();
   pong.sends(false);
   onAir();
@@ -609,6 +618,7 @@ async function stop(error) {
   $('send').classList.remove('live');
   $('send').disabled = Boolean(pong.blocked);
   if (error) status(error, true); else idle();
+  if (news) status(news);
   const straight = direct;
   if (straight) engine.postMessage({ type: 'box', on: false }); // everything arrives in order there, so go dark at once
   await new Promise(r => setTimeout(r, 120)); // let frames on the way pass, then go dark
@@ -618,10 +628,13 @@ async function stop(error) {
 function showSent(count, other) {
   if (!live) return;
   const now = performance.now(), s = (now - startedAt) / 1000, limit = +$('stopAfter').value, waiting = says?.position && says.state !== 'active';
-  if (!waiting) onBox += Math.min(1, (now - counted) / 1000); // waiting in the queue does not count
+  const dt = Math.min(1, (now - counted) / 1000), crowd = says ? says.queue > 1 : board.sending() > 1;
+  if (!waiting) onBox += dt; // waiting in the queue does not count
+  shared += used(says, board.sending(), dt);
   counted = now;
   if (limit && onBox >= limit) return stop();
-  const left = !limit ? '' : waiting ? `, stops after ${Math.ceil(limit - onBox)} s on the box` : `, stops in ${Math.ceil(limit - onBox)} s`;
+  if (shared >= FAIR) { sign('Your minute is over', 'waiting'); return stop(false, 'Others are waiting, so you made room after a minute on the box. Press "Send to the box" to join the queue again.'); }
+  const left = crowd && (!limit || FAIR - shared < limit - onBox) ? `, others are waiting, so ${Math.ceil(FAIR - shared)} s on the box are left for you` : !limit ? '' : waiting ? `, stops after ${Math.ceil(limit - onBox)} s on the box` : `, stops in ${Math.ceil(limit - onBox)} s`;
   const sending = `Sending to ${box}: ${count} frames, ${Math.round(count * PACKET_MB)} MB${left}`;
   const gone = document.body.dataset.air === 'lost';
   status(gone ? 'The box no longer has you in its queue. Trying to come back.' : turn() || sending, gone);
@@ -663,4 +676,4 @@ async function checkServer() { // reload when the app's own files change
   } catch { hear(null); /* the server restarts, try again */ }
   setTimeout(checkServer, 2000);
 }
-if (!PUBLIC) checkServer(); // a public page must not knock on the visitor's computer unasked
+if (PUBLIC) askNear(false); else checkServer(); // a public page must not knock on the visitor's computer unasked
