@@ -1,5 +1,5 @@
-// The code of the game Rock belt, a preset in patterns.js. It runs in engine.js like every other pattern and can be changed in the page.
-export const ROCKS = `// Rock belt: you sit behind the front and fly into the depth. Dodge everything from dark blue far away to orange right in front of you, fly through the light blue rings.
+// The code of the game Spaceship, a preset in patterns.js. It runs in engine.js like every other pattern and can be changed in the page.
+export const ROCKS = `// Spaceship: you sit behind the front and fly into the depth. Dodge everything from dark blue far away to orange right in front of you, fly through the light blue rings.
 // The arrow keys or W A S D move the ship, held down. Three hits and it is over, five rings repair one. A ring is 10 points, 5 LEDs of flight are 1.
 // Shift is the boost, held down. Space fires the laser at the first rock ahead, then it loads for 5 seconds: the bar on the right side fills up and blinks when it is ready.
 // Everything has its place on the way, counted in LEDs from the start, and the seed decides it all, so the same seed is the same flight.

@@ -34,7 +34,7 @@
   #patterns canvas { background-color: var(--chip); }
 
   /* chosen: a chip with pins above and below */
-  #patterns button { border: 0 solid transparent; border-width: 5px 1.5px; padding: 4px 6px; }
+  #patterns button { border: 0 solid transparent; border-width: 5px 1.5px; padding: 1px 6px; }
   #patterns button[aria-checked=true] { color: #fff; box-shadow: none; background: linear-gradient(var(--chip) 0 0) padding-box, repeating-linear-gradient(90deg, transparent 0 6px, #a9adb0 6px 11px) 0 0 / 100% 100% border-box; }
   #patterns button:hover:not([aria-checked=true]) { background: var(--box-over) padding-box; }
   #patterns [data-id=model] canvas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52' fill='none' stroke='%23dcae48' stroke-width='2'%3E%3Cpath d='M26 9l15 8.5v17L26 43l-15-8.5v-17zM11 17.5L26 26l15-8.5M26 26v17'/%3E%3Cg fill='%231f2123'%3E%3Ccircle cx='26' cy='9' r='3'/%3E%3Ccircle cx='41' cy='17.5' r='3'/%3E%3Ccircle cx='41' cy='34.5' r='3'/%3E%3Ccircle cx='26' cy='43' r='3'/%3E%3Ccircle cx='11' cy='34.5' r='3'/%3E%3Ccircle cx='11' cy='17.5' r='3'/%3E%3Ccircle cx='26' cy='26' r='3'/%3E%3C/g%3E%3C/svg%3E"); }
@@ -48,7 +48,7 @@
   input[type=checkbox]:checked { border-color: var(--line); }
   input[type=color] { border: 1.5px solid var(--line); background: #fff; }
   #handle { background: #ffd84a; box-shadow: 0 0 0 3px #0b0c0e, 0 0 0 4.5px #ffd84a; } /* the text calls it the yellow handle */
-  #pad :is(#pause, #pour, #laser, #boost, #again) { background: #34373a; }
+  #pad :is(#pause, #pour, #act, #laser, #boost, #again) { background: #34373a; }
 
   #padRoom, #drawKept { --field: #0b0c0e; --hall: #0b0c0e; --truss: #ffd56b; --line: #dcae48; color: #f4f5f2; } /* the painter draws with light, so on black */
   #palette svg { padding: 2px; border-radius: 3px; background: var(--chip); }
@@ -64,4 +64,8 @@
   body.drop::after { background: rgb(11 12 14 / .85); color: #fff; box-shadow: inset 0 0 0 6px var(--gold); }
 
   @media (max-width: 820px) { aside { border: 0; } }
+  @media (max-width: 600px), (max-height: 520px) and (orientation: landscape) { /* the gold fingers stay, the bar gets less high */
+    aside { background: none; }
+    main > .bar.send { padding-top: 14px; background: var(--bar); }
+  }
 }

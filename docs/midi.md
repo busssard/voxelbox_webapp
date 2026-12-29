@@ -24,7 +24,7 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Fader 5, 6 | size and turns per minute of a 3D model |
 | Knob 5, 6, 7 | turn, tilt, roll a 3D model, in steps of 5 degrees |
 | Track ◀ ▶ | the pattern before, the next one |
-| S 1 to 8, then M 1 to 6, then R 1 to 5, then Marker set and Marker ▶ | the patterns in the order of the page |
+| S 1 to 8, then M 1 to 6, then R 1 to 5, then Marker set, Marker ▶ and M 8 | the first 22 patterns in the order of the page. The last ones, for people who write code, have no button: Track ▶ gets there |
 
 **Every other device**
 

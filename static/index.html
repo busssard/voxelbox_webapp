@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="code.css">
 <link rel="stylesheet" href="sandbox.css">
 <link rel="stylesheet" href="draw.css">
+<link rel="stylesheet" href="phone.css">
 </head>
 <body>
 <main>
@@ -38,6 +39,7 @@
       <button data-key="right" aria-label="Turn right" aria-keyshortcuts="ArrowRight D">▲</button>
       <button data-key="laser" id="laser" aria-keyshortcuts="Space" title="Space" hidden>Laser</button>
       <button data-key="start" id="again" aria-keyshortcuts="Space" title="Space" hidden>Start</button>
+      <button data-key="space" id="act" aria-keyshortcuts="Space" title="Space" hidden></button>
       <button data-key="boost" id="boost" title="Shift, held down" hidden>Boost</button>
     </div>
     <div id="halves" hidden><p id="half1"></p><p id="half2"></p></div>
@@ -84,14 +86,22 @@
       <p id="duelNote"></p>
     </div>
   </section>
+  <section class="bar" id="motion" aria-label="Steer by moving the phone" hidden>
+    <div class="tools">
+      <button id="motionGo" class="quiet" aria-pressed="false">Steer by moving the phone</button>
+      <button id="motionSwap" class="quiet" aria-pressed="false" hidden>Swap up and down</button>
+      <p id="motionInfo" class="hint" role="status"></p>
+    </div>
+  </section>
   <section class="bar send" aria-label="Send to the box">
+    <button id="toApplets" class="quiet"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 1h7v7H1zM10 1h7v7h-7zM1 10h7v7H1zM10 10h7v7h-7z"/></svg>All applets</button>
     <button id="send">Send to the box</button>
     <div>
       <p id="status" role="status"></p>
       <p id="note"></p>
       <button id="askNear" class="quiet" hidden>Show my place with server.py</button>
     </div>
-    <label>Stop after
+    <label><span>Stop after</span>
       <select id="stopAfter">
         <option value="60">1 minute</option>
         <option value="300" selected>5 minutes</option>
@@ -114,6 +124,7 @@
   <div id="micBox" class="settings" hidden>
     <button id="micGo" class="quiet wide">Start microphone</button>
     <p id="micInfo" role="status"></p>
+    <label id="micRow" hidden>Microphone <select id="micWhich"></select></label>
     <p class="hint">The sound stays on this device and is not saved. Only the colours of the LEDs go to the cube, when you press send.</p>
   </div>
   <div id="modelBox" class="settings">
