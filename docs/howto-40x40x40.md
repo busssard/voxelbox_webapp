@@ -138,7 +138,7 @@ Each step can be tested and published by itself, and nothing breaks for the box 
    }
    ```
 
-   In the trial the page then showed the big box in the browser, and Snake, Pong and all others filled it with their old rules. It costs about 0.5 to 1 ms per picture.
+   In the trial the page then showed the big box in the browser, with Pulsing sphere and Snake filling it by their old rules. Six more presets were measured without a browser and filled it too. It costs about 0.5 to 1 ms per picture.
 3. **Sending**, once the format is agreed: `box.js` for the WebSocket, `Box.send()` in `server.py` for UDP, and the fakes in `tests/` first. If the box can double small frames itself, let the page send 24,000 bytes for all doubled presets.
 4. **The drawing of the box**: brightness and size of the dots, labels, `ray()`. Look at it on a phone, 64,000 LEDs are drawn three times per picture. That was not measured.
 5. **Presets one by one** to the full resolution, with a field like `size: 40` in their entry, so that the engine knows which ones it may leave as they are. Begin with Tesseract, Direction check, Pulsing sphere and Waves. Then games, each with its test. A game in full size is another game, so give it its own leaderboard.
