@@ -2,6 +2,7 @@ import { EXAMPLES } from './examples.js';
 import { JS_EXAMPLES } from './javascript.js';
 import { ROCKS } from './rocks.js';
 import { DODGE } from './dodge.js';
+import { STACK } from './stack.js';
 import { FIREFLIES } from './fireflies.js';
 import { FISHTANK } from './fishtank.js';
 import { BATHTUB } from './bathtub.js';
@@ -372,6 +373,7 @@ function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
   { id: 'rocks', name: 'Spaceship', group: 'Games', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
   { id: 'dodge', name: 'Block dodge', group: 'Games', game: true, view: { yaw: 0.08, pitch: 0.42, dist: 43 }, options: [{ id: 'flat', label: 'Only to the left and right, for small rooms', default: false }], code: DODGE },
+  { id: 'stack', name: 'Block stacker', group: 'Games', game: true, act: 'Drop', turns: true, view: { yaw: 0.2, pitch: 0.55, dist: 45 }, code: STACK },
   { id: 'camera', name: 'Camera', group: 'Interactive' },
   { id: 'mic', name: 'Microphone', group: 'Interactive', view: { yaw: 0.42, pitch: 0.27, dist: 45 }, options: [ // the code is in sound.js
     { id: 'look', type: 'choice', label: 'Show it as', choices: [['wave', 'Waveform'], ['bands', 'Spectrum'], ['tube', 'Tube']], default: 'wave' },

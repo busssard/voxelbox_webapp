@@ -250,7 +250,9 @@ function showPad() {
   $('again').hidden = current().id !== 'dodge';
   $('act').hidden = !current().act;
   $('act').textContent = current().act ?? '';
+  $('turnIt').hidden = $('tipIt').hidden = !current().turns;
   document.body.classList.toggle('acts', Boolean(current().act));
+  document.body.classList.toggle('turns', Boolean(current().turns));
   document.body.classList.toggle('game', pad);
 }
 let game = false, paused = false, said = '', scriptError = '';
@@ -260,10 +262,14 @@ let game = false, paused = false, said = '', scriptError = '';
 //   input(2, { x: 0.3, y: 1 })  the paddle of player 2 goes to this position: x from 0 left to 1 right, y from 0 top to 1 bottom, one of them is enough
 //   input(1, 'pause')           pause, or go on
 //   input(1, 'boost', true)     the boost of Spaceship until it is let go, and 'laser' for one shot. Other games do not get these two
+//   input(1, 'turn')            turns a piece of Block stacker, 'tip' tips it over. Only for presets with turns: true
 // Player 2 counts only while two people play on this device. Games without paddles ignore positions, games without release only see the press.
+const HALF = { left: 'turn', right: 'turn', up: 'tip', down: 'space' }; // where one turns things, the half of player 2 on a MIDI device is for the other hand
 function input(player, what, down = true) {
+  const { turns } = current();
+  if (turns) { if (player === 2) what = HALF[what] ?? what; if (what === 'boost') what = 'turn'; player = 1; }
   if (what === 'laser' && current().act) what = 'space'; // the one extra button of other devices
-  if (!game || (player !== 1 && !pong.local) || (EXTRA.includes(what) && current().id !== 'rocks')) return;
+  if (!game || (player !== 1 && !pong.local) || (EXTRA.includes(what) && current().id !== 'rocks') || (TURNS.includes(what) && !turns)) return;
   if (what === 'start' && (current().id !== 'dodge' || (down && camera.go()))) return; // the first press turns the camera on
   board.touch();
   if (typeof what === 'object') engine.postMessage({ type: 'aim', player, x: what.x, y: what.y });
@@ -280,8 +286,8 @@ function letGo(key) {
   if (held.delete(key) && ![...held.values()].some(h => h[0] === player && h[1] === name)) input(player, name, false); // unless another key for the same is still down
 }
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
-const EXTRA = ['boost', 'laser'];
-const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || (current().id === 'dodge' && e.key === ' ' && 'start') || (current().act && e.key === ' ' && 'space') || KEYS[e.key?.toLowerCase()]);
+const EXTRA = ['boost', 'laser'], TURNS = ['turn', 'tip'];
+const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || (current().id === 'dodge' && e.key === ' ' && 'start') || (current().act && e.key === ' ' && 'space') || (current().turns && { e: 'turn', q: 'tip' }[e.key?.toLowerCase()]) || KEYS[e.key?.toLowerCase()]);
 const ownsSpace = e => sandbox.ownsSpace(e.target) || e.target.dataset.id === settings.pattern || e.target.matches('#patterns summary'); // on the tile of the running game it would only start again, on its heading only open the group
 function setPause(on) {
   paused = on;
