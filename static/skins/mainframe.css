@@ -180,7 +180,7 @@
     #queue { padding: 2px 9px; }
     #queueOurs { font-size: 13px; }
   }
-  @media (max-height: 520px) and (orientation: landscape) { body:not(.play) { --send: 102px; } #air { top: auto; bottom: 12px; } } /* the queue and the buttons fill the upper edge */
+  @media (max-height: 520px) and (orientation: landscape) { body:not(.play) { --send: 102px; } }
   @media (max-width: 600px) and (orientation: portrait) { body:not(.drawing) { --send: 102px; } } /* the text beside the button needs two lines */
 }
 @keyframes print { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }

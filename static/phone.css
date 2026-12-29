@@ -119,6 +119,9 @@
   #patterns, #patterns details { scroll-margin-top: 10px; }
   main > .bar.send { grid-area: 1 / 2 / span 2 / 3; align-self: end; }
 
+  #air, .game #air { top: auto; bottom: 12px; } /* the queue and the buttons fill the upper edge */
+  .game #air { max-width: calc(100% - 330px); } /* between the thumbs */
+
   /* a game: the whole screen, and a thumb on each side */
   .game { --row: 0px; --key: 56px; }
   .game:not(.play, .full) { --b: env(safe-area-inset-bottom); } /* the picture goes down to the edge */
