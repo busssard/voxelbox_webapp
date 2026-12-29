@@ -33,9 +33,10 @@ export function build(directions = {}) {
 }
 
 // ROOM: so many metres to the side bring the figure from one end of its way to the other. Close to the camera, where the picture shows less than that, a part of the picture does.
-const ROOM = 1.5, PART = 0.6;
+// FOCUS: how far a camera seems to be behind its picture, in lengths of the longer side: 0.8 is a view of about 65 degrees.
+const ROOM = 1.5, PART = 0.6, FOCUS = 0.8, FIRM = [0, 7, 8, 11, 12, 23, 24, 25, 26, 27, 28]; // FIRM: head, shoulders, hips and legs
 export function makePose() {
-  const calm = steady(2, 6), quick = steady(4, 12), calmPlace = steady(2, 6), calmSize = steady(0.4, 0.2), trust = [];
+  const calm = steady(2, 6), quick = steady(4, 12), calmPlace = steady(2, 6), trust = [];
   // points: the 33 of the model in metres. spots: the same in the picture, 0 to 1, with how well each one is seen
   return function place(points, spots, { width, height, mirror, dt = 1 / 30 }) {
     const raw = points.flatMap(q => [mirror ? -q.x : q.x, q.y, q.z]), p = Float32Array.from(calm(raw, dt));
@@ -50,12 +51,16 @@ export function makePose() {
       const to = unit(c.map((v, k) => v - a[k]));
       directions[JOINTS[i][0]] = way[i] = unit(to.map((v, k) => v * trust[i] + rest[k] * (1 - trust[i])));
     });
-    // Where the visitor stands: the middle of the shoulders in the picture, in metres. Their size in the picture says how many pixels a metre has.
-    const list = [7, 8, 11, 12, 23, 24], weight = list.map(i => 0.01 + seen(i)), all = weight.reduce((s, w) => s + w, 0);
-    const spread = at => { const m = [0, 1].map(k => list.reduce((s, i, n) => s + at(i)[k] * weight[n], 0) / all); return Math.sqrt(list.reduce((s, i, n) => s + weight[n] * ((at(i)[0] - m[0]) ** 2 + (at(i)[1] - m[1]) ** 2), 0)); };
-    const [metre] = calmSize([spread(i => [spots[i].x * width, spots[i].y * height]) / Math.max(0.05, spread(i => [raw[i * 3], raw[i * 3 + 1]]))], dt);
-    const off = ((spots[11].x + spots[12].x) / 2 - 0.5) * width / metre, [x] = calmPlace([mirror ? -off : off], dt);
-    return { joints: build(directions), x: clamp(x / Math.min(ROOM, PART * width / metre), -0.5, 0.5) }; // x: from -0.5 at the left end to 0.5 at the right
+    // Where the visitor stands, in metres from the camera: the hips are where all points fall on their spots in the picture, by least squares. x + X = u (z + Z), the same for y.
+    // This also works for people who turn, crouch or stand behind a desk. The arms are left out, they move too much.
+    const focus = FOCUS * Math.max(width, height), rows = FIRM.map(i => {
+      const { x, y, z } = points[i], u = (spots[i].x - 0.5) * width / focus, v = (spots[i].y - 0.5) * height / focus;
+      return [0.01 + seen(i), u, v, u * z - x, v * z - y];
+    });
+    const all = rows.reduce((s, r) => s + r[0], 0), [, mu, mv, mp, mq] = [0, 1, 2, 3, 4].map(k => rows.reduce((s, r) => s + r[0] * r[k], 0) / all);
+    const away = -rows.reduce((s, [g, u, v, p, q]) => s + g * ((u - mu) * (p - mp) + (v - mv) * (q - mq)), 0) / Math.max(1e-6, rows.reduce((s, [g, u, v]) => s + g * ((u - mu) ** 2 + (v - mv) ** 2), 0));
+    const off = mp + mu * away + (points[11].x + points[12].x) / 2, [x, far] = calmPlace([mirror ? -off : off, away], dt);
+    return { joints: build(directions), x: clamp(x / Math.min(ROOM, PART * far * width / focus), -0.5, 0.5), away: far }; // x: of the chest, from -0.5 at the left end to 0.5 at the right
   };
 }
 
@@ -68,10 +73,10 @@ const SHAPE = [
   ...both('shoulder', 'elbow', 0.08, 'arm', 0.7), ...both('elbow', 'hand', 0.075, 'arm', 0.7), ...both('hand', 'hand', 0.12, 'hand', 1.1),
 ].map(([a, b, ...more]) => [AT[a], AT[b], ...more]);
 
-// Puts the person into the box, on its floor: gives back the joints in LEDs. scale: LEDs per metre, x: column of the chest
-export function stand(joints, scale, x) {
+// Puts the person into the box, on its floor: gives back the joints in LEDs. scale: LEDs per metre, x: column of the chest, z: layer of the body
+export function stand(joints, scale, x, z = (N - 1) / 2) {
   const p = new Float32Array(joints.length), low = Math.max(...['kneeL', 'kneeR', 'footL', 'footR', 'toesL', 'toesR'].map(n => joints[AT[n] * 3 + 1])) + 0.1, deep = joints[AT.hips * 3 + 2] / 2;
-  for (let i = 0; i < p.length; i += 3) { p[i] = x + joints[i] * scale; p[i + 1] = N - 0.5 + (joints[i + 1] - low) * scale; p[i + 2] = (N - 1) / 2 + (joints[i + 2] - deep) * scale; }
+  for (let i = 0; i < p.length; i += 3) { p[i] = x + joints[i] * scale; p[i + 1] = N - 0.5 + (joints[i + 1] - low) * scale; p[i + 2] = z + (joints[i + 2] - deep) * scale; }
   return p;
 }
 // Calls put(x, y, z, level, part) for every LED of the person, some of them more than once. p: from stand()

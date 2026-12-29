@@ -79,7 +79,7 @@
   #patterns [data-id=script] canvas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h20v4H0z' fill='%23000080'/%3E%3Cpath d='M3 7h2v2h2v2h2v2H7v2H5v2H3v-2h2v-2h2v-2H5V9H3zM10 15h6v2h-6z' fill='%23dfdfdf'/%3E%3C/svg%3E"); }
 
   /* everything else in the sidebar stands in windows, new panels too */
-  aside > :not(h1, #skinRow, #patterns, #privacy) { padding: 12px; background: #c0c0c0; box-shadow: var(--out); }
+  aside > :not(h1, #skinRow, #patterns, #foot) { padding: 12px; background: #c0c0c0; box-shadow: var(--out); }
   aside > .settings::before, #editor.plain::before { content: ''; display: block; height: 10px; margin: -8px -8px 0; background: var(--title); }
   aside > .settings:not(:has(> :not([hidden], #options))):not(:has(#options > *)) { display: none; }
   #editor.plain::before { margin-bottom: 12px; }
@@ -87,7 +87,7 @@
   :is(#board, aside > section) > h2 { width: auto; margin: -8px -8px 12px; padding: 3px 6px; }
   aside > details:not(#privacy) > summary { margin: -8px; padding: 3px 6px; }
   aside > details:not(#privacy)[open] > summary { margin-bottom: 0; }
-  #privacy :is(summary, p, button) { color: #fff; }
+  #foot :is(summary, p, button, a) { color: #fff; }
 
   /* sunken fields */
   select, #options input[type=text], #playerName, input[type=checkbox], .codewindow { border: 0; border-radius: 0; background: #fff; color: #000; box-shadow: var(--in); }

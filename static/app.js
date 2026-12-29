@@ -146,12 +146,12 @@ function fold() { // after a choice. The keyboard goes on at the heading of the 
 const PHONE = matchMedia('(max-width: 600px), (max-height: 520px) and (orientation: landscape)'), CALM = matchMedia('(prefers-reduced-motion: reduce)'); // PHONE as in phone.css
 function arrange() {
   const side = document.querySelector('aside'), logo = side.querySelector('h1');
-  if (PHONE.matches) side.append($('patterns'), $('midi'), $('skinRow'), $('privacy'), logo);
-  else { side.prepend(logo, $('skinRow'), $('patterns')); $('board').before($('midi')); side.append($('privacy')); }
+  if (PHONE.matches) side.append($('patterns'), $('midi'), $('skinRow'), $('foot'), logo);
+  else { side.prepend(logo, $('skinRow'), $('patterns')); $('board').before($('midi')); side.append($('foot')); }
   placeEditor();
 }
 function placeEditor() { // somebody who writes a program wants the window near the top
-  const next = $(current().lang ? 'cameraBox' : PHONE.matches ? 'midi' : 'privacy');
+  const next = $(current().lang ? 'cameraBox' : PHONE.matches ? 'midi' : 'foot');
   if ($('editor').nextElementSibling !== next) next.before($('editor'));
 }
 arrange();
