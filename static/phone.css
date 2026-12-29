@@ -103,6 +103,7 @@
   .stage { grid-area: 1 / 1 / span 2 / 2; }
   main > .bar { grid-area: 1 / 2; }
   aside { grid-area: 2 / 2; padding-bottom: calc(var(--send) + 10px); }
+  #patterns { scroll-margin-top: 10px; }
   main > .bar.send { grid-area: 1 / 2 / span 2 / 3; align-self: end; }
 
   /* a game: the whole screen, and a thumb on each side */
@@ -120,6 +121,7 @@
   .play { --send: 57px; --peek: 0px; display: flex; align-items: stretch; }
   .play:has(main > .bar:not(.send, #motion, [hidden])) { --peek: 64px; }
   .play aside { padding-bottom: 20px; }
+  :is(.play, .drawing) #patterns [role=group] { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
   .play main > .bar.send { align-self: stretch; grid-template: 'applets text go stop' 44px / 72px 1fr 160px 96px; }
   .play .send > div { align-self: center; max-height: 51px; overflow-y: auto; }
   .dodge #pictures { bottom: calc(var(--key) + 22px); }
