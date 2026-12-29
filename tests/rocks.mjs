@@ -72,8 +72,8 @@ function survey(seed, last, react, move) {
   }
   return found;
 }
-{
-  const waves = +process.argv[2] || 2000, react = +process.argv[3] || 0.25, move = +process.argv[4] || MOVE, t0 = performance.now(), unfair = [];
+{ // 0.45 seconds: a quarter to see it, and up to 0.15 until hands have turned a phone, see tests/tilt.mjs
+  const waves = +process.argv[2] || 2000, react = +process.argv[3] || 0.45, move = +process.argv[4] || MOVE, t0 = performance.now(), unfair = [];
   let flown = 0, fewest = 999;
   for (let seed = 1; flown < waves; seed++) { const s = survey(seed * 104729, 12, react, move); flown += s.waves; unfair.push(...s.unfair); fewest = Math.min(fewest, s.fewest); }
   check('always a way through', !unfair.length && fewest > 0, unfair.length ? `${unfair.length} times not, first ${unfair.slice(0, 12).join('; ')}`

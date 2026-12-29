@@ -8,6 +8,7 @@ import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
 import { createCamera } from './camera.js';
 import { createMic } from './mic.js';
+import { createMotion } from './motion.js';
 import { createSandbox } from './sandbox-bar.js';
 import { createDraw } from './draw-bar.js';
 
@@ -66,12 +67,12 @@ function pushSettings() {
 }
 function onEngine({ data: m }) {
   awake = true;
-  if (m.type === 'score' || m.type === 'codeOk') board.report(m.type === 'score' ? m : null); // new code ends the old game
+  if (m.type === 'score' || m.type === 'codeOk') { board.report(m.type === 'score' ? m : null); motion.fly(m.type === 'score' && !m.over); } // new code ends the old game
   if (m.type === 'frame') { lastFrame = performance.now(); view?.show(m.data); watchPace(m.ms); midi?.frame(); if (current().id === 'camera') camera.note('box', m.ms); }
   else if (m.type === 'tell') pong.tell(m.data);
   else if (m.type === 'sandbox') sandbox.hear(m);
   else if (m.type === 'thumb') drawThumb(m);
-  else if (m.type === 'say') { said = m.text; if (!paused) $('say').textContent = said; }
+  else if (m.type === 'say') { said = motion.words(m.text); if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
   else if (m.type === 'print') codeStatus({ said: m.text });
   else if (m.type === 'codeError') codeStatus({ fault: m });
@@ -162,6 +163,7 @@ function choose(restart) {
   else engine.postMessage({ type: 'code', code, restart });
   drawer.show(p.id === 'draw' || forLife(p), forLife(p));
   mic.show(p.id === 'mic');
+  motion.choose(p.id === 'rocks');
   if (live) pong.sends(true); // the new program does not know yet
   if (pours) sandbox.sync(true);
 }
@@ -285,6 +287,9 @@ const mic = createMic($, {
   say: text => { said = text; $('say').textContent = text; },
   send: (data, list) => engine.postMessage({ type: 'hear', data }, list),
 });
+
+// steering the Spaceship by moving the phone
+const motion = createMotion($, { store, input, steers: () => [...held.values()].some(([, name]) => !EXTRA.includes(name)), say: text => { said = text; $('say').textContent = text; } });
 
 // turning the model, in steps of 5 degrees around the axes of the box
 const STEP = 5;
