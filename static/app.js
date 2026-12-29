@@ -124,7 +124,7 @@ function choose(restart) {
   $('handle').hidden = p.id !== 'model';
   $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint
   document.body.classList.toggle('camera', p.id === 'camera');
-  $('speedRow').hidden = !p.code || p.game; // the games set their own speed
+  $('speedRow').hidden = !p.code || p.game || p.fixed; // the games set their own speed, and a clock has to be right
   $('editor').hidden = !p.code || pong.original;
   $('pause').hidden = pong.playing;
   for (const b of $('pad').children) if (!b.id) b.setAttribute('aria-label', p.id === 'life' ? 'New world' : `${pours || /\bfunction release\(/.test(code) ? 'Move' : 'Turn'} ${b.dataset.key}`);

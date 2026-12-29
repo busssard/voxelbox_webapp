@@ -440,6 +440,25 @@ for (const [name, buf] of [['a.usdz', new ArrayBuffer(9)], ['cut.stl', stlBin.bu
   check('stays inside the box at any angle', out === 0, `${out} corners outside`);
 }
 
+// Clock: the right time, readable from the side whose turn it is, and the colour of the seconds
+{
+  const { code } = PATTERNS.find(p => p.id === 'clock'), Real = Date; let at;
+  const clock = new Function('hsv', 'Date', code + ';return { frame, voxel };')(h => (h * 6 < 1 ? [1, h * 6, 0] : [2 - h * 6, 1, 0]), class { constructor() { return new Real(at); } });
+  const look = (h, m, s) => { at = new Real(2026, 11, 29, h, m, 0).getTime() + s * 1000; clock.frame(); const all = new Map(); for (let i = 0; i < 8000; i++) { const v = clock.voxel(i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400)); if (v) all.set(i, v); } return all; };
+  const SIDES = [(u, d) => [u, d], (u, d) => [19 - d, u], (u, d) => [19 - u, 19 - d], (u, d) => [d, 19 - u]]; // front, right, back, left: x and z of column u, seen from there, d LEDs deep
+  const seen = (all, side) => Array.from({ length: 20 }, (_, y) => Array.from({ length: 20 }, (_, u) => { for (let d = 0; d < 20; d++) { const [x, z] = SIDES[side](u, d); if (Math.max(...(all.get(x + y * 20 + z * 400) ?? [0])) > 0.99) return '#'; } return '.'; }).join(''));
+  const right = seen(look(12, 34, 5), 0).slice(4, 15).map(r => r.slice(0, 9) + r.slice(11)); // without the colon
+  check('clock shows 12:34', right.join('\n') === ['...#.###..###.#.#.', '...#...#....#.#.#.', '...#...#....#.#.#.', '...#...#....#.#.#.', '...#...#....#.#.#.', '...#.###..###.###.', '...#.#......#...#.', '...#.#......#...#.', '...#.#......#...#.', '...#.#......#...#.', '...#.###..###...#.'].join('\n'), '\n     ' + right.join('\n     '));
+  const digits = rows => rows.map(r => r.slice(0, 9) + r.slice(11)).join('\n'), turns = [0, 1, 2, 3, 4, 5].map(n => SIDES.findIndex((_, side) => digits(seen(look(12, 34, n * 10 + 5), side)) === digits(seen(look(12, 34, 5), 0)))), next = [0, 1, 2].map(n => SIDES.findIndex((_, side) => digits(seen(look(12, 36, n * 10 + 5), side)) === digits(seen(look(12, 36, 5), 0))));
+  check('clock turns by 90 degrees every 10 seconds: front, right, back, left', turns.join() === '0,1,2,3,0,1' && next.join() === '0,1,2', turns.join(' '));
+  const colour = s => [...look(12, 34, s).values()].reduce((a, v) => (Math.max(...v) > Math.max(...a) ? v : a)).map(v => v.toFixed(1)).join(' ');
+  check('clock goes from green over yellow to red', colour(0.8).startsWith('0.') && colour(5) === '1.0 1.0 0.0' && colour(9.99) === '1.0 0.0 0.0', `${colour(0.8)}, then ${colour(5)}, then ${colour(9.99)}`);
+  const sum = all => [...all.values()].reduce((a, v) => a + Math.max(...v), 0), still = sum(look(12, 34, 5)), parts = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map(s => sum(look(12, 34, 10 + s)) / still);
+  check('clock loses nothing while it turns', Math.min(...parts) > 0.85 && Math.max(...parts) < 1.15, `${Math.min(...parts).toFixed(2)} to ${Math.max(...parts).toFixed(2)} of the light`);
+  let jump = 0; for (const [h, m] of [[12, 34], [12, 59], [23, 59]]) { let old; for (let s = 57; s < 63; s += 1 / 30) { const [d] = [look(h, m, s)], turn = [...d.keys()].reduce((a, i) => a + (i % 20 - 9.5) * (Math.floor(i / 400) - 9.5), 0); if (old !== undefined && (s < 59.9 || s > 60.9)) jump = Math.max(jump, Math.abs(turn - old)); old = turn; } }
+  check('clock stands still between the turns, also over the hour and midnight', jump < 1e-6, String(jump));
+}
+
 // real models against an independent method: count how often a ray from each LED crosses the surface (as trimesh.contains does)
 for (const name of ['heart', 'rocket', 'fairydust', 'phoenix']) {
   const b = readFileSync(`${dir}/samples/${name}.stl`), model = await parseModel(name + '.stl', b.buffer.slice(b.byteOffset, b.byteOffset + b.length));

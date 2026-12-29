@@ -675,6 +675,38 @@ function voxel(x, y, z, t) {
 function light(text, column, y, level, t) { // in a rainbow every letter has its own colour, a light one, so that blue is as easy to read. A gentle shine wanders over everything
   if (level) return text.at(column, y, options.rainbow ? n => hsv(n * 0.15 + t / 20, 0.7, 1) : colour)?.map(c => c * level * (0.9 + 0.1 * Math.sin(t * 1.3 - (column + y) * 0.25)));
 }` },
+  { id: 'clock', name: 'Clock', fixed: true, thumb: { still: true }, code: `// The time of this device, in the middle of the box. Every 10 seconds it turns by 90 degrees, so that every side
+// can read it in turn: front, right, back, left. In these 10 seconds the colour goes from green over yellow to red.
+const STAY = 10, TURN = 0.8, HIGH = 11; // seconds from one turn to the next, seconds a turn takes, LEDs
+const BARS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg']; // the lit bars of 0 to 9: a on top, then clockwise, g in the middle
+const LEFT = [1, 5, 12, 16], TOP = 4, MIDDLE = 5; // where the four digits begin, and the bar in their middle
+let lit = [], tint = [0, 1, 0], c = 1, s = 0;
+
+function digit(n, x, y) { // 3 LEDs wide
+  const on = bar => BARS[n].includes(bar);
+  return (y === 0 && on('a')) || (y === MIDDLE && on('g')) || (y === HIGH - 1 && on('d'))
+    || (y <= MIDDLE && (x === 0 && on('f') || x === 2 && on('b'))) || (y >= MIDDLE && (x === 0 && on('e') || x === 2 && on('c')));
+}
+function frame() {
+  const now = new Date(), seconds = now.getSeconds() + now.getMilliseconds() / 1000, since = seconds % STAY;
+  const time = [now.getHours(), now.getMinutes()].flatMap(n => [Math.floor(n / 10), n % 10]), dots = 0.65 + 0.35 * Math.cos(seconds * 2 * Math.PI);
+  lit = Array.from({ length: 400 }, (_, i) => {
+    const x = i % 20, y = Math.floor(i / 20) - TOP, at = LEFT.findIndex(left => x >= left && x < left + 3);
+    if (at >= 0) return y >= 0 && y < HIGH && digit(time[at], x - LEFT[at], y) ? 1 : 0;
+    return (x === 9 || x === 10) && (y === 3 || y === 7) ? dots : 0; // the colon breathes once per second
+  });
+  const part = Math.min(1, since / TURN), turned = part * part * (3 - 2 * part); // starts and ends gently
+  const angle = (now.getMinutes() * 6 + Math.floor(seconds / STAY) - 1 + turned) * Math.PI / 2;
+  c = Math.cos(angle); s = Math.sin(angle);
+  tint = hsv(Math.min(turned, 1 - since / STAY) / 3, 1, 1); // a third is green, a sixth yellow, 0 red. Back to green during the turn
+}
+function voxel(x, y, z) { // turns the place of the LED back to where the clock looks to the front
+  const across = (x - 9.5) * c + (z - 9.5) * s + 9.5, level = Math.min(1, 1.5 - Math.abs((z - 9.5) * c - (x - 9.5) * s)); // two LEDs thick
+  if (level <= 0) return;
+  const left = Math.floor(across + 0.001), rest = Math.max(0, across - left), at = i => (i >= 0 && i < 20 ? lit[i + y * 20] : 0);
+  const light = level * (at(left) * (1 - rest) + at(left + 1) * rest);
+  return light > 0.01 && tint.map(v => v * light);
+}` },
   { id: 'check', name: 'Direction check', code: `// Red edge: x, green edge: y, blue edge: z, all starting at 0, 0, 0.
 // The white layer walks from front (z = 0) to back (z = 19), one step per second.
 // Count the steps you can see to learn how many layers the box really has.
