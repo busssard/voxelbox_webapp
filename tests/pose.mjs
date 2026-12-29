@@ -124,7 +124,7 @@ const drop = (game, x, y, w = 4, v = 6) => { const b = { x, w, h: 3, y, v }; gam
 {
   const game = make(); for (let t = 0; t < 3; t += DT) game.frame(t, DT);
   check('without a camera it plays by itself, and that counts for nothing', game.now.phase === 'demo' && !game.scores.length && game.now.blocks.length > 0);
-  game.key(); check('Start without somebody in the picture does not begin a game', game.now.phase === 'demo');
+  game.key(); game.hear(null); check('Start without somebody in the picture does not begin a game', game.now.phase === 'demo', 'nor does the last word of the microphone, if that was on before');
   run(game, 2, 0); check('somebody in the picture: the game waits', game.now.phase === 'wait' && /hands up/.test(game.said.at(-1)) && !game.now.blocks.length);
   const one = build({ elbowL: [-0.2, -1, 0] }); run(game, 2, 0, one); run(game, 0.8, 0, UP); const early = game.now.phase; run(game, 0.6, 0, UP);
   check('both hands up for a second begin, one hand does not', early === 'wait' && game.now.phase === 'play' && String(game.scores) === '0,false');

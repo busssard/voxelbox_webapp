@@ -17,6 +17,11 @@ import { DODGE } from './dodge.js';
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
   { id: 'camera', name: 'Camera' },
+  { id: 'mic', name: 'Microphone', view: { yaw: 0.42, pitch: 0.27, dist: 45 }, options: [ // the code is in sound.js
+    { id: 'look', type: 'choice', label: 'Show it as', choices: [['wave', 'Waveform'], ['bands', 'Spectrum'], ['tube', 'Tube']], default: 'wave' },
+    { id: 'paint', type: 'choice', label: 'Colours', choices: [['loud', 'By loudness'], ['pitch', 'By pitch'], ['one', 'One colour']], default: 'loud' },
+    { id: 'more', type: 'slider', label: 'Sensitivity', min: 25, max: 400, step: 25, unit: '%', names: { 100: 'automatic' }, default: 100 },
+  ] },
   { id: 'draw', name: 'Draw', view: { yaw: 0.32, pitch: 0.16, dist: 37 } },
   { id: 'sphere', name: 'Pulsing sphere', code: `// The radius swings between 2.5 and 9.5 LEDs.
 function voxel(x, y, z, t) {

@@ -30,6 +30,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **Text**: type a text of up to 60 characters and it appears in the box at once. **All at once** (the standard): the whole text stands still in front, in up to three rows and as large as possible, and gets smaller as it gets longer. About 15 letters fit. A longer text turns page by page over the front and the right side, and the page says so. A word with more than about 5 letters is cut, at a hyphen or a capital if it has one. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. If a word is too long for one side, the text runs like a news ticker. **Across the front**: runs from right to left. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs, for "All at once" that is the largest size allowed. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Clock**: hours and minutes of this device in the middle of the box. Every 10 seconds it turns by 90 degrees to the next side: front, right, back, left. In these 10 seconds the colour goes from green over yellow to red, so it also tells when the next turn comes.
 * **Camera**: your face in the cube, live and in relief, like a mirror. Or your whole body as a small figure that moves like you, or everything that is near the camera, cut out by its distance. See [below](#camera).
+* **Microphone**: speak, clap or play music, and the waveform runs through the cube from the front to the back. Also as a spectrum or as a tube. See [below](#microphone).
 * **Draw**: draw with the finger, a pen or the mouse, and it lights up in the box at once. The drawing turns around its middle, becomes a round body on the potter's wheel, or you paint in space, layer by layer. See [below](#draw).
 * **MIDI controllers**: play the games with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
 * **Live from a script**: write Python in the page and see it at once, see [Python in the page](#python-in-the-page). Any script on your computer that sends to `127.0.0.1:5005` is shown too, and wins over the window while it sends. Both are passed on when you press send.
@@ -196,6 +197,32 @@ Measured in Chromium on a laptop (Core i7-12700H with its Intel graphics, camera
 
 The files are not in the repo. The workflow downloads them in fixed versions, checks their SHA-256 and publishes them with the page. The local page takes them from there too, or from its own copy after `node scripts/get-camera-files.mjs`. The list is `static/camera-files.js`. MediaPipe stays at version 0.10.35, because from 1.0.0 on it reports its use to Google.
 
+## Microphone
+
+Press "Start microphone". The newest sound is at the front and runs to the back, 8 layers per second, so the depth is time and the box shows the last 2.5 seconds. In silence the picture is flat and calm.
+
+| Show it as | What you see |
+|---|---|
+| **Waveform** (the standard) | the line of the sound, 20 columns wide. A held note stands still and makes ridges that run straight back |
+| **Spectrum** | low tones on the left, high ones on the right, as bars in front and a landscape behind them. The 20 columns are 100 Hz to 8 kHz in thirds of an octave, the steps sound engineers use |
+| **Tube** | the louder, the wider. It looks the same from all sides, and from the side it is the waveform of a sound editor |
+
+**Colours** follow the loudness (cyan, violet, pink), the pitch (low is red, high is violet), or are one colour.
+
+**Loud and quiet rooms** look alike without touching anything. What is there all the time, like a fan, becomes flat: after a few seconds if it runs when the microphone starts, after half a minute if it begins later. The loudest sound of the last seconds fills the height. "Sensitivity" is only for special cases.
+
+**Sound stays on the device.** It goes from the microphone to a worker of the same page and is gone after that. Nothing is saved or understood, and only the colours of the 8000 LEDs go to the cube, when you press send. Choosing another preset switches the microphone off. The page asks the browser for the plain sound, without the filters for phone calls, because they swallow music and claps.
+
+**Not a measuring device.** The line is 1 to 3 waves wide, whatever the pitch, or high notes would be nothing but noise on 20 LEDs. So the shape is true and the number of waves is not the pitch.
+
+**No flashes.** A height that has risen stays for 0.35 seconds before it sinks, and the pictures glide to the back. `tests/mic.mjs` plays speech, claps, applause, music and hard beats up to 14 times per second in all nine combinations and looks from three sides: at most 15 % of the picture flashes more than 3 times per second, 25 % would be too much (WCAG 2.3.1).
+
+**Delay.** From the browser's audio thread to the picture on the page it took 5 to 44 ms (Chromium on a laptop, two runs with 21 sounds each, 17 and 33 ms in the middle). The microphone itself comes on top, this browser says 10 ms for it, and then the way to the box. A picture takes 0.5 ms to work out.
+
+The sound goes from `static/mic-worklet.js` in the audio thread straight to the engine, so a busy page cannot hold it up. `static/sound.js` does all the work and knows nothing of browsers. `node tests/mic.mjs <folder>` writes the test sounds as WAV files, for a browser with a fake microphone. Tested with those in Chromium. Not tested: a real microphone, a real phone, Safari, and in Firefox only the buttons and texts.
+
+The idea of a landscape of pitches that runs away comes from the waterfall of [Audizr](https://alternativeto.net/software/audizr/), a spectrum analyser for Android and Windows, and from `examples/audio_waterfall.py` by Alexander Becker in the VoxelBox repo (branch `feature/audio-waterfall`, MIT). No code of either is in here.
+
 ## Play with a MIDI controller
 
 Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The browser asks once, the page remembers it and connects by itself next time. Devices can be plugged in and out at any time. The line below the name of the device shows what you just moved and what it does.
@@ -222,7 +249,7 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Fader 5, 6 | size and turns per minute of a 3D model |
 | Knob 5, 6, 7 | turn, tilt, roll a 3D model, in steps of 5 degrees |
 | Track ◀ ▶ | the pattern before, the next one |
-| S 1 to 8, then M 1 to 5, then R 1 to 5 | the patterns in the order of the page |
+| S 1 to 8, then M 1 to 6, then R 1 to 5, then Marker set | the patterns in the order of the page |
 
 **Every other device**
 
@@ -390,6 +417,7 @@ node tests/test.mjs    # patterns, Snake, Game of life, text, 3D files
 node tests/python.mjs  # every Python example against normal Python, error messages, learning page
 node tests/camera.mjs  # from a face or a depth map to the LEDs
 node tests/pose.mjs    # from a body to the figure in the box, and Block dodge: hits, punches, always a way out, no flicker, colours
+node tests/mic.mjs     # from sounds to LEDs: pitches, shapes, silence, loud rooms, no flashes
 node tests/draw.mjs    # strokes to LEDs, the bodies they become, undo, links
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
 node tests/rocks.mjs   # Rock belt: always a way through, hits, rings, boost, laser, no flicker, colours

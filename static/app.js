@@ -7,6 +7,7 @@ import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
 import { createCamera } from './camera.js';
+import { createMic } from './mic.js';
 import { createSandbox } from './sandbox-bar.js';
 import { createDraw } from './draw-bar.js';
 
@@ -152,10 +153,11 @@ function choose(restart) {
   camera.show(['camera', 'dodge'].includes(p.id) ? p.id : '');
   if (p.id === 'model') { if (vol) engine.postMessage({ type: 'model', vol }); else openSample('heart'); }
   else if (p.id === 'camera') engine.postMessage({ type: 'camera' });
-  else if (p.id === 'draw') engine.postMessage({ type: 'draw' });
+  else if (p.id === 'draw' || p.id === 'mic') engine.postMessage({ type: p.id });
   else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
   else engine.postMessage({ type: 'code', code, restart });
   drawer.show(p.id === 'draw' || forLife(p), forLife(p));
+  mic.show(p.id === 'mic');
   if (live) pong.sends(true); // the new program does not know yet
   if (pours) sandbox.sync(true);
 }
@@ -272,6 +274,12 @@ const camera = createCamera($, store, {
     if (relief) board.touch(); // who moves in front of the camera is there
     engine.postMessage({ type: 'hear', data: { figure: relief, glide } });
   },
+});
+
+// microphone
+const mic = createMic($, {
+  say: text => { said = text; $('say').textContent = text; },
+  send: (data, list) => engine.postMessage({ type: 'hear', data }, list),
 });
 
 // turning the model, in steps of 5 degrees around the axes of the box
@@ -392,7 +400,7 @@ function watchPace(ms) {
 
 // settings
 function showOptions(p, code) { // the pattern's own settings, as far as its code uses them
-  $('options').replaceChildren(...(p.options ?? []).filter(o => code.includes('options.' + o.id)).map(o => {
+  $('options').replaceChildren(...(p.options ?? []).filter(o => !p.code || code.includes('options.' + o.id)).map(o => {
     const label = document.createElement('label'), field = document.createElement(o.type === 'choice' ? 'select' : 'input');
     const value = o.type ? 'value' : 'checked'; // without a type it is a checkbox
     if (o.type === 'choice') field.append(...o.choices.map(([id, name]) => new Option(name, id)));
@@ -426,7 +434,7 @@ function showSettings() {
   $('paint').options[0].disabled = !coloured;
   $('paint').options[0].textContent = film ? 'Natural colours' : 'Colours from the file';
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
-  $('colourRow').hidden = p.lang ? true : p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
+  $('colourRow').hidden = p.lang ? true : p.id === 'mic' ? optionsOf(p).paint !== 'one' : p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }
 function take(...keys) { // from the fields into the settings
   for (const key of keys) settings[key] = $(key).type === 'range' ? +$(key).value : $(key).value;

@@ -66,7 +66,8 @@ function finish() {
 function key() { // Start, Space or any other game key
   if (gone < 1 && goal && (phase === 'wait' || (phase === 'over' && since > 1.5))) begin('play');
 }
-function hear({ figure, glide: slow }) { // from the camera: the joints and the place of the visitor, nothing if nobody is there. 0 instead of the seconds to glide: the camera is off
+function hear(news) { // from the camera: the joints and the place of the visitor, nothing if nobody is there. 0 instead of the seconds to glide: the camera is off
+  const { figure, glide: slow } = news ?? {};
   if (figure) {
     const back = gone > 0 || !goal;
     if (!goal || phase === 'demo') now = { joints: figure.joints.slice(), x: figure.x };
