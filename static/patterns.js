@@ -106,18 +106,18 @@ function voxel(x, y, z) {
 }` },
   { id: 'life', name: 'Game of life', options: [
     { id: 'rule', type: 'choice', label: 'Rule', choices: [['sparks', 'Sparks, short and wild'], ['blocks', 'Blocks, closest to the original'], ['embers', 'Embers, glow for longer'], ['coral', 'Coral, leaves shapes behind']], default: 'embers' },
-    { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All three in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders']], default: 'turns' },
+    { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All four in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders'], ['layer', 'Only the first layer']], default: 'turns' },
   ], code: `// Conway's Game of Life in 3D. Every LED is a cell with 26 neighbours, and the box is closed like a donut:
 // what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age.
 // Space or a game key starts a new world. If a world dies out, stands still or repeats itself, a new one comes by itself.
 const RING = ['.##. #..# .##.', '.... #..# .##.'], CONWAY = ['.#. ..# ###', '.#. ..# ###']; // gliders: two layers, each row by row
-const RULES = { // with how many living neighbours a cell stays alive, with how many a new one is born, and a glider for this rule
-  sparks: [[4, 5], [5], RING], // Carter Bays, 1987
-  blocks: [[5, 6, 7], [6], CONWAY], // Carter Bays, 1987. A flat glider of Conway, two layers thick, flies here too
-  embers: [[4, 5, 10], [5], RING],
-  coral: [[2, 5, 6, 7], [6, 9], CONWAY],
+const RULES = { // with how many living neighbours a cell stays alive, with how many a new one is born, a glider for this rule, and how wide the stripes of a flat start are
+  sparks: [[4, 5], [5], RING, 3], // Carter Bays, 1987
+  blocks: [[5, 6, 7], [6], CONWAY, 2], // Carter Bays, 1987. A flat glider of Conway, two layers thick, flies here too
+  embers: [[4, 5, 10], [5], RING, 3],
+  coral: [[2, 5, 6, 7], [6, 9], CONWAY, 3],
 };
-const STARTS = ['cloud', 'mirror', 'gliders'];
+const STARTS = ['cloud', 'mirror', 'gliders', 'layer'];
 const PACE = 3, MOST = 6; // generations per second, and the most at any speed, because fast flashing can harm people
 const STAY = 4, FADE = 0.8, OLD = 600; // seconds a finished world stays and fades, and after how many generations a world has to go anyway
 const COLOURS = [[1, 0.9, 0.5], [1, 0.15, 0.45], [0.55, 0.12, 1], [0.1, 0.25, 1]]; // from new to old
@@ -134,8 +134,8 @@ const age = new Float32Array(8000), glow = new Float32Array(8000); // in generat
 function begin() {
   rule = options.rule; start = options.start;
   cells.fill(0); glow.fill(0);
-  const kind = STARTS.includes(start) ? start : STARTS[worlds++ % 3];
-  if (kind === 'gliders') gliders(5); else cloud(kind === 'mirror');
+  const kind = STARTS.includes(start) ? start : STARTS[worlds++ % 4];
+  if (kind === 'gliders') gliders(5); else if (kind === 'layer') layer(); else cloud(kind === 'mirror');
   generation = 0; seen = new Map(); rest = Infinity;
   wait = -2; age.fill(-2); // the first picture stands for a moment
   say('Press Space or a game key for a new world.');
@@ -152,6 +152,10 @@ function gliders(count) { // each in its own corner of the box, turned and mirro
     const from = [c & 1, c >> 1 & 1, c >> 2].map(v => v * 10 + 2 + rnd(4)), turn = rnd(3), flip = [rnd(2), rnd(2), rnd(2)];
     for (const p of shape(law()[2])) cells[at(...from.map((v, i) => v + (flip[i] ? 3 - p[(i + turn) % 3] : p[(i + turn) % 3])))] = 1;
   }
+}
+function layer() { // only the front one, in stripes: they live longer than a layer filled at random. One cell in ten is missing, or all stripes would do the same at the same time
+  const wide = law()[3], upright = rnd(2), from = rnd(20);
+  for (let i = 0; i < 400; i++) cells[i] = ((upright ? i % 20 : Math.floor(i / 20)) + from) % (wide + 2) < wide && Math.random() < 0.9;
 }
 const shape = layers => layers.flatMap((l, z) => l.split(' ').flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [[x, y, z]] : []))));
 const law = () => RULES[rule] ?? RULES.embers; // the numbers in use

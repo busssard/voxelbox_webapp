@@ -147,7 +147,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   const { code, options: [{ choices: rules }, { choices: starts }] } = PATTERNS.find(p => p.id === 'life'), said = [];
   const run = (rule, start) => { // the pattern with a door to its inside. put(cells) replaces the world
     const options = { rule, start };
-    return { options, ...new Function('dist', 'say', 'options', code + `;return { frame, voxel, key, next, neighbours, at, shape, RULES, get: () => ({ cells, generation, rest, level }),
+    return { options, ...new Function('dist', 'say', 'options', code + `;return { frame, voxel, key, begin, next, neighbours, at, shape, RULES, get: () => ({ cells, generation, rest, level }),
       put: list => { frame(0, 1 / 30); cells.fill(0); seen.clear(); generation = 0; for (const p of list) cells[at(...p)] = 1; } };`)((x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), t => said.push(t), options) };
   };
   const list = w => [...w.get().cells].flatMap((c, i) => (c ? [i] : [])), ids = (w, cells, by = [0, 0, 0]) => cells.map(p => w.at(...p.map((v, i) => v + by[i]))).sort((a, b) => a - b), same = (a, b) => String(a) === String(b);
@@ -186,6 +186,18 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
     check(`life ${rule}, its glider flies`, glider.length === 10 && way?.filter(v => v).length === 2 && !same(steps(g, 36), ids(g, glider)) && same(list(g), ids(g, glider, way.map(v => v * 10))) && same(steps(g, 40), ids(g, glider)), `10 cells, moves ${way} every 4 generations, back home after 80`);
   }
 
+  const flat = { sparks: 14, blocks: 17, embers: 18, coral: 35 }; // so long lives at least the middle one of 40 worlds that start with the first layer only. Measured in 200: 20, 26, 26 and 58
+  for (const [rule] of rules) {
+    const w = run(rule, 'layer'), ages = [], filled = [];
+    for (let i = 0; i < 40; i++) {
+      w.begin(); const front = list(w); filled.push(front.every(c => c < 400) ? front.length : 0);
+      while (w.get().rest === Infinity) w.next();
+      ages.push(w.get().generation);
+    }
+    ages.sort((a, b) => a - b);
+    check(`life ${rule}, only the first layer`, filled.every(n => n > 140 && n < 260) && ages[20] >= flat[rule], `${Math.min(...filled)} to ${Math.max(...filled)} cells, all at z = 0. Lives for ${ages[20]} generations (${ages[4]} to ${ages[35]})`);
+  }
+
   // a finished world fades out and the next one comes by itself
   const film = (w, seconds, dt = 1 / 30) => Array.from({ length: Math.round(seconds * 30) }, () => { w.frame(0, dt); return w.get(); });
   for (const [name, cells, words, wait] of [['dies out', [[5, 5, 5]], /died out after 1 generations/, 5], ['stands still', block, /stands still after 1 generations/, 8], ['repeats itself', bar, /repeats itself every 2 generations/, 8]]) {
@@ -208,8 +220,8 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   }
   {
     const w = run('embers', 'turns'), kinds = [];
-    for (let i = 0; i < 6; i++) { while (w.get().level < 1) w.frame(0, 1 / 30); kinds.push(list(w).length > 50); w.key('space'); film(w, 1.7); }
-    check('life takes turns with its starts', kinds.join() === 'true,true,false,true,true,false', 'cloud, mirrors, gliders');
+    for (let i = 0; i < 8; i++) { while (w.get().level < 1) w.frame(0, 1 / 30); kinds.push(list(w).every(c => c < 400) ? 'layer' : list(w).length > 50 ? 'cloud' : 'gliders'); w.key('space'); film(w, 1.7); }
+    check('life takes turns with its starts', kinds.join() === 'cloud,cloud,gliders,layer,cloud,cloud,gliders,layer', 'cloud, mirrors, gliders, the first layer');
     const m = run('coral', 'mirror'); film(m, 3);
     check('life with mirrors stays the same on both sides', list(m).length > 50 && list(m).every(i => m.get().cells[m.at(19 - i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400))] && m.get().cells[m.at(i % 20, Math.floor(i / 20) % 20, 19 - Math.floor(i / 400))]));
     const h = run('embers', 'cloud'); film(h, 3); const held = Array.from({ length: 300 }, () => { h.key('space'); h.frame(0, 0.1); return h.get().level; }); // Space held down at three times the speed
