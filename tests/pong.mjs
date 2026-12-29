@@ -14,7 +14,8 @@ const { createPairing, readCall, isSdp } = await import(dir + '/pair.js');
 const { seatsFor } = await import(dir + '/four.js');
 const { createGroup } = await import(dir + '/group.js');
 const { readFast, readSay, goesOn, limiter, STUN, WIN } = await import(dir + '/peer.js');
-const { connect, sign, readEvent, newSecret, drafts, seal, unseal } = await import(dir + '/online.js');
+const { connect, sign, readEvent, newSecret, drafts, seal, unseal, seconds, setClock } = await import(dir + '/online.js');
+const { createRelayed, readVia } = await import(dir + '/relayed.js');
 const { schnorr, etc } = await import(dir + '/secp256k1.js');
 let seed = 1;
 const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }; // the same games every time
@@ -23,7 +24,7 @@ const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483
 const { code } = PATTERNS.find(p => p.id === 'pong'), DT = 1 / 30, clock = { now: 0 }, spoken = [];
 const maths = Object.create(Math, { random: { value: random } });
 const digits = text => [...String(text)].flatMap((c, i) => [i * 7, i * 7 + 1].map(x => [x, 5 + c.charCodeAt(0) % 10])); // a stand in, the real ones are checked in test.mjs
-const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, aim, hear, pads, SLOW, FAST, FASTER, MOVE, LIVES, enter, fly: dt => fly(balls[0], dt), get ball() { return balls[0]; },
+const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, aim, touch, hear, pads, SLOW, FAST, FASTER, MOVE, LIVES, enter, fly: dt => fly(balls[0], dt), get ball() { return balls[0]; },
   get: () => ({ points: [count[0], count[2]], count, balls, last, four, by, phase, lit, side, role, off: balls[0].off, auto, lead }) };`);
 const make = (tell = () => {}) => build((x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), text => spoken.push(text), digits, tell, { now: () => clock.now }, maths);
 const put = (g, p, v) => { g.enter('play'); g.ball.p.splice(0, 3, ...p); g.ball.v.splice(0, 3, ...v); };
@@ -126,6 +127,35 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
   check('the score shows to the front, then to the back', g.get().phase === 'point' && first === 'front' && readable() === 'back');
   check('whoever was sending goes on in a game for two, never both', [[0, 0], [1, 0], [0, 1], [1, 1]].map(s => goesOn(...s)).join() === ',host,guest,host');
 }
+{ // a finger or the mouse on the box: the line of sight goes in at one place and out at another
+  const walkTo = (role, side, from, to) => { const g = make(); if (role) g.hear({ role, side, four: side % 2 === 1 }); g.touch({ from, to, on: true, tap: false }); for (let i = 0; i < 40; i++) g.frame(0, DT); const { x, y } = g.pads[side ?? 0]; return [x, y].map(v => v.toFixed(1)).join(); };
+  check('the paddle goes to where a finger points, from each side of the box', walkTo('', 0, [5, 12, 0], [9, 9, 19]) === '5.0,12.0' && walkTo('guest', 2, [5, 12, 19], [9, 9, 0]) === '5.0,12.0' && walkTo('guest', 1, [19, 12, 5], [0, 9, 9]) === '5.0,12.0' && walkTo('guest', 3, [0, 12, 5], [19, 9, 9]) === '5.0,12.0');
+  check('at the edge it stays in the box, and a line along the side does not matter', walkTo('', 0, [0, 0, 0], [9, 9, 19]) === '2.5,2.5' && walkTo('host', 0, [5, 0, 3], [5, 19, 3]) === '9.5,9.5');
+  const g = make(), press = on => g.touch({ from: [5, 5, 0], to: [5, 5, 19], on, tap: !on });
+  press(true); check('the first touch begins a game', !g.get().auto && g.get().phase === 'ready');
+  const from = g.pads[0].x; g.frame(0, DT); check('it does not jump, that would be unfair against keys', from > g.pads[0].x && from - g.pads[0].x <= g.MOVE * 1.5 * DT + 1e-9);
+  press(false); for (let i = 0; i < 40; i++) g.frame(0, DT); check('and stays when the finger lets go', g.pads[0].x === 5); g.key('right'); g.frame(0, DT); check('a key takes over', g.pads[0].x > 5); g.release('right');
+  g.enter('over'); press(true); for (let i = 0; i < 60; i++) g.frame(0, DT); press(true); const still = g.get().phase; press(false); press(true);
+  check('after the end a new touch begins the next game, not the one from the last ball', still === 'over' && g.get().phase !== 'over');
+}
+{ // the way over the public servers
+  const net = [], log = [[], []], now = { t: 0 }, GAME = 'ab'.repeat(8);
+  const ends = [0, 1].map(i => createRelayed({
+    game: GAME, clock: () => now.t, sending: () => i === 1, pass: (m, sure) => { for (let k = 0; k < 2; k++) if (random() > (sure ? 0.3 : 0.4)) net.push({ to: 1 - i, at: now.t + 80 + random() * 200, text: JSON.stringify(m) }); }, // each one twice, and a third of them gets lost
+    opened: (...sends) => log[i].push('opened ' + sends), fast: text => log[i].push('fast ' + text), said: m => log[i].push('said ' + JSON.stringify(m)), closed: () => log[i].push('closed') }));
+  for (let i = 0; i < 300; i++) { // their timers run in real time, their clock faster
+    now.t += 200; if (i === 60) for (const m of [{ away: true }, { away: false }, { again: true }]) ends[0].say(m); if (i > 80) ends[0].fast({ n: i });
+    for (const m of net.filter(m => m.at <= now.t)) { net.splice(net.indexOf(m), 1); ends[m.to].receive(JSON.parse(m.text)); }
+    await wait(8);
+  }
+  const words = log[1].filter(l => l.startsWith('said')), fasts = log[1].filter(l => l.startsWith('fast')).map(l => JSON.parse(l.slice(5)).n);
+  check('over the servers both say hello, and know who sends to the box', log[0][0] === 'opened false,true' && log[1][0] === 'opened true,false' && log.every(l => l.filter(w => w.startsWith('opened')).length === 1));
+  check('words arrive exactly once and in order, also if a third gets lost', words.join() === 'said {"away":true},said {"away":false},said {"again":true}', words.length + ' words');
+  check('news of the game arrive, never an older one after a newer one', fasts.length > 5 && fasts.every((n, i) => !i || n > fasts[i - 1]), `${fasts.length} of them`);
+  const good = { via: GAME, n: 1, a: 0, s: [[1, '{"bye":true}']], f: '{}' }, wrong = [null, { ...good, via: 'cd'.repeat(8) }, { ...good, n: 0 }, { ...good, n: 1.5 }, { ...good, a: -1 }, { ...good, f: 'x'.repeat(401) }, { ...good, f: 5 }, { ...good, s: 'x' }, { ...good, s: [[1, 'x'.repeat(201)]] }, { ...good, s: [[0, '']] }, { ...good, s: Array(9).fill([1, '']) }];
+  check('refuses wrong messages of this way', readVia(good, GAME)?.n === 1 && !wrong.some(m => readVia(m, GAME)), `${wrong.length} of them`);
+  const before = log[1].length; ends.forEach(e => e.close()); ends[1].receive({ ...good, n: 99999, s: [[4, '{"bye":true}']] }); check('after the end nothing arrives', log[1].length === before);
+}
 { // keys
   const g = make(), walk = (n = 10) => Array.from({ length: n }, () => { g.frame(0, DT); return { ...g.pads[g.get().side] }; });
   g.key('right'); const steps = walk().map((p, i, a) => p.x - (i ? a[i - 1].x : 9.5));
@@ -140,11 +170,13 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
 }
 
 // two computers with a slow, unreliable line in between, both players steer with keys
-for (const [name, delay, jitter, loss] of [['a fast line', 0.005, 0.005, 0], ['60 to 90 ms each way with one of ten messages lost', 0.06, 0.03, 0.1]]) {
-  const line = [], keys = [{}, {}], aim = [];
+for (const [name, delay, jitter, loss, every = 0, most10 = 10] of [['a fast line', 0.005, 0.005, 0], ['60 to 90 ms each way with one of ten messages lost', 0.06, 0.03, 0.1], ['the public servers, 8 messages per second, 80 to 250 ms each way', 0.08, 0.17, 0.05, 0.125, 25]]) {
+  const line = [], keys = [{}, {}], aim = [], next = [0, 0];
   let bad = 0;
   const sides = [0, 1].map(i => make(m => { // checked and copied like over the real line
     const got = readFast(JSON.stringify(m), i === 0); bad += !got;
+    if (clock.now < next[i]) return;
+    next[i] = clock.now + every * 1000 - 5;
     if (got && random() >= loss) line.push({ to: 1 - i, at: clock.now + (delay + random() * jitter) * 1000, got });
   }));
   sides[0].hear({ role: 'host' }); sides[1].hear({ role: 'guest' });
@@ -159,7 +191,7 @@ for (const [name, delay, jitter, loss] of [['a fast line', 0.005, 0.005, 0], ['6
       g.frame(clock.now / 1000, DT);
     });
     const [h, g] = sides.map(s => s.get());
-    late = String(h.points) === String(g.points) ? 0 : late + 1; tones += h.phase === 'play' && sides[0].ball.tone !== sides[1].ball.tone; plays += h.phase === 'play'; differ += late > 10;
+    late = String(h.points) === String(g.points) ? 0 : late + 1; tones += h.phase === 'play' && sides[0].ball.tone !== sides[1].ball.tone; plays += h.phase === 'play'; differ += late > most10; // pictures until the score has arrived
     const p = g.phase === 'play' ? sides[1].ball.p.map((v, a) => v + g.off[a]) : null;
     jumps += Boolean(p && last && Math.hypot(...p.map((v, a) => v - last[a])) > 3); last = p;
     const gap = Math.hypot(sides[0].pads[2].x - sides[1].pads[2].x, sides[0].pads[2].y - sides[1].pads[2].y); sum += gap; most = Math.max(most, gap);
@@ -429,6 +461,22 @@ const second = () => Math.floor(Date.now() / 1000), key = s => etc.bytesToHex(sc
   relays[0].pass(await sign(old, drafts.call(third.meeting.me, await seal(old, third.meeting.me, { type: 'invite', game: gameId() }), second()))); await wait(150);
   check('an old invitation reaches nobody after the search', third.heard === before);
   players.forEach(p => clearInterval(p.timer)); links.forEach(l => l.close()); relays.forEach(r => r.stop());
+}
+
+// a game over the relays: sealed, spread over all of them, and read without checking the signature, because only the opponent can seal for this key
+{
+  const relays = await Promise.all([1, 2, 3, 4, 5].map(() => startRelay())), links = [0, 1].map(() => connect({ relays: relays.map(r => r.url), secret: newSecret() }));
+  await until(() => links.every(l => l.state === 'ready')); await wait(150);
+  const got = [[], []], [a, b] = await Promise.all(links.map((l, i) => l.meet({ looks() {}, heard: (from, m) => got[i].push([from, m]) }))); a.play(b.me); b.play(a.me); await wait(150);
+  const before = relays.map(r => r.got.length); for (let i = 0; i < 20; i++) await a.pass({ i }, false); await until(() => got[1].length >= 20); await wait(50); const each = relays.map((r, i) => r.got.length - before[i]);
+  check('messages of a game take turns over the relays', each.every(n => n === 8) && got[1].length === 20 && got[1].every(([from, m]) => from === a.me && Number.isInteger(m.i)), `20 messages, on each relay ${each.join(', ')}, every one arrives once`);
+  await b.pass({ word: 1 }, true); await until(() => got[0].length); await wait(50); check('what must arrive goes to all of them', got[0].length === 1 && relays.every((r, i) => r.got.length - before[i] === 9));
+  const eve = newSecret(), forged = await sign(eve, drafts.call(b.me, await seal(eve, b.me, { i: 99 }), second())); relays[0].pass({ ...forged, pubkey: a.me }); await wait(100);
+  check('a stranger cannot speak for the opponent', !got[1].some(([, m]) => m.i === 99));
+  const says = ahead => setClock(async () => ({ headers: new Headers({ date: new Date(Date.now() - ahead * 1000).toUTCString() }) })), off = () => Date.now() / 1000 - seconds();
+  await says(90); const fast = off(); await says(-300); const slow = off(); await says(1); const right = off();
+  check('a wrong clock is put right with the time of the server', Math.abs(fast - 90) < 2.5 && Math.abs(slow + 300) < 2.5 && right >= 0 && right < 1, `${fast.toFixed(1)} s ahead, ${(-slow).toFixed(1)} s behind`);
+  links.forEach(l => l.close()); relays.forEach(r => r.stop());
 }
 
 // in the real engine: keys that are let go, and messages in both directions

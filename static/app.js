@@ -367,6 +367,11 @@ const camera = createCamera($, store, {
 
 // a finger or the mouse on the box, for presets that define touch()
 const finger = createTouch({ canvas: $('view'), view: () => view, send: m => engine.postMessage({ type: 'touch', ...m }) });
+$('waits').onclick = () => { // somebody waits for an opponent: straight to the search
+  const go = board.link?.looking() ? 'duelGo' : 'duelFour';
+  tiles.get('pong').click();
+  $(go).click();
+};
 
 // microphone
 const mic = createMic($, {

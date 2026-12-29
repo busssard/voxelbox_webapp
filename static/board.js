@@ -27,10 +27,11 @@ export function createBoard($, store) {
     put('queueCount', !ready || real === undefined ? '?' : String(Math.max(0, real - 1)));
     put('queuePlace', !ready ? 'waiting, connecting' : real === undefined ? 'waiting, no news' : real ? 'waiting, 1 on the box' : 'waiting, the box is free');
     put('queueOurs', link?.state === 'ready' ? `${counted.sending} via this page` : ''); // everyone who sends from this page, also from other devices, oneself included
-    if (!link) return;
+    if (!link) return put('waits', '');
     const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), looking = link.looking(), four = link.lookingFour();
     put('boardPong', state !== 'ready' || !looking ? '' : `${looking === 1 ? '1 person is' : `${looking} people are`} looking for an opponent in Pong`);
     put('boardFour', state !== 'ready' || !four ? '' : `${four === 1 ? '1 person is' : `${four} people are`} looking for a game of four in Pong`);
+    put('waits', state !== 'ready' || !(looking + four) ? '' : `${looking + four === 1 ? '1 person is' : `${looking + four} people are`} waiting in Pong. Play`); // on the picture, for whoever looks at something else
     put('boardPlayers', state !== 'ready' ? '' : !playing ? 'Nobody else is playing right now'
       : playing === 1 ? `1 other person is playing${onBox ? ', on the real box' : ''}`
         : `${playing} others are playing${onBox ? `, ${onBox === 1 ? 'one' : onBox} of them on the real box` : ''}`);

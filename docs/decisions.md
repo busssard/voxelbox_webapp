@@ -48,7 +48,7 @@ At first the scores used kind 30078. Relays may hide entries of that kind from o
 The first version connected only after a press. Since commit 4149917 the page connects when it opens and sends every new best score by itself. The commit gives no reason. The switch to turn it off stays, and the choice is remembered.
 
 ### Pong runs directly between the players
-Each side sends 30 messages per second over WebRTC, the relays only bring the players together. Two STUN servers tell a browser its own address. There is no server that passes on the game itself (TURN), so in some networks it does not work, and the page says so (`docs/games.md`). The reason is not written down, but somebody would have to run and pay for such a server.
+Each side sends 30 messages per second over WebRTC, the relays only bring the players together. Two STUN servers tell a browser its own address. There is no server that passes on the game itself (TURN), somebody would have to run and pay for it. Until December 2026 the search simply ended in networks without direct connections. Since then such a game goes over the relays with 8 messages per second (`docs/games.md`).
 
 ### A new key for every search
 Looking for an opponent uses a fresh key each time, so it does not lead to the name on the leaderboard (`meet()` in `online.js`).
