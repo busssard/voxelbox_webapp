@@ -30,7 +30,7 @@ Three trials, up to 115 pictures of each preset. "Only N": 40 in `engine.js`, no
 |---|---|---|---|---|---|
 | Direction check | right, but the white layer turns back at 20 | right | right | 0.1 → 1.5 | nothing |
 | Tesseract | torn | right | **right, fills the box** | 1.2 → 7 | nothing, it fits itself to the box |
-| Fireflies | torn | right | runs, 8 times emptier | 5.7 → 10 | more of them, `range` up to 20, `way()` has half the box (10) in it |
+| Fireflies | torn | right | runs, 8 times emptier | 5.7 → 10 | more of them, `range` up to 20, `way()` and `DEEP` have half the box (10) in them |
 | Rain | torn | right | lower part empty | 0.2 → 2 | drops, speed, `d.y > 25` |
 | Waves | thin, upper half | right | right place, too flat | 0.9 → 12 | height and wave length |
 | Pulsing sphere, Your own | small, front corner | right | in the middle, half as big | 1.5 → 6 to 20 | radius |
