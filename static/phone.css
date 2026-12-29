@@ -120,6 +120,7 @@
   .dodge #pad:not([hidden]) ~ #say { width: 26vw; font-size: 22px; }
   .play { --send: calc(49px + max(8px, env(safe-area-inset-bottom))); --peek: 0px; display: flex; align-items: stretch; }
   .play:has(main > .bar:not(.send, #motion, [hidden])) { --peek: 64px; }
+  .play #duel { align-items: start; } /* its buttons are what looks out, however long the text beside them is */
   .play aside { padding-bottom: 20px; }
   :is(.play, .drawing) #patterns [role=group] { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
   .play main > .bar.send { align-self: stretch; grid-template: 'applets text go stop' 44px / 72px 1fr 160px 96px; }
