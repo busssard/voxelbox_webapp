@@ -283,6 +283,14 @@ const calm = (name, worst) => check(`${name}: no flashes`, worst < 0.15, `at mos
   }
   for (const what of ['eats', 'drinks', 'comes']) check(`Cat: it ${what} when one taps`, there.every(o => o[what]), there.map(o => o.text)[there.findIndex(o => !o[what])] ?? there[0].text);
 
+  const flat = cat(41); // the page looks almost from the side: 1 LED down on 5 LEDs to the back
+  const pointed = [[flat.bone.x, 0.75, flat.bone.z, 'eat'], [16.5, 0.5, 16.5, 'drink'], [10, 0, 8, 'come']].map(([x, h, z, act]) => {
+    const line = { from: [x, 18.5 - h - (z + 0.5) / 5, -0.5], to: [x, 19.5, z + (1 + h) * 5] };
+    flat.touch({ ...line, on: true }); flat.touch({ ...line, on: false, tap: true }); flat.run(0.1);
+    return flat.act;
+  });
+  check('Cat: it knows what one points at, also in the flat view of the page', pointed.join() === 'eat,drink,come', pointed.join(', '));
+
   const p = cat(40, { does: 'rest' }), old = [p.bone.x, p.bone.z]; // the bone can be moved, and the cat goes after it
   p.run(12);
   const sleeps = p.asleep && p.pose.front.v < 2.1;

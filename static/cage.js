@@ -233,20 +233,29 @@ function frame(t, dt) {
 }
 
 // What people do
-function where(from, to) { // the place on the ground that a line of sight meets, or comes nearest to
-  const k = clamp((GROUND - from[1]) / (to[1] - from[1] || 1e-6));
+function where(from, to, h = 0) { // the place at this height that a line of sight meets, or comes nearest to
+  const k = clamp((GROUND - h - from[1]) / (to[1] - from[1] || 1e-6));
   return [0, 2].map(i => clamp(mix(from[i], to[i], k), 0.5, 18.5));
+}
+function onBone(from, to) { // does the line of sight pass close to the bone. One looks from the side, so on the ground it ends far behind it
+  const way = to.map((v, i) => v - from[i]), long = way.reduce((s, v) => s + v * v, 0) || 1;
+  return [-2, 0, 2].some(s => {
+    const p = [bone.x + Math.cos(bone.a) * s, GROUND - 0.75, bone.z + Math.sin(bone.a) * s], k = clamp(way.reduce((sum, v, i) => sum + v * (p[i] - from[i]), 0) / long);
+    return Math.hypot(...p.map((v, i) => v - from[i] - way[i] * k)) < 1.7;
+  });
 }
 const wet = (x, z) => Math.hypot(POOL[0] - x, POOL[1] - z) < POOL[2] + 0.5, atBone = (x, z) => Math.hypot(bone.x - x, bone.z - z) < 2.6;
 function call(x, z) { asked = wet(x, z) ? ['drink'] : atBone(x, z) ? ['eat'] : ['come', [x, z]]; say(''); }
 function touch({ from, to, on: down, tap }) {
-  const [x, z] = where(from, to);
   if (!down) {
-    if (grab?.goal) grab.end = true; else { if (grab?.mine && tap) call(x, z); grab = null; }
-  } else if (!grab || grab.end) {
-    grab = { x, z, mine: atBone(x, z), dx: bone.x - x, dz: bone.z - z };
-    if (!grab.mine) call(x, z);
-  } else if (!grab.mine) { if (Math.hypot(x - grab.x, z - grab.z) > 2.5) { Object.assign(grab, { x, z }); call(x, z); } } // it follows the finger
+    if (grab?.goal) grab.end = true; else { if (grab?.mine && tap) { asked = ['eat']; say(''); } grab = null; }
+    return;
+  }
+  const fresh = !grab || grab.end, mine = fresh ? onBone(from, to) : grab.mine, [x, z] = where(from, to, mine ? 0.75 : wet(...where(from, to, 0.5)) ? 0.5 : 0);
+  if (fresh) {
+    grab = { x, z, mine, dx: bone.x - x, dz: bone.z - z };
+    if (!mine) call(x, z);
+  } else if (!mine) { if (Math.hypot(x - grab.x, z - grab.z) > 2.5) { Object.assign(grab, { x, z }); call(x, z); } } // it follows the finger
   else if (grab.goal || Math.hypot(x - grab.x, z - grab.z) > 1) { const to = [clamp(x + grab.dx, 3.2, 15.8), clamp(z + grab.dz, 3.2, 15.8)]; if (!grab.goal || !wet(...to)) grab.goal = to; }
 }
 function key(name) { if (name === 'space') { mark.left = 6; call(mark.x, mark.z); } else mark.keys.add(name); }
