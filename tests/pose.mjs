@@ -107,18 +107,19 @@ check('without directions it stands relaxed', build()[AT.handL * 3 + 1] > 0.4);
 // The game Block dodge
 const dist = (x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c);
 let chance = 1; Math.random = () => (chance = chance * 16807 % 2147483647) / 2147483647; // the same numbers in every run
-function make() { // one game with a view inside
+const HOME = 2.5; // metres from the camera where the players of these tests begin
+function make(options = {}) { // one game with a view inside
   const log = { said: [], scores: [] };
-  const game = new Function('dist', 'person', 'say', 'score', 'digits', DODGE + `
-;return { frame, hear, key, light, solid, ways, launch, points, hands, FAST, SAFE, SCALE, WAY, LEFT, REACT, MOVE, BLOCK, HAND, LIFE, SPARK, TINT,
-  get now() { return { phase, blocks, lives, safe, time, punched, spot, up }; }, set: (name, value) => ({ blocks: v => blocks = v, time: v => time = v, next: v => next = v, punched: v => punched = v, safe: v => safe = v })[name](value) };`)(
-    dist, { build, stand, fill, AT }, text => log.said.push(text), (points, over = false) => log.scores.push([points, over]), text => [...String(text)].map((c, i) => [i, 2 + +c]));
+  const game = new Function('dist', 'person', 'say', 'score', 'digits', 'options', DODGE + `
+;return { frame, hear, key, light, solid, ways, launch, points, hands, FAST, SAFE, SCALE, WAY, LEFT, DEEP, REACT, BACK, AGAIN, WIDE, RED, YELLOW, HAND, LIFE, SPARK, TINT, inReach,
+  get now() { return { phase, blocks, lives, safe, time, punched, spot, up, place: now }; }, set: (name, value) => ({ blocks: v => blocks = v, time: v => time = v, next: v => next = v, punched: v => punched = v, safe: v => safe = v })[name](value) };`)(
+    dist, { build, stand, fill, AT }, text => log.said.push(text), (points, over = false) => log.scores.push([points, over]), text => [...String(text)].map((c, i) => [i, 2 + +c]), options);
   return Object.assign(game, log);
 }
-const STILL = build(), UP = build({ elbowL: [-0.2, -1, 0], elbowR: [0.2, -1, 0] }), show = (game, x = 0, joints = STILL, glide = 0.02) => game.hear({ figure: { joints, x }, glide });
-const run = (game, seconds, x, joints) => { for (let t = 0; t < seconds - 1e-6; t += DT) { show(game, typeof x === 'function' ? x(t) : x, typeof joints === 'function' ? joints(t) : joints); game.frame(t, DT); } };
-const empty = x => { const game = make(); run(game, 0.2, x); game.key(); run(game, 0.1, x); game.set('next', 1e9); return game; }; // a game without blocks of its own
-const drop = (game, x, y, w = 4, v = 6) => { const b = { x, w, h: 3, y, v }; game.now.blocks.push(b); return b; };
+const STILL = build(), UP = build({ elbowL: [-0.2, -1, 0], elbowR: [0.2, -1, 0] }), show = (game, x = 0, joints = STILL, glide = 0.02, z = 0) => game.hear({ figure: { joints, x, away: HOME + z * game.DEEP }, glide });
+const at2 = (v, t) => (typeof v === 'function' ? v(t) : v), run = (game, seconds, x, joints, z = 0) => { for (let t = 0; t < seconds - 1e-6; t += DT) { show(game, at2(x, t), at2(joints, t), 0.02, at2(z, t)); game.frame(t, DT); } };
+const empty = (x, options) => { const game = make(options); run(game, 0.2, x); game.key(); run(game, 0.1, x); game.set('next', 1e9); return game; }; // a game without blocks of its own
+const drop = (game, x, y, w = 4, v = 6, red = true, z = 8, d = 4) => { const b = { red, x, z, w, d, h: 3, y, v }; game.now.blocks.push(b); return b; };
 
 // 6. Beginning and end
 {
@@ -127,11 +128,11 @@ const drop = (game, x, y, w = 4, v = 6) => { const b = { x, w, h: 3, y, v }; gam
   game.key(); game.hear(null); check('Start without somebody in the picture does not begin a game', game.now.phase === 'demo', 'nor does the last word of the microphone, if that was on before');
   run(game, 2, 0); check('somebody in the picture: the game waits', game.now.phase === 'wait' && /hands up/.test(game.said.at(-1)) && !game.now.blocks.length);
   const one = build({ elbowL: [-0.2, -1, 0] }); run(game, 2, 0, one); run(game, 0.8, 0, UP); const early = game.now.phase; run(game, 0.6, 0, UP);
-  check('both hands up for a second begin, one hand does not', early === 'wait' && game.now.phase === 'play' && String(game.scores) === '0,false');
+  check('both hands up for a second begin, one hand does not', early === 'wait' && game.now.phase === 'play' && String(game.scores) === '0,false' && /yellow/.test(game.said.at(-1)), game.said.at(-1));
   const calm = make(); run(calm, 0.5, 0); calm.key('start'); check('a key begins too', calm.now.phase === 'play');
 
   game.set('next', 1e9); game.set('blocks', []);
-  const lives = []; for (let n = 0; n < 3; n++) { drop(game, 8, 2); drop(game, 7, 1, 6); run(game, 1.6, 0); lives.push(game.now.lives); run(game, 2.2, 0); }
+  const lives = []; for (let n = 0; n < 3; n++) { drop(game, 8, 2); drop(game, 7, 1, 6, 6, false); run(game, 1.6, 0); lives.push(game.now.lives); run(game, 2.2, 0); }
   check('a hit costs exactly one life, also from two blocks at once', String(lives) === '2,1,0', lives.join(', '));
   check('after three it is over, and that is told once', game.now.phase === 'over' && game.scores.filter(s => s[1]).length === 1 && game.scores.at(-1)[0] === game.points() && game.points() > 5, game.said.at(-1));
   const lit = [...Array(400).keys()].filter(i => game.light[(i + 7 * 400) * 3 + 2] > 0.9).length;
@@ -146,89 +147,138 @@ const drop = (game, x, y, w = 4, v = 6) => { const b = { x, w, h: 3, y, v }; gam
   game.hear({ figure: null, glide: 0 }); check('the camera goes off: the game ends and counts', game.now.phase === 'over' && game.scores.at(-1)[1] && /Press Start/.test(game.said.at(-1)));
 }
 
-// 7. Hits and punches
+// 7. To the front and back
 {
-  const beside = empty(0); drop(beside, 13, 1); drop(beside, 2, 1); run(beside, 4, 0);
-  check('beside the body: no hit, also not on the hanging arms', beside.now.lives === 3 && !beside.now.blocks.length && !beside.now.punched);
+  const place = makePose(), where = o => { let f; for (let i = 0; i < 15; i++) f = place(...body(o), ROOM); return f.away; }, base = where({}), off = o => (where(o) - base) * 100;
+  const steps = [-0.5, -0.25, 0.25, 0.5].map(d => off({ away: 2.6 + d })), poses = { 'arms up': { left: [175, 178], right: [175, 178] }, crouching: { crouch: 1 }, 'turned by 60': { yaw: 60 }, 'turned by 90': { yaw: 90 }, 'legs hidden': { hidden: [25, 26, 27, 28, 29, 30, 31, 32] }, 'at the side': { x: 0.6 }, 'a fist at the camera': { right: [90, 90, 90] } };
+  check('the distance to the camera is measured', steps.every((v, i) => Math.abs(v - [-50, -25, 25, 50][i]) < 2), `steps of 50 and 25 cm to the front and back: ${steps.map(v => v.toFixed(0)).join(', ')} cm`);
+  check('and stays the same for every pose', Object.values(poses).every(o => Math.abs(off(o)) < 3), Object.entries(poses).map(([n, o]) => `${n} ${off(o).toFixed(1)}`).join(', ') + ' cm');
+  const go = (z, seconds, game = empty(0), x = 0) => { run(game, seconds, x, STILL, z); return game.now.spot[AT.hips * 3 + 2]; }, moved = [-0.5, 0, 0.5].map(z => go(z, 1));
+  check('one step nearer brings the figure to the front, one back to the back', Math.abs(moved[0] - 2.5) < 0.6 && Math.abs(moved[1] - 9.5) < 0.2 && Math.abs(moved[2] - 16.5) < 0.6, `0.6 m to each side: layers ${moved.map(v => v.toFixed(1)).join(', ')}`);
+  const shaky = empty(0), seen = []; for (let i = 0; i < 90; i++) { run(shaky, DT, 0, STILL, 0.02 * Math.sin(i * 2.1)); seen.push(shaky.now.place.z); }
+  check('a distance that trembles does not move it', Math.max(...seen) - Math.min(...seen) < 1e-6, '2.4 cm to both sides');
+  const far = make(); run(far, 1.5, 0, STILL, 0.9); far.key(); run(far, 0.3, 0, STILL, 0.9); const start = far.now.place.z; run(far, 1.5, 0, STILL, 2.4); const wall = far.now.place.z; run(far, 1, 0, STILL, 2);
+  check('wherever somebody begins is the middle, and who goes too far can come back at once', Math.abs(start) < 0.05 && wall > 0.49 && far.now.place.z < 0.2, `begins at ${start.toFixed(2)}, the end at ${wall.toFixed(2)}, half a step back at ${far.now.place.z.toFixed(2)}`);
+  const flat = empty(0, { flat: true }); check('or only to the left and right', Math.abs(go(0.5, 1, flat) - 9.5) < 0.2 && (flat.set('next', 0), run(flat, 0.1, 0), flat.now.blocks.every(b => b.z === 4 && b.d === 12)), 'the blocks are deep then');
+}
+
+// 8. Hits and punches
+{
+  const beside = empty(0); drop(beside, 13, 1); drop(beside, 2, 1); drop(beside, 8, 1, 4, 6, true, 12); drop(beside, 8, 1, 4, 6, true, 3); run(beside, 4, 0);
+  check('beside, in front of and behind the body: no hit, also not on the hanging arms', beside.now.lives === 3 && !beside.now.blocks.length && !beside.now.punched);
   const safe = empty(0); drop(safe, 8, 3); run(safe, 1.2, 0); drop(safe, 8, 6, 4, 2); run(safe, 6, 0);
   check('a block that touches while nothing can hit never hits later', safe.now.lives === 2, `${safe.SAFE} seconds without another hit, the slow block needs 6`);
-  const swing = t => build({ elbowR: [Math.sin(Math.max(0, t - 0.5) * 12), Math.cos(Math.max(0, t - 0.5) * 12), 0] }), punch = empty(0); // the arm turns from hanging to over the head in 0.26 seconds
-  drop(punch, 13, 8, 4, 2); run(punch, 0.72, 0, swing);
-  check('a punch breaks a block and gives 5 points', punch.now.punched === 1 && !punch.now.blocks.length && punch.points() >= 5 && /Punch/.test(punch.said.at(-1)));
-  const slow = t => build({ elbowR: [Math.sin(t), Math.cos(t), 0] }), lift = empty(0); drop(lift, 13, 6, 4, 2); run(lift, 2, 0, slow);
-  check('a slow hand does not', lift.now.punched === 0 && lift.now.lives === 3);
-  const roof = empty(0); drop(roof, 6, -3, 8); run(roof, 3, 0, UP); check('hands held over the head are no roof', roof.now.lives === 2 && !roof.now.punched);
-  const step = empty(-0.4); drop(step, 1, 9, 2, 1); run(step, 0.8, t => -0.4 + t * 0.9); check('a quick step is no punch', step.now.punched === 0, 'the hands move with the body');
-  let through = 0; for (let n = 0; n < 200; n++) { const g = empty(0); g.set('blocks', []); const b = drop(g, 5 + n % 8, 1 + n % 5, 3 + n % 3, 9.5); for (let t = 0; t < 3; t += 0.1) { show(g); g.frame(t, 0.1); } const reaches = b.x <= 10 && b.x + b.w > 9; if (reaches && g.now.lives === 3) through++; }
+  const swing = t => build({ elbowR: [Math.sin(Math.max(0, t - 0.5) * 12), Math.cos(Math.max(0, t - 0.5) * 12), 0] }), punch = red => { const game = empty(0); drop(game, 13, 8, 4, 2, red); run(game, 0.72, 0, swing); return game; }, yes = punch(false), no = punch(true); // the arm turns from hanging to over the head in 0.26 seconds
+  check('a punch breaks a yellow block and gives 5 points', yes.now.punched === 1 && !yes.now.blocks.length && yes.points() >= 5 && /Punch!/.test(yes.said.at(-1)));
+  check('a red one stays, and one sees that the hand bounces off', !no.now.punched && no.now.blocks.length === 1 && no.hands.some(h => h.dull) && no.said.at(-1) === 'Red ones do not break' && no.now.lives === 3);
+  const slow = t => build({ elbowR: [Math.sin(t), Math.cos(t), 0] }), lift = empty(0); drop(lift, 13, 6, 4, 2, false); run(lift, 2, 0, slow);
+  check('a slow hand breaks nothing', lift.now.punched === 0 && lift.now.lives === 3);
+  const roof = empty(0); drop(roof, 6, -3, 8, 6, false); run(roof, 3, 0, UP); check('hands held over the head are no roof', roof.now.lives === 2 && !roof.now.punched);
+  const step = empty(-0.4); drop(step, 1, 9, 2, 1, false); run(step, 0.8, t => -0.4 + t * 0.9); check('a quick step is no punch', step.now.punched === 0, 'the hands move with the body');
+  let through = 0; for (let n = 0; n < 200; n++) { const g = empty(0); const b = drop(g, 5 + n % 8, 1 + n % 5, 3 + n % 3, 9.5, true, 6 + n % 7); for (let t = 0; t < 3; t += 0.1) { show(g); g.frame(t, 0.1); } const reaches = b.x <= 10 && b.x + b.w > 9 && b.z <= 10 && b.z + 4 > 9; if (reaches && g.now.lives === 3) through++; }
   check('nothing falls through the body, also with 10 pictures per second', !through);
+  // what the game counts on: a hand that goes up beside the head breaks every yellow block that comes down on the body, from wherever it comes, once its lowest row is in reach
+  let tries = 0, missed = 0; const lifts = t => build({ elbowL: [-Math.sin(Math.min(3, t * 20)) - 0.2, Math.cos(Math.min(3, t * 20)), 0], elbowR: [Math.sin(Math.min(3, t * 20)) + 0.2, Math.cos(Math.min(3, t * 20)), 0] });
+  for (const x of [-4, -3, -2, 0, 2, 4, 5]) for (const z of [-4, -2, 0, 2, 5]) for (const low of [5.2, 5.8, 6.4]) { const g = empty(0.05), b = drop(g, 8 + x, low - 2, 4, 7, false, 8 + z); if (![[0.7, b.x], [0, b.z]].every(([v, at]) => Math.abs(9.5 + v - at - 1.5) < 2 + g.WIDE)) continue; tries++; run(g, 0.25, 0.05, lifts); if (!g.now.punched) missed++; }
+  check('raised hands reach whatever comes down on the body', !missed && tries > 40, `${tries} places and heights, ${missed} missed`);
 }
 
-// 8. Always a way out, without a single punch. The game itself looks before each block, here it is measured again with the real figure, in finer steps.
-// Somebody is safe if they can still get past everything that is in the air, with half an LED to spare: they begin REACT seconds after the line on the floor and move MOVE LEDs per second.
+// 9. Always a way out, wherever somebody stands. The game itself looks before each block, here it is measured again with the real figure and twice as fine in place and time.
+// A way out: from REACT seconds after the mark on the floor steps of 6 LEDs per second to the side or the front, 4.5 to the back, and at most one punch at a yellow block that comes down on the body.
 {
-  const FINE = 4, STEP = 1 / 60, probe = empty(0), { REACT, MOVE, WAY, LEFT, SCALE } = probe, PLACES = WAY * FINE + 1; // places: every quarter of an LED
-  const bodies = Array.from({ length: PLACES }, (_, i) => { const m = new Int32Array(20); fill(stand(STILL, SCALE, LEFT + i / FINE), SCALE, (x, y, z, l, part) => { if (l > 0.5 && part !== 'arm' && part !== 'hand') m[y] |= 1 << x; }); return m; });
-  const widest = bodies.map(m => m.reduce((s, r) => s | r, 0)), high = bodies[0].findIndex(r => r);
-  const known = new Map(), blocked = (b, t, spare) => { // the places where it touches the body at this time
-    const y = b.y + b.v * (t - b.born), from = Math.max(0, Math.ceil(y)), to = Math.min(19, Math.floor(y + b.h - 1)), name = [b.x, b.w, from, to, spare].join();
-    if (known.has(name)) return known.get(name);
-    const bits = (1 << b.w) - 1 << b.x, hit = (i, r) => (spare && r >= high ? widest[i] : bodies[i][r]) & bits, out = new Uint8Array(PLACES);
-    for (let i = 0; i < PLACES; i++) for (let r = from; r <= to; r++) if (hit(i, r)) for (let k = Math.max(0, i - spare); k <= Math.min(PLACES - 1, i + spare); k++) out[k] = 1;
-    known.set(name, out);
+  const FINE = 4, STEP = 1 / 24, probe = empty(0), { REACT, BACK, AGAIN, WAY, LEFT, SCALE, WIDE, inReach } = probe, P = WAY * FINE + 1, HALF = 29, MASK = 2 ** HALF - 1; // places: P x P, a quarter of an LED apart. A row is two numbers of 29 bits
+  const parts = Array.from({ length: FINE * FINE }, (_, n) => { const list = [], own = stand(STILL, SCALE, 9 + n % FINE / FINE, 9 + Math.floor(n / FINE) / FINE); fill(own, SCALE, (x, y, z, l, part) => { if (l > 0.5 && part !== 'arm' && part !== 'hand') list.push([x - 9, y, z - 9]); }); return list; }); // the LEDs of the body for each part of an LED
+  const known = new Map(), cut = new Map();
+  const shut = (b, t, spare) => { // the places where this block meets the body at this time. spare: LEDs to spare beside the widest part of the body, else it is the real figure
+    const y = b.y + b.v * (t - b.born), from = Math.max(0, Math.ceil(y)), to = Math.min(19, Math.floor(y + b.h - 1));
+    if (to < 8 || from > 19) return null;
+    const name = [b.x, b.z, b.w, b.d, spare || [from, to]].join(); if (known.has(name)) return known.get(name);
+    const rows = new Int32Array(P * 2), add = (i, k) => { rows[k * 2 + (i >= HALF)] |= 1 << i % HALF; };
+    if (spare) for (let k = 0; k < P; k++) for (let i = 0; i < P; i++) { if ([[i, b.x, b.w], [k, b.z, b.d]].every(([v, at, size]) => Math.abs(LEFT + v / FINE - at - size / 2 + 0.5) < size / 2 + WIDE - 0.5 + spare)) add(i, k); }
+    if (!spare) for (let k = 0; k < P; k++) for (let i = 0; i < P; i++) {
+      const [x, z] = [i, k].map(v => LEFT + v / FINE), n = x % 1 * FINE + z % 1 * FINE * FINE, id = `${n},${from},${to}`;
+      if (!cut.has(id)) cut.set(id, [...new Set(parts[n].filter(c => c[1] >= from && c[1] <= to).map(c => `${c[0]},${c[2]}`))].map(c => c.split(',').map(Number)));
+      if (cut.get(id).some(([a, c]) => { const q = Math.floor(x) + a - b.x, w = Math.floor(z) + c - b.z; return q >= 0 && q < b.w && w >= 0 && w < b.d; })) add(i, k);
+    }
+    known.set(name, rows); return rows;
+  };
+  const move = (free, back) => { let lo0 = 0, hi0 = 0; for (let k = 0; k < P * 2; k += 2) { const lo = free[k], hi = free[k + 1], next = back && k + 2 < P * 2; free[k] = (lo | lo << 1 | lo >> 1 | (hi & 1) << HALF - 1 | lo0 | (next ? free[k + 2] : 0)) & MASK; free[k + 1] = (hi | hi << 1 | hi >> 1 | lo >> HALF - 1 | hi0 | (next ? free[k + 3] : 0)) & MASK >> 1; lo0 = lo; hi0 = hi; } };
+  const whole = () => { const all = new Int32Array(P * 2); for (let k = 0; k < P * 2; k += 2) { all[k] = MASK; all[k + 1] = MASK >> 1; } return all; };
+  const escape = (list, from, { spare = 0, punch = true, ready = 0 } = {}) => { // the places at the time `from` from which there is a way
+    const count = Math.ceil((Math.max(from, ...list.map(b => b.born + (20 - b.y) / b.v)) - from) / STEP), yellow = punch ? list.filter(b => !b.red) : [], out = new Int32Array(P * 2);
+    for (const one of yellow.length ? yellow : [null]) {
+      const free = whole(), broken = whole();
+      for (let n = count; n >= 0; n--) {
+        const t = from + n * STEP, back = (n + 1) * BACK % 1 < BACK;
+        move(free, back); if (one) move(broken, back);
+        for (const b of list) { const rows = shut(b, t, spare); if (rows) for (let k = 0; k < rows.length; k++) { free[k] &= ~rows[k]; if (b !== one) broken[k] &= ~rows[k]; } }
+        if (one && t >= ready && inReach(one.y + one.v * (t - one.born) + one.h - 1)) { const above = shut({ ...one, born: 0, v: 0, y: 8 }, 0, 0.5); for (let k = 0; k < above.length; k++) free[k] |= broken[k] & above[k]; } // the hand gets there from everywhere below it, see above
+      }
+      for (let k = 0; k < out.length; k++) out[k] |= free[k];
+    }
     return out;
   };
-  const pace = MOVE * STEP * FINE; // quarters of an LED per step
-  const escape = (list, from, spare = 0) => { // the places at the time `from` from which there is a way past all of the list. spare: quarters of an LED that stay free beside the widest part of the body
-    const steps = Math.ceil((Math.max(...list.map(b => b.born + (20 - b.y) / b.v)) - from) / STEP); let free = new Uint8Array(PLACES).fill(1), owed = 0;
-    for (let n = steps; n >= 0; n--) {
-      const t = from + n * STEP;
-      owed += pace; const far = Math.floor(owed); owed -= far;
-      const next = new Uint8Array(PLACES), shut = list.map(b => blocked(b, t, spare));
-      for (let i = 0; i < PLACES; i++) { let ok = 0; for (let k = Math.max(0, i - far); k <= Math.min(PLACES - 1, i + far); k++) ok |= free[k]; next[i] = ok && !shut.some(s => s[i]) ? 1 : 0; }
-      free = next;
-    }
-    return free;
-  };
-  const minutes = +process.argv[2] || 12; let launched = 0, unfair = 0, narrow = 99; const t0 = performance.now(), quickest = [];
-  for (let n = 0; n < minutes; n++) { // every minute at another level, somebody who wanders about and is never hit, so that blocks come wherever they are
-    chance = n * 7919 + 11; const game = empty(0), born = []; let clock = 0; game.set('next', 0); game.set('time', n % 6 * 60);
+  const count = rows => rows.reduce((n, m) => { for (; m; m &= m - 1) n++; return n; }, 0);
+  const minutes = +process.argv[2] || 4; let launched = 0, reds = 0, launches = 0, looks = 0, unfair = 0, fewest = P * P, needed = 0, quickest = 0, crowd = 0; const t0 = performance.now();
+  for (let n = 0; n < minutes; n++) { // every minute at another level, somebody who wanders about, breaks the yellow ones that come down on them and cannot be hit, so that blocks come wherever they are
+    chance = n * 7919 + 11; const game = empty(0), born = [], wrong = new Set(); let clock = 0; game.set('next', 0); game.set('time', [0, 60, 160, 900][n % 4]);
     for (let i = 0; i < 1800; i++, clock += DT) {
-      const before = new Set(game.now.blocks); show(game, 0.5 * Math.sin(clock * (0.7 + n % 5 / 3) + n)); game.set('safe', 9); game.frame(clock, DT); game.now.blocks.forEach(b => { b.done = false; });
+      const before = new Set(game.now.blocks); show(game, 0.5 * Math.sin(clock * (0.7 + n % 5 / 3) + n), STILL, 0.02, 0.5 * Math.sin(clock * (0.5 + n % 4 / 4))); game.set('safe', 9); game.frame(clock, DT); game.now.blocks.forEach(b => { if (b.done) wrong.add(b); b.done = false; });
+      const { x, z } = game.now.place; game.set('blocks', game.now.blocks.filter(b => b.red || !inReach(b.y + b.h - 1) || [[x, b.x, b.w], [z, b.z, b.d]].some(([v, a, size]) => Math.abs(LEFT + (v + 0.5) * WAY - a - size / 2 + 0.5) >= size / 2 + WIDE)));
       const fresh = game.now.blocks.filter(b => !before.has(b)); if (!fresh.length) continue;
-      const old = born.filter(b => b.y + b.v * (clock - b.born) < 19.5), more = fresh.map(b => ({ x: b.x, w: b.w, h: b.h, v: b.v, y: b.y, born: clock })); born.push(...more); launched += more.length;
-      const was = old.length ? escape(old, clock - DT + REACT, 2) : new Uint8Array(PLACES).fill(1), is = escape([...old, ...more], clock - DT + REACT); // the game decided before this step
-      if (was.some((ok, k) => ok && !is[k])) { unfair++; } narrow = Math.min(narrow, is.reduce((s, v) => s + v, 0) / FINE); quickest.push(more[0].v);
-    }
-  }
-  check('always a way out, without a punch', !unfair && launched > minutes * 30, `${launched} blocks in ${minutes} minutes up to ${Math.max(...quickest).toFixed(1)} LEDs per second, from every place with a way out that has half an LED to spare, with ${REACT} s to react and ${MOVE} LEDs per second. At least ${narrow.toFixed(1)} of ${WAY} LEDs were safe. ${unfair} times not, ${Math.round(performance.now() - t0)} ms`);
-
-  // somebody who only steps aside, as late and as slowly as that
-  const games = []; for (let n = 1; n <= 6; n++) {
-    chance = n * 104729; const game = make(), seen = []; let x = 0, clock = 0; run(game, 0.2, 0); game.key();
-    for (; clock < 120 && game.now.phase === 'play'; clock += DT) {
-      for (const b of game.now.blocks) if (!seen.some(s => s.b === b)) seen.push({ b, at: clock - DT });
-      const told = seen.filter(s => clock - s.at >= REACT && game.now.blocks.includes(s.b) && !s.b.done).map(s => ({ ...s.b, born: clock })), reach = MOVE * DT / WAY;
-      if (told.length) { // the nearest place to go to and stand, now or a little later, without meeting anything known
-        const here = (x + 0.5) * WAY * FINE, fast = MOVE * FINE, last = Math.max(...told.map(b => (20 - b.y) / b.v)), plans = [];
-        for (let goal = 0; goal < PLACES; goal += 2) for (let wait = 0; wait < 1.3; wait += 0.2) plans.push([Math.abs(goal - here) + wait * fast * 0.6, goal, wait]);
-        const free = (goal, wait) => { for (let t = 0; t < last; t += DT) { const p = Math.round(here + Math.max(-Math.max(0, t - wait) * fast, Math.min(Math.max(0, t - wait) * fast, goal - here))); if (told.some(b => blocked(b, clock + t, 1)[p])) return false; } return true; };
-        const plan = told.some(b => blocked(b, clock, 1)[Math.round(here)]) || !free(here, 0) ? plans.sort((a, b) => a[0] - b[0]).find(q => free(q[1], q[2])) : null;
-        if (plan && plan[2] < 0.1) x += Math.max(-reach, Math.min(reach, (plan[1] - here) / FINE / WAY));
+      const old = born.filter(b => game.now.blocks.includes(b.own)), more = fresh.map(b => ({ ...b, born: clock, own: b })), at = clock - DT + REACT, all = [...old, ...more]; born.push(...more); // the game decided before this step
+      // whoever breaks a yellow block before the first step stands in a world without it, and cannot punch again at once
+      const reached = (b, row) => b.born + (row - b.y - b.h + 1) / b.v, worlds = [[[], 0], ...old.filter(b => !b.red && reached(b, 5.2) < at && reached(b, 7.4) > clock - DT).map(b => [[b], reached(b, 7.4) + AGAIN])], ways = whole().fill(0), steps = whole().fill(0);
+      for (const [gone, ready] of worlds) {
+        const left = old.filter(b => !gone.includes(b)), now = [...left, ...more], was = escape(left, at, { spare: 0.75, ready }), is = escape(now, at, { ready }), alone = escape(now, at, { punch: false });
+        if (was.some((m, k) => m & ~is[k])) unfair++;
+        looks++; is.forEach((m, k) => { ways[k] |= m; steps[k] |= alone[k]; });
       }
-      show(game, x, STILL, 0.001); game.frame(clock, DT); // the delay is in REACT already
+      if (!game.now.blocks.some(b => wrong.has(b))) fewest = Math.min(fewest, count(ways)); // a real player would not stand in a red block
+      launches++; launched += more.length; reds += more.filter(b => b.red).length; needed += ways.some((m, k) => m & ~steps[k]); quickest = Math.max(quickest, more[0].v); crowd = Math.max(crowd, all.length);
     }
-    games.push(`${Math.round(clock)} s with ${game.now.lives} lives`);
   }
-  check('somebody who only steps aside can go on for two minutes', games.every(g => /^120 s with [23]/.test(g)), games.join(', '));
+  check('always a way out', !unfair && launches > minutes * 25, `${launched} blocks, ${Math.round(reds / launched * 100)} % of them red, in ${minutes} minutes up to ${quickest.toFixed(1)} LEDs per second and ${crowd} at once: ${unfair} of ${looks} times it was closed for somebody who had one with three quarters of an LED to spare`);
+  check('and never only in a corner', fewest > P * P * 0.1, `in the worst moment from ${Math.round(fewest / P / P * 100)} % of the floor. ${Math.round(needed / launches * 100)} % of the times some places need the punch, everywhere else steps are enough. ${Math.round(performance.now() - t0)} ms`);
+
+  // Somebody who steps and punches with human delays: sees a block REACT seconds after its mark, walks 6 LEDs per second and 4.5 to the back, punches up to 0.1 seconds too early or too late and only every 0.7 seconds
+  const play = (seed, length, options) => {
+    chance = seed * 104729; const game = make(options), seen = [], pace = 6, late = new Map(); let x = 0, z = 0, clock = 0, plan = null, count = -1, arm = -9; run(game, 0.2, 0); game.key();
+    const leds = v => LEFT + (v + 0.5) * WAY, meet = (b, y, px, pz, spare) => y + b.h - 1 >= 8 && y <= 19 && [[px, b.x, b.w], [pz, b.z, b.d]].every(([v, at, size]) => Math.abs(v - at - size / 2 + 0.5) < size / 2 + WIDE - 0.5 + spare);
+    const walk = (from, to, dt) => { const d = to.map((v, i) => v - from[i]), long = Math.hypot(...d), most = Math.min(1, dt * pace / (long || 1), d[1] > 0 ? dt * 4.5 / d[1] : 9); return from.map((v, i) => v + d[i] * most); };
+    const good = (told, to, wait) => { let at = [leds(x), leds(z)], fist = arm + 0.7 - clock; const broken = new Set(), end = Math.max(...told.map(b => (20 - b.y) / b.v)); for (let t = 0; t < end; t += 0.05) { if (t >= wait) at = walk(at, to, 0.05); for (const b of told) { const y = b.y + b.v * t; if (broken.has(b)) continue; if (!b.red && y + b.h - 1 > 6.2 && y + b.h - 1 < 7.6 && t >= fist && meet(b, 8, ...at, 0.3)) { broken.add(b); fist = t + 0.7; } else if (meet(b, y, ...at, 0.3)) return false; } } return true; };
+    for (; clock < length && game.now.phase === 'play'; clock += DT) {
+      for (const b of game.now.blocks) if (!seen.some(s => s.b === b)) { seen.push({ b, at: clock - DT }); late.set(b, (Math.random() - 0.5) * 0.2); }
+      const told = seen.filter(s => clock - s.at >= REACT && game.now.blocks.includes(s.b) && !s.b.done).map(s => s.b), here = [leds(x), leds(z)];
+      if (told.length !== count) { // something new: stay, or the nearest place to go to, now or a little later
+        count = told.length; plan = null;
+        if (told.length && !good(told, here, 0)) { const plans = []; for (let a = 2.5; a <= 16.5; a++) for (let c = options?.flat ? 9.5 : 2.5; c <= (options?.flat ? 9.5 : 16.5); c++) for (const wait of [0, 0.3, 0.6, 0.9]) plans.push([Math.hypot(a - here[0], c - here[1]) + wait * 4, [a, c], clock + wait]); plan = plans.sort((a, b) => a[0] - b[0]).find(q => good(told, q[1], q[2] - clock)) ?? null; }
+      }
+      if (plan && clock >= plan[2]) [x, z] = walk(here, plan[1], DT).map(v => (v - LEFT) / WAY - 0.5);
+      const above = told.find(b => !b.red && meet(b, 8, ...here, 0.3) && b.y + b.h - 1 > 6.2 + late.get(b) * b.v - b.v * 0.1); if (above && clock - arm > 0.7) arm = clock;
+      const up = Math.max(0, Math.min(1, (clock - arm) / 0.15, (0.5 - clock + arm) / 0.2)) * 3; // up in 0.15 seconds, and down again
+      show(game, x, build({ elbowL: [-Math.sin(up) - 0.25, Math.cos(up), 0], elbowR: [Math.sin(up) + 0.25, Math.cos(up), 0] }), 0.001, z); game.frame(clock, DT); // the delay is in REACT already
+    }
+    return { clock, lives: game.now.lives, points: game.points(), punched: game.now.punched };
+  };
+  const games = [1, 2, 3].map(n => play(n, 120));
+  check('somebody who steps and punches like a person can go on for two minutes', games.every(g => g.clock >= 119), games.map(g => `${Math.round(g.clock)} s, ${g.lives} lives, ${g.punched} punches`).join('; '));
+  const flat = [1].map(n => play(n, 60, { flat: true }));
+  check('also only to the left and right', flat.every(g => g.clock >= 59), flat.map(g => `${Math.round(g.clock)} s, ${g.lives} lives, ${g.punched} punches`).join('; '));
 }
 
-// 9. What the eyes get
+// 10. What the eyes get
 {
   const game = empty(0), hearts = () => [0, 1, 2].map(i => { let n = 0; for (let y = 0; y < 4; y++) for (let x = 0; x < 6; x++) if (game.light[(2 + i * 6 + x + y * 20) * 3 + 2] > 0.8) n++; return n; }).map(n => n > 10).filter(Boolean).length, seen = [hearts()];
   for (let n = 0; n < 2; n++) { drop(game, 8, 2); run(game, 1.5, 0); seen.push(hearts()); run(game, 2.5, 0); }
   check('the lives are hearts at the top of the front', String(seen) === '3,2,1', `rows 0 to 3, ${seen.join(', ')}`);
-  let red = 0; const early = empty(0); early.set('next', 0); run(early, 0.1, 0); const b = early.now.blocks[0]; for (let x = b.x; x < b.x + b.w; x++) if (early.light[(x + 19 * 20 + 4 * 400) * 3] > 0.3) red++;
-  check('the line on the floor is there before the block', b.y + b.h < 0 && red === b.w);
+  const early = empty(0); early.set('next', 0); run(early, 0.1, 0); const [first] = early.now.blocks, wait = (-first.y - first.h) / first.v + 0.1, lone = empty(0), b = drop(lone, 14, -6, 5, 6, true, 13, 4); run(lone, 0.05, 0);
+  const marks = []; for (let i = 0; i < 400; i++) if (lone.light[(i % 20 + 380 + Math.floor(i / 20) * 400) * 3] > 0.45 && i % 20 > 12) marks.push([i % 20, Math.floor(i / 20)]);
+  check('the mark on the floor is there before the block, as wide and as deep as it is', wait > 0.7 && marks.length === 14 && marks.every(([x, z]) => x >= b.x && x < b.x + 5 && z >= b.z && z < b.z + 4), `${wait.toFixed(1)} seconds before, its outline has ${marks.length} LEDs`);
+  drop(lone, 13, -4, 7, 6, false, 13, 6); run(lone, 0.05, 0); const under = marks.map(([x, z]) => lone.light[(x + 380 + z * 400) * 3 + 1]);
+  check('a red mark also shows under a yellow one', Math.max(...under) < 0.1);
+  const ring = red => { const g = empty(0); if (red) drop(g, 8, -3); run(g, 0.1, 0); let white = 0; for (let i = 7; i < 13; i++) for (const z of [7, 8, 11, 12]) white += Math.min(...g.light.subarray((i + 380 + z * 400) * 3, (i + 380 + z * 400) * 3 + 3)) > 0.95; return white; };
+  check('the ring around the feet turns white when something comes down there', ring(true) > 6 && ring(false) === 0, `${ring(true)} white LEDs`);
 
   // A flash is a change of a tenth of the full brightness and back. More than three per second on a quarter of the picture could cause a seizure (WCAG 2.3.1).
   const LINEAR = 2.2, BRIGHT = 0.8, worst = { share: 0 }, times = []; // as in engine.js
@@ -254,13 +304,14 @@ const drop = (game, x, y, w = 4, v = 6) => { const b = { x, w, h: 3, y, v }; gam
   // colours as people see them who have no red, no green or no blue cones (Machado, Oliveira and Fernandes 2009), distance in CIELAB, as in tests/rocks.mjs
   const EYES = { 'all cones': [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 'no red': [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
     'no green': [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]], 'no blue': [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]] };
-  const { BLOCK, HAND, LIFE, TINT } = game, found = [];
+  const { RED, YELLOW, HAND, LIFE, TINT } = game, found = [];
   for (const [name, m] of Object.entries(EYES)) {
     const lab = c => { const [r, g, b] = m.map(row => Math.min(1, Math.max(0, row.reduce((sum, v, i) => sum + v * c[i] ** LINEAR, 0)))), f = v => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116), [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089].map(f); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
     const apart = (a, b) => Math.round(dist(...lab(a), ...lab(b)));
-    found.push([name, apart(BLOCK, HAND), apart(BLOCK, LIFE), Math.min(...Object.values(TINT).map(c => apart(BLOCK, c))), apart(HAND, LIFE), Math.min(apart(HAND, TINT.head), apart(HAND, TINT.body), apart(HAND, TINT.leg)), Math.round(lab(HAND)[0] - lab(BLOCK)[0])]);
+    const all = { red: RED, yellow: YELLOW, hand: HAND, life: LIFE, head: TINT.head, body: TINT.body, leg: TINT.leg }, pairs = Object.keys(all).flatMap((a, i) => Object.keys(all).slice(i + 1).map(b => [apart(all[a], all[b]), a + ' and ' + b])).filter(([, p]) => /red|yellow|hand/.test(p)).sort((a, b) => a[0] - b[0]);
+    found.push([name, pairs[0], apart(RED, YELLOW), Math.round(lab(YELLOW)[0] - lab(RED)[0])]);
   }
-  check('colour blind people can tell blocks, hands, lives and the body apart', found.every(([, ...all]) => Math.min(...all) > 15), `${found.map(([name, ...all]) => `${name} ${all.join(' ')}`).join(', ')} (block to hand, block to life, block to body, hand to life, hand to body, and how much lighter a hand is than a block; 2 is just visible)`);
+  check('colour blind people can tell red, yellow, hands, lives and the body apart', found.every(([, [least], both, lighter]) => least > 20 && both > 35 && lighter > 20), found.map(([name, [least, pair], both, lighter]) => `${name}: closest are ${pair} with ${least}, red to yellow ${both}, yellow is lighter by ${lighter}`).join('; ') + ' (2 is just visible)');
 }
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

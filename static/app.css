@@ -179,7 +179,9 @@ body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; displ
 #boardForm label { display: flex; align-items: center; gap: 10px; }
 #playerName { flex: 1; min-width: 0; font: inherit; color: inherit; border-radius: var(--round); padding: 6px 10px; }
 #board button:disabled { opacity: .55; cursor: default; }
-#privacy { margin-top: auto; }
+#foot { margin-top: auto; display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+#foot a { flex: none; color: var(--soft); font-size: 15px; }
+#privacy { flex: 1; }
 #privacy summary { font-weight: 400; font-size: 15px; color: var(--soft); }
 #privacy p { margin: 6px 0; }
 #boardOn, #boardOff, #midiOff { justify-self: start; background: none; padding: 2px 0; font-size: 15px; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; }

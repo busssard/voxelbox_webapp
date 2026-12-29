@@ -1,0 +1,10 @@
+/* What the About page has besides learn.css: one column and big buttons */
+.about { max-width: 820px; margin-inline: auto; padding: 56px 24px 96px; }
+.about section { margin-bottom: 64px; }
+.about section:last-child { margin-bottom: 0; }
+.about ul { padding-left: 1.2em; }
+.about li + li { margin-top: 12px; }
+.go { display: inline-block; margin-top: 6px; padding: 13px 26px; border-radius: 4px; background: var(--sunset); color: #1f0330; font-weight: 700; font-size: 21px; text-decoration: none; box-shadow: 0 0 28px rgb(255 79 139 / .4); }
+.go:hover { box-shadow: 0 0 40px rgb(255 79 139 / .75); }
+.sizes { max-width: 520px; }
+.sizes text { font-family: BabelSans, sans-serif; }

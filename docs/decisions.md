@@ -64,6 +64,9 @@ Things that matter in a game differ in lightness or shape too, not only in red a
 ### Always a way out
 Spaceship and Block dodge prove that no wave is impossible. A change of speeds or sizes needs these tests again.
 
+### Block dodge has depth, and the distance comes from the whole body
+From the front one can hardly see how deep a block is, so its mark on the floor comes first and a ring shows the own feet. The distance to the camera is the one at which head, shoulders, hips and legs fit their spots in the picture (`makePose()` in `pose.js`). The width of the shoulders or the height of the feet alone is wrong as soon as somebody turns or crouches.
+
 ### Pictures and sound stay on the device
 Camera and microphone are worked out in the browser. No picture is kept or sent. The face has its own colour and brightness: only the light of the room is corrected, measured on the whole picture, so that dark skin is not taken for a dark room (`exposure()` in `relief.js`).
 
