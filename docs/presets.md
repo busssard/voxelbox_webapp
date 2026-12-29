@@ -37,6 +37,7 @@ A checkbox with the id `rainbow` hides the colour picker while it is ticked. `th
 | `thumb` | how the small picture is made: `options` for it, `still: true` for the first frame, `code` for a version of the code only for the picture |
 | `view` | where one looks from: `{ yaw, pitch, dist }`, the first two in radians. Left out it is `{ yaw: 0.32, pitch: 0.16, dist: 45 }` |
 | `game: true` | no speed slider, the game sets its own speed. A game with a leaderboard also needs [two more places](howto-applet.md#c-a-game-with-keys-score-and-leaderboard) |
+| `act: 'Food'` | a big key with this name below the picture. It sends `key('space')`, and so do the Space bar and the laser button of a MIDI device |
 | `fixed: true` | no speed slider either, for a clock |
 | `lang: 'python'` | only for "Live from a script" |
 
@@ -50,6 +51,7 @@ Your code **may define** these, only `voxel` is needed:
 | `frame(t, dt)` | once before each picture. Work out here what is the same for many LEDs. `dt` is the time since the last picture, at most 0.1 s at full speed, and **0 during a pause** |
 | `key(name, player)`, `release(name, player)` | a key goes down, or up |
 | `aim({ x, y }, player)` | a position from a finger, a knob or a fader |
+| `touch({ from, to, on, tap })` | a finger or the mouse on the box, see above |
 | `hear(data)` | a message from a panel of the page or from the other player |
 
 Your code **can use** these:

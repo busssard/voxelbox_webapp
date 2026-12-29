@@ -36,6 +36,7 @@ Three trials, up to 115 pictures of each preset. "Only N": 40 in `engine.js`, no
 | Pulsing sphere, Your own | small, front corner | right | in the middle, half as big | 1.5 → 6 to 20 | radius |
 | Colour balls | small, front corner | right | front corner | 1.7 → 30 | walls (4.5, 14.5), radius, speed |
 | Pipes | torn | right | front corner | 0.1 → 0.7 | `PLACES` 10, `FULL`, `SPEED` |
+| Fish tank, Rubber ducks | torn | right | not tried | 1.3 → 3 | sizes and speeds of the animals, `water.js` (one height for each of 400 columns) |
 | Game of life | torn | right | small in the middle | 0.4 → 9 | size of the first cloud, gliders. Its table of neighbours just fits: `Uint16Array`, so 40 is the largest size |
 | Snake | torn | right | runs, everything smaller | 0.2 → 5 | speed, length of the line ahead, score and board |
 | Pong | torn | right | runs, half as fast, small paddle | 0.3 → 4 | all constants at the top, and `peer.js` |
@@ -75,7 +76,7 @@ Sorted by what has to happen. Constants and functions are named, because line nu
 
 | Place | Assumes | What to do |
 |---|---|---|
-| `static/patterns.js`, `rocks.js`, `dodge.js`, `fireflies.js` | everything, more than 250 numbers | see the table above |
+| `static/patterns.js`, `rocks.js`, `dodge.js`, `fireflies.js`, `fishtank.js`, `bathtub.js`, `water.js` | everything, more than 300 numbers | see the table above |
 | `static/engine.js`, `digits()` | 20 wide, 3 x 3 LEDs per dot, begins in row 2 | bigger dots |
 | `static/engine.js`, `modelProgram()` | `i / 400`, rainbow over 22 LEDs | N |
 | `static/engine.js`, `flatten()` and `static/app.js`, `drawThumb()`, tile `canvas` | small pictures of 20 x 20 | N, or keep 20 and take the brightest of each block |
@@ -110,11 +111,11 @@ Sorted by what has to happen. Constants and functions are named, because line nu
 
 ### Can stay
 
-`editor.js`, `loader.js`, `camera.js`, `camera-load.js`, `camera-files.js`, the three camera workers, `mic.js`, `mic-worklet.js`, `midi.js`, `pair.js`, `group.js`, `four.js`, `pong.js`, `board.js` (keys, positions from 0 to 1 and texts only), `landscape.js`, `skins/win98.js`, `skins/matrix.js` and all style sheets, as long as the box stays as large on the screen as it is.
+`editor.js`, `loader.js`, `camera.js`, `camera-load.js`, `camera-files.js`, the three camera workers, `mic.js`, `mic-worklet.js`, `midi.js`, `pair.js`, `group.js`, `four.js`, `pong.js`, `board.js`, `touch.js`, `motion.js`, `tilt.js` (keys, positions from 0 to 1 and texts only), `landscape.js`, `skins/win98.js`, `skins/matrix.js` and all style sheets, as long as the box stays as large on the screen as it is.
 
 ### The tests
 
-With N = 40 these fail, because their numbers are those of a 20 cube: `test`, `rocks`, `pong`, `sandbox`, `draw`, `camera`. `pose`, `mic`, `fireflies` and `python` have such numbers too. Some of them only take longer than before. `skins`, `midi`, `online` and `messenger` know no size apart from a layer number and the best score. `send` passed with frames of 192,000 bytes as soon as `FRAME` in `box.js` and `box.mjs` was changed.
+With N = 40 these fail, because their numbers are those of a 20 cube: `test`, `rocks`, `pong`, `sandbox`, `draw`, `camera`. `pose`, `mic`, `fireflies`, `animals` and `python` have such numbers too. Some of them only take longer than before. `skins`, `midi`, `online` and `messenger` know no size apart from a layer number and the best score. `send` passed with frames of 192,000 bytes as soon as `FRAME` in `box.js` and `box.mjs` was changed.
 
 ## The order of work
 

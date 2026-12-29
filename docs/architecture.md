@@ -65,6 +65,7 @@ Page to engine (`onmessage` at the end of `engine.js`):
 | `relief` | `relief`, `glide` (seconds) | what the camera saw, `null` if nothing |
 | `key`, `release` | `name`, `player` | a game key goes down or up |
 | `aim` | `x`, `y` (0 to 1, one may be missing), `player` | a position from a finger, knob or fader |
+| `touch` | `from`, `to`, `on`, `tap` | a finger or the mouse on the box itself |
 | `hear` | `data` | anything for the function `hear()` of the running program |
 | `turn`, `hold`, `reset` | `axis`, `degrees` / `on` | the yellow handle of a 3D model |
 | `box` | `on` | open or close the direct connection to the box |
@@ -95,7 +96,7 @@ Engine to page (`onEngine()` in `app.js`):
 * **`say(text)`** shows a line, **`score(points, over)`** reports to `board.report()`, **`tell(data)`** goes to the other player.
 * **`hear(data)`** gets what a panel or the other player sends, as plain data. The panels never call the code directly.
 
-The page also **reads the code as text** to decide what to show. `function key(` brings the keys, `function release(` changes their names to "Move", `options.x` shows the field x, the word `colour` shows the colour picker, `'space'` lets the Space bar through, `letters(` or `pages(` makes the small picture wait for the font.
+The page also **reads the code as text** to decide what to show. `function key(` brings the keys, `function release(` changes their names to "Move", `function touch(` gives presses on the box to the preset instead of turning the view, `options.x` shows the field x, the word `colour` shows the colour picker, `'space'` lets the Space bar through, `letters(` or `pages(` makes the small picture wait for the font.
 
 ## What the browser keeps
 
@@ -114,6 +115,8 @@ All in `localStorage` as JSON, except `skin`, which is plain text. It belongs to
 | `draw`, `draw:tool`, `draw:shelf`, `life:tool` | drawings, brush, kept drawings, brush of the Game of life | `draw-bar.js` |
 | `sandbox:found` | materials found so far | `sandbox-bar.js` |
 | `side` | wished side in Pong for four | `pong.js` |
+| `mic` | the microphone somebody chose | `mic.js` |
+| `motionSwap` | up and down swapped when the Spaceship is steered by moving the phone | `motion.js` |
 | `midi`, `midi:<device>` | connect by itself, own layout of a device | `midi.js` |
 
 The models of the camera are in the cache storage `voxelbox-camera`, named by their checksum (`camera-load.js`).
@@ -167,7 +170,7 @@ Both stop when another tile is chosen.
 | `app.js` | the page: tiles, settings, keys, sending, queue |
 | `engine.js` | the worker that calculates and sends every frame |
 | `patterns.js` | the list of all presets, most with their code |
-| `fireflies.js`, `rocks.js`, `dodge.js` | the code of Fireflies, Spaceship (`rocks`) and Block dodge |
+| `fireflies.js`, `rocks.js`, `dodge.js`, `fishtank.js`, `bathtub.js` | the code of Fireflies, Spaceship (`rocks`), Block dodge, Fish tank and Rubber ducks. `water.js` is the water surface that the last two share |
 | `examples.js` | Python examples and answers |
 | `view.js` | draws the box, turns and zooms, finds what a pointer meets (`ray()`) |
 | `landscape.js` | the world of the skin Eighties |
@@ -187,6 +190,8 @@ Both stop when another tile is chosen.
 | `sandbox.js`, `sandbox-bar.js`, `worlds.js`, `sandbox.css` | Sandbox: the world, palette and pointing, starting worlds |
 | `loader.js`, `mesh.js`, `model.js` | 3D files: worker, reading and filling a grid of 64 x 64 x 64, turning it in the box |
 | `letters.js` | text as LEDs |
+| `touch.js` | a finger on the box, for presets with `touch()` |
+| `motion.js`, `tilt.js` | steering the Spaceship by moving the phone: sensors and buttons, and from gravity to a position |
 | `midi.js` | MIDI controllers, loaded on demand |
 | `python.js`, `python/` | Python in the page, MicroPython itself |
 | `editor.js`, `code.css` | the code window |

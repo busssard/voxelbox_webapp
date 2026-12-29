@@ -26,6 +26,7 @@ As a), plus `options`. The code reads `options.<id>` whenever it needs it, usual
 * **A field appears only if the code contains `options.` and its id as text.** `const { count } = options` hides it.
 * Give the tile a good small picture with `thumb: { options: { ... } }` if the default looks poor.
 * A setting that needs a fresh start (another number of fireflies) compares the old value with the new one in `frame()`.
+* Things that react to a finger on the box need no panel: define `touch({ from, to, on, tap })`, and `act: 'Food'` in the entry gives a big key. `fishtank` and `bathtub` are the examples, `tests/animals.mjs` is their test.
 * Test the setting that can go wrong, for example the most and the least of every slider. `tests/fireflies.mjs` is a good example.
 
 ## c) A game with keys, score and leaderboard
@@ -58,7 +59,7 @@ Traps:
 
 * `choose()` runs at every change of the code and of the tile. The engine then has a **new** program that knows nothing, so `show(true)` has to send everything again.
 * Whatever needs a permission (camera, microphone, motion) may be asked for only in the press on a button. Say before what happens with the data. Switch it off when another tile is chosen.
-* Pointing at the box itself goes through `view.grip()` and `view.ray()`, see `sandbox-bar.js`. Give it back with `view.grip(null)`.
+* Pointing at the box itself goes through `touch()` if that is enough, else through `view.grip()` and `view.ray()`, see `sandbox-bar.js`. Give it back with `view.grip(null)`.
 * `say()` lines belong to whoever spoke last. A hint that stays forever hides the news.
 
 ## e) One with a worker or a model
@@ -115,4 +116,4 @@ Look at the picture, at the tile, at a narrow window (`viewport: { width: 390, h
 * **No own gamma.** The engine does it, 0.5 is meant as half as bright for the eye. At 80 % brightness a value of 0.1 becomes 1 of 255, and everything below 0.07 becomes 0, so there is not much between dim and off.
 * **Read the code as the page does**: words like `colour`, `'space'`, `function key(`, `options.x` switch things on, see [architecture.md](architecture.md#how-things-get-into-a-preset).
 * **Visitors keep changed copies** of the code (`code:<id>` in their browser). These run with the new engine, so a helper that exists once must stay.
-* **Every preset wants a MIDI button.** `tests/midi.mjs` fails when there are more presets than names in `NANO_PATTERNS` in `static/midi.js`.
+* **MIDI buttons follow the order of the list.** The nanoKONTROL2 has 22 of them (`NANO_PATTERNS` in `static/midi.js`), the presets after that are reached with "next". `tests/midi.mjs` fails if a game or a preset with `act` is one of those, so put it further up.
