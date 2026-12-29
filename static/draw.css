@@ -1,0 +1,66 @@
+/* Draw: the drawing area and its tools, beside the picture or, on a phone, below it */
+#drawer { container-type: inline-size; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px; border-left: 1.5px solid; border-image: linear-gradient(180deg, var(--line), var(--violet) 55%, var(--pink)) 1; background: var(--panel); overflow-y: auto; }
+.drawing main { grid-template-columns: minmax(0, 1fr) minmax(0, min(50%, max(420px, 100dvh - 300px))); }
+.drawing main > .bar { grid-column: 1 / -1; }
+.drawing #labels span { display: none; }
+.choice { display: flex; gap: 4px; }
+.choice button { flex: 1; padding: 7px 4px; background: color-mix(in srgb, var(--violet) 14%, transparent); border: 1.5px solid transparent; font-size: 15px; line-height: 1.2; }
+.choice button:hover { background: color-mix(in srgb, var(--violet) 32%, transparent); }
+#drawer [aria-checked=true] { background: linear-gradient(var(--box-over), var(--box-over)) padding-box, var(--neon) border-box; box-shadow: 0 0 14px color-mix(in srgb, var(--violet) 50%, transparent); font-weight: 600; }
+#drawSheet { display: flex; align-items: center; gap: 14px; }
+#drawSheet .choice button { padding: 7px 10px; }
+#drawSheet label { flex: 1; display: grid; grid-template-columns: 1fr auto; align-items: center; font-size: 15px; line-height: 1.2; }
+#drawSheet input { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+#drawSheet output { font-variant-numeric: tabular-nums; color: var(--truss); font-weight: 600; }
+#padRoom { position: relative; flex: 1 0 0; min-height: min(54dvh, 480px); display: grid; place-items: center; container-type: size; }
+#drawPad { width: min(100cqw, 100cqh); aspect-ratio: 1; border-radius: var(--round); border: 1.5px solid transparent; background: linear-gradient(var(--field), var(--field)) padding-box, var(--neon) border-box; box-shadow: 0 0 22px color-mix(in srgb, var(--violet) 35%, transparent); color: var(--soft); cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#drawHint { position: absolute; inset: auto 0 9%; text-align: center; font-size: 21px; font-weight: 700; color: var(--truss); text-shadow: 0 0 14px var(--pink), 0 1px 4px var(--hall); pointer-events: none; }
+#drawTints { display: flex; justify-content: center; gap: 4px; }
+#drawTints button, #drawTints label { flex: 1; max-width: 44px; height: 36px; padding: 4px; background: none; border: 1.5px solid transparent; border-radius: var(--round); }
+#drawTints button::before { content: ''; display: block; height: 100%; border-radius: 2px; background: var(--tint); box-shadow: 0 0 10px color-mix(in srgb, var(--tint) 55%, transparent); }
+#drawTint { width: 100%; height: 100%; padding: 0; background: conic-gradient(#ff2412, #ffd000, #22e03c, #00e0d0, #2a5cff, #ff3296, #ff2412); }
+#drawTint::-webkit-color-swatch-wrapper { padding: 6px; }
+#drawTint::-webkit-color-swatch { border: 0; border-radius: 2px; }
+#drawTints label:not(.own) #drawTint::-webkit-color-swatch { opacity: 0; }
+#drawTints .own { background: linear-gradient(var(--box-over), var(--box-over)) padding-box, var(--neon) border-box; }
+#drawTools { display: flex; justify-content: space-between; gap: 6px; --wide: min(42px, (100cqw - 39px) / 10); }
+.inspace #drawTools { --wide: min(42px, (100cqw - 42px) / 11); }
+#drawTools span { display: flex; gap: 3px; }
+#drawTools button { width: var(--wide); height: 38px; padding: 0; display: grid; place-items: center; border: 1.5px solid transparent; background: linear-gradient(var(--box), var(--box)) padding-box, var(--neon) border-box; }
+#drawTools button:not(:disabled):hover { background: linear-gradient(var(--box-over), var(--box-over)) padding-box, var(--neon) border-box; }
+#drawTools svg { width: 22px; height: 22px; }
+#drawTools button:disabled, #drawShelf > button:disabled { opacity: .4; cursor: default; }
+#drawTools [data-size]::before { content: ''; border-radius: 50%; width: var(--dot); height: var(--dot); background: currentColor; }
+[data-size='1'] { --dot: 5px; } [data-size='2'] { --dot: 10px; } [data-size='4'] { --dot: 19px; }
+#drawTools button[aria-pressed=true] { background: var(--sunset); color: var(--ink); }
+#drawSettings { grid-template-columns: 1fr 1fr; gap: 8px 22px; font-size: 15px; min-height: 82px; align-content: start; } /* as high in every mode, so that the drawing area stays where it is */
+#drawShelf { display: flex; gap: 6px; align-items: center; }
+#drawShelf > button { flex: none; min-height: 38px; }
+#drawKept { flex: 1; min-width: 0; display: flex; gap: 4px; overflow-x: auto; padding: 2px; }
+#drawKept button { flex: none; padding: 2px; background: none; border: 1.5px solid transparent; }
+#drawKept button[aria-pressed=true] { border-color: var(--truss); }
+#drawKept canvas { display: block; width: 40px; height: 40px; image-rendering: pixelated; border-radius: 2px; background: var(--field); }
+
+@container (max-width: 370px) { #drawTools { flex-wrap: wrap; justify-content: start; --wide: 38px !important; } }
+
+@media (max-width: 820px) {
+  .drawing main { display: block; }
+  .drawing .stage { height: clamp(27dvh, 100dvh - 100vw - 156px, 50dvh); }
+  .drawing .send { position: static; } /* or it would cover the tools */
+  #drawer { overflow: visible; padding: 8px; gap: 8px; border-left: 0; border-top: 1.5px solid; border-image: var(--neon) 1; }
+  .inspace .stage { height: clamp(24dvh, 100dvh - 100vw - 208px, 50dvh); }
+  #padRoom { flex: none; min-height: 0; height: min(100vw - 16px, max(290px, 76dvh - 160px)); } /* room for the picture above and the tools below */
+  .inspace #padRoom { height: min(100vw - 16px, max(290px, 76dvh - 208px)); }
+  #drawTools button { height: 40px; }
+  #drawShelf { flex-wrap: wrap; }
+  #drawKept { flex-basis: 100%; }
+}
+/* a phone held sideways: picture and drawing area side by side on the whole screen, everything else below */
+@media (max-height: 500px) and (orientation: landscape) {
+  body.drawing { display: block; height: auto; }
+  .drawing main { display: grid; grid-template: 100dvh auto auto / 1fr 1fr; }
+  .drawing .stage { height: auto; }
+  #drawer { overflow-y: auto; padding: 6px 8px; gap: 6px; border-top: 0; }
+  #padRoom { flex: none; min-height: 0; height: min(50vw - 20px, 100dvh - 54px); }
+  .inspace #padRoom { height: min(50vw - 20px, 100dvh - 98px); }
+}
