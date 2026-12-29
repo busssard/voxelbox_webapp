@@ -1,0 +1,101 @@
+# The games
+
+Rules, ideas and numbers behind the games and the Game of life.
+
+## Spaceship
+
+The front of the cube is your window. Rocks, walls with a gap, tunnels that bend, a turning bar and a slow giant come towards you, always at full speed, 12 LEDs per second or 20 with the boost, and closer together with every wave. Every ring is 10 points, 5 LEDs of flight are 1. Three hits and the ship is lost, five rings repair one. After a hit nothing can touch you for 2 seconds. The three light blue pairs at the bottom are the shield.
+
+**Boost.** Hold Shift, or the button Boost. Within a quarter of a second the ship flies at 20 LEDs per second instead of 12, and just as softly it gets slower again. The stars become long lines and the wings burn too. The way counts, so points come 1.7 times as fast, but you see everything only 0.85 seconds before it arrives instead of 1.4. A simulated player who reacts after 0.3 seconds got about 300 points per flight with and without the boost, only in 54 seconds instead of 91 (58 flights).
+
+**Laser.** Space, or the button Laser, shoots straight ahead from the nose. The first rock in the way breaks, also if the beam passes one LED beside it. The slow giant only gets smaller. Rings let the beam through, walls, tunnels and the turning bar stop it. After every shot, also one that hits nothing, it loads for 5 seconds. The yellow green bar on the right side of the box shows how far it is, and blinks once per second when the laser is ready.
+
+**How to read the depth.** Things are dark blue far away, then red, and orange in front of you. A beam from the nose shows where you are heading, up to the first thing in the way. 0.8 seconds before something arrives, its outline appears around the ship. The colours stay apart for colour blind people, and `tests/rocks.mjs` measures that.
+
+**Always a way through**, at the normal speed and without the laser. The way depends only on a random number at the start, not on the boost. The test flies 2000 waves, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.25 seconds, can still get past it. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more. The boost is your own risk: whoever holds it can be too late for a gap. Whoever lets go of it within 0.25 seconds when something comes into sight still gets through in all but about 1 of 250 waves.
+
+The code is `static/rocks.js`. A preset can also take positions instead of keys, from a knob for example: `aim({ x, y })` with values from 0 to 1. `view: { yaw, pitch, dist }` next to its `code` is the place of the camera.
+
+## Block dodge
+
+Press Start, allow the camera and step back until it sees you, 2 to 3 metres are good. Hold both hands above your head for a second and the game begins, and so does the next one, so nobody has to walk to the computer in between. Start, Space and the arrow keys work too.
+
+* **Step to the side** and the figure does it too. About 1.5 m bring it from one end to the other, less if you stand close to the camera. How near you are to the camera makes no difference: from the front one can hardly see how deep a block is, so the blocks are deeper than an arm is long.
+* **Punch** a block with a green hand and it breaks, that is 5 points. The hand has to move, with at least 1 metre per second, and is whiter while it is quick enough. Hands that are held still above the head are no roof.
+* **Three lives**, the three hearts at the top. A block that hits head, body or legs costs one, then nothing can hit you for 2 seconds and the figure pulses. Arms cannot be hit. A second is 1 point.
+* A red line on the floor shows where a block comes down, half a second before it appears at the top. The blocks fall with 5 LEDs per second at first and never faster than 9.5.
+* If you leave the picture, the game waits for 15 seconds.
+
+**Always a way out.** Before the game drops a block, it works out from which places one can still get past everything in the air. If the block would close the last way of anybody who has one now, with half an LED to spare, it drops another one or none. It counts with 0.6 seconds until the first step and 6 LEDs per second, which is 0.6 metres per second in the room. `tests/pose.mjs` measures the same again with the real figure and finer steps, in 12 minutes of play at all levels, and lets a player who only steps aside go on for two minutes. `node tests/pose.mjs 60` plays longer.
+
+**The delay** from a picture of the camera to the picture at the box is about 100 ms on a laptop (Core i7-12700H) and 160 ms with only two of its slow cores, as a stand-in for a weaker device. The camera itself adds some time, which was not measured.
+
+Red and green are hard to tell apart for about one man in twelve. So the hands are also much lighter than the blocks, and round, and the test measures the colours as colour blind people see them. No part of the picture that is large enough to be a danger flashes more than three times per second, also in the test. The code is `static/dodge.js`. The page gives the preset the figure with `hear({ figure, glide })`.
+
+## Two players on one device
+
+"Two players on this device" splits the picture: each player sees the box from behind the own paddle, orange left and blue right. Orange plays with W A S D, blue with the arrow keys, both at the same time. On a phone or tablet each player drags a finger on the own half. In portrait format the halves lie above each other and the upper one is turned, so two people can sit opposite each other with the device in between. Nothing goes over a network. The game can be sent to the box like every other preset, the figures there turn to the front and to the back.
+
+All controls go through one function, `input(player, what, down)` in `static/app.js`: directions that are pressed and let go, or a position from 0 to 1. Other devices can use it too. A finger, a mouse or any other position moves the paddle at up to 24 LEDs per second, keys at 16.
+
+## Pong for four
+
+One player on each side of the box: orange in front, pink on the right, blue at the back, green on the left. At the real box, stand where your paddle is. Everybody has three lives and loses one when the ball leaves on the own side. A side without lives becomes a wall, the last one wins. If a round takes longer, a second ball joins after 8 seconds and a third one after 18. The lights on the upper edge are the lives. After a lost life the box shows how many are left, in the colour of that side and turned to each side in turn. The number 1 in the colour of the winner ends the game. Each paddle has its own pattern too, for those who cannot tell the colours apart.
+
+"Look for a game of four" gathers people, everybody sees "3 of 4 found". "My side of the box" is a wish, the first one gets it. After 20 seconds "Start now" appears, the computer plays the empty sides then. It also plays for somebody who has hidden the page, is silent for a second or has left. If the player who calculates the game leaves, it is over. Only one of the four can send to the box.
+
+Everybody begins as the host of a group of one and invites others over the relays, with the same sealed messages as for two. If two hosts meet, the group with more people goes on, with equal numbers the one with the smaller key, and the other one dissolves into it. The host has a direct connection to each guest, so the three others learn the IP address of the host and the host learns theirs, but the guests not of each other. Somebody who cannot be reached directly does not hold up the others. `static/group.js` is the gathering without any network, `static/four.js` the connections, the sides and who sends.
+
+## Pong against someone else
+
+"Look for an opponent" is the only press. Whoever waits is paired with somebody else who waits, both see 3, 2, 1, and the game begins. Each player sees the box from behind the own paddle, orange in front, blue at the back.
+
+**How two people find each other.** Everybody who looks says so on the relays every 8 seconds, with a new key for every search. The one with the smaller key invites, the other one says yes or no, and from then on both refuse everybody else. The one who invited confirms with an offer of a direct connection, the other one answers. When the connection is open, both say the number of the game to each other, and only then it starts. If a step takes too long (6 to 10 seconds), both go on looking.
+
+**The game** runs over a direct connection (WebRTC). The one who invited is the host and calculates everything, the other one sends only the paddle, 30 times per second. The guest sees the ball as far ahead as the own paddle needs to get to the host and back, so the delay does not cost the guest the ball. Everything from the other side is checked for type and range, and only 60 messages per second are read.
+
+**What others can see**
+
+* Relays: that somebody looks for an opponent, and that two one time keys exchange about five short messages. The messages are sealed for the two players (ECDH on secp256k1, then AES-GCM), so the network addresses in them cannot be read by others. The keys do not lead to the name on the leaderboard.
+* The opponent can learn your IP address, and you theirs. The page says so next to the button.
+* Two STUN servers, `stun.cloudflare.com:3478` and `stun.l.google.com:19302`, tell the browser its own public address. They see that address and nothing of the game. They are the list `STUN` in `static/peer.js`.
+
+**On the box.** A game against the computer can be sent like every other preset. If nobody plays yet, "Send to the box" begins one, so the box never shows the computer against itself or the search. Of two players only one can send, because the box alternates between senders: the host decides, the button of the other one is off until the first one stops. Whoever sends a game against the computer while looking goes on sending when an opponent is found, now with the real game. If both were sending, the host goes on and the other page stops. After a game between two people sending goes on too, 5 seconds later with a new game against the computer, until the player stops it or the time is over. The score stands in the box as solid figures, four LEDs deep, for 3 seconds after every point: first readable from the front, then from the back. The final score turns to all four sides. A page that does not send always shows the figures the right way round for its own player.
+
+**What does not work**
+
+* There is no relay server (TURN) for the game itself. Two players behind strict networks, often mobile ones or company networks, cannot connect. The page says so after 15 seconds. Another network usually helps.
+* Browsers hide local addresses behind names that only work inside one network. In a guest WLAN that keeps its visitors apart, two players next to each other may not connect.
+* The page has to stay in front. If it is hidden, the game waits 20 seconds and then ends. Two tabs of one window can therefore not play against each other, two windows can.
+* The host could cheat, because it calculates the game. Pong has no leaderboard.
+* Changes to the Pong code count only against the computer. Two players always use the original, so that both have the same rules.
+
+`static/pair.js` is the pairing without any network, `static/peer.js` the direct connection and the check of its messages, `static/pong.js` the bar below the picture. A preset talks to the other player with `tell(data)` and `hear(data)`.
+
+## Rules of the Game of life
+
+The first numbers say with how many living neighbours a cell stays alive, the second with how many a new one is born. The flat original is 2,3/3. How long worlds live is measured in 200 random clouds each (the middle one, and the range of 8 out of 10), at 3 generations per second.
+
+| Name | Rule | A cloud lives for | The first layer lives for | Why it is here |
+|---|---|---|---|---|
+| Sparks | 4,5/5 | 40 generations (29 to 50) | 20 (15 to 30) | Carter Bays, 1987 |
+| Blocks | 5,6,7/6 | 24 generations (19 to 31) | 26 (20 to 34) | Carter Bays, 1987. Conway's glider, two layers thick, flies here too. Often leaves small blocks |
+| Embers | 4,5,10/5 | 80 generations (56 to 114) | 26 (17 to 40) | Sparks, but crowded cells with 10 neighbours survive, so it lives twice as long |
+| Coral | 2,5,6,7/6,9 | 93 generations (74 to 129) | 58 (34 to 99) | Blocks with two more numbers. Half of the worlds leave a shape that stands still |
+
+Bays looked for rules that have a glider and do not grow forever ([Candidates for the Game of Life in Three Dimensions](https://wpmedia.wolfram.com/sites/13/2018/02/01-3-1.pdf), [later rules](https://content.wolfram.com/sites/13/2018/02/16-4-7.pdf)). The other two come from trying several hundred variations of his rules in this box and keep his gliders. In all four a glider of 10 cells moves by one LED along two axes every 4 generations, and is back where it started after 80.
+
+**Only the first layer.** The world starts flat, at the front, and has to grow into the depth by itself. The box is closed like a donut, so it always grows to the back side in the same way, and both halves meet in the middle. A layer filled at random soon dies out, however full it is. Tried from 10 % to 100 % of the cells, and with the best of them, measured in 200 worlds each, Sparks lives for 15 generations, Blocks for 11, Embers for 23 and Coral for 34. That is 4 to 11 seconds. So the layer has stripes with a gap of 2 LEDs, 3 wide, for Blocks 2 wide, and one cell in ten is missing. They live longer with every rule, and the Blocks get through 17 of the 20 layers instead of 5. The holes matter: without them Sparks and Embers are gone after 2 generations, and with the Blocks half of the box lights up at the same time.
+
+A world that is still busy after 600 generations also has to go. There are never more than 6 generations per second, whatever the speed slider says, so that nothing flashes more than 3 times per second. To try your own rule, change the numbers in `RULES` in the code.
+
+### Draw your own world
+
+Choose "My drawing" at "Start with". The drawing area is the one of [Draw](tools.md#draw), "Paint in space", with the same tools: brush, eraser, fill, two mirrors, undo and redo. It begins with the first layer, and the slider goes through the box from front to back, from top to bottom or from right to left. A frame in the box shows the layer in hand. You can also draw straight on the box in the picture.
+
+* A tap or a stroke makes cells, and if it begins on a living cell it takes them away. While you draw nothing moves.
+* "Let it live" starts the world, "Draw" goes back to the drawing, and so does the next stroke. After the end the same drawing starts again by itself.
+* The brush is 2 LEDs wide at the start, because a cell needs neighbours. Measured with rings, hearts and other shapes in the first layer: with 1 LED most drawings are gone after 1 to 5 generations, except in Coral, with 2 LEDs they live for 5 to 22.
+* The drawing stays in the browser's storage. It is not sent anywhere, except as light to the box.
+
+The page tells the preset with `hear({ cells, frame, lives })`: the numbers of the living cells, x + 20 y + 400 z, the LEDs of the frame, and whether the world lives.
