@@ -121,7 +121,7 @@ With N = 40 these fail, because their numbers are those of a 20 cube: `test`, `r
 
 Each step can be tested and published by itself, and nothing breaks for the box with 20.
 
-1. **One constant, still 20.** Make `static/size.js` with `export const N = 20`, use it in all modules of the tables, and hand `N` to the presets in `compile()` of `engine.js`, in the list with `digits` and `letters`. Replace the numbers preset by preset, by hand: not every 20 is a size. **All tests must stay green.** Six tests run the code of presets by themselves with `new Function`, they need `N` too (`globalThis.N = 20` is enough). In the trial everything passed like this.
+1. **One constant, still 20.** Make `static/size.js` with `export const N = 20`, use it in all modules of the tables, and hand `N` to the presets in `compile()` of `engine.js`, in the list with `digits` and `letters`. Replace the numbers preset by preset, by hand: not every 20 is a size. **All tests must stay green.** Many tests run the code of presets by themselves with `new Function` (`git grep -l "new Function" tests`), they need `N` too (`globalThis.N = 20` is enough). In the trial everything passed like this.
 2. **The big box, doubled.** Two sizes in `engine.js`: `N` for the program, `BOX` for the box. This function in front of sending and showing is enough, together with `view.js`, `box.js` and `server.py`:
 
    ```js
