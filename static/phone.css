@@ -1,37 +1,34 @@
 /* Phones, upright and held sideways. Computers and tablets read nothing of this file.
-   The page scrolls as a whole. The picture stays at the top (sideways: on the left) and "Send to the box" at the bottom, tiles and settings move between them.
+   From top to bottom: the picture, the controls of the tile that runs, all tiles, and what is rarely needed. The page scrolls as a whole,
+   but the picture stays at the top (sideways: on the left), and a bar for the thumb at the bottom with "Send to the box" and "All applets", the short way to the tiles.
    A game takes the whole screen, only the next thing below it looks out a little, to show that there is more. */
 @media (max-width: 600px), (max-height: 520px) and (orientation: landscape) {
-  body { --stage: 42svh; --send: 90px; --peek: 52px; display: flex; flex-direction: column; height: auto; min-height: 100svh; background: var(--side); }
+  body { --stage: 42svh; --send: 90px; --peek: 44px; display: flex; flex-direction: column; height: auto; min-height: 100svh; background: var(--side); }
   main { display: contents; }
   .stage { position: sticky; top: 0; z-index: 2; flex: none; height: var(--stage); background: var(--hall); }
   body:has(main > .bar:not(.send, #motion, [hidden])) { --peek: 66px; } /* its first row of buttons */
   button, select, label, input, summary { touch-action: manipulation; } /* two quick taps do not zoom, two fingers still do */
 
-  /* the bar for the thumb: one line of text, then the button */
-  main > .bar.send { order: 1; position: sticky; bottom: 0; z-index: 3; display: grid; grid-template: 'text text' auto 'go stop' 48px / 1fr auto; align-items: stretch; gap: 5px 12px; padding: 6px 12px max(8px, env(safe-area-inset-bottom)); box-shadow: 0 -1.5px var(--line); }
-  #send { grid-area: go; min-width: 0; padding: 0 12px; }
+  /* the bar for the thumb: one line of text, then the way to the tiles, the button and how long */
+  main > .bar.send { order: 1; position: sticky; bottom: 0; z-index: 3; display: grid; grid-template: 'text text text' auto 'applets go stop' 48px / 72px 1fr 96px; align-items: stretch; gap: 5px 8px; padding: 6px 12px max(8px, env(safe-area-inset-bottom)); box-shadow: 0 -1.5px var(--line); }
+  #toApplets { grid-area: applets; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 0; font-size: 12px; line-height: 1; }
+  #toApplets::before, #toApplets::after { display: none; }
+  #toApplets svg { width: 18px; height: 18px; fill: currentColor; }
+  #send { grid-area: go; min-width: 0; padding: 0 8px; line-height: 1.1; }
   .send > div { grid-area: text; font-size: 13px; line-height: 17px; }
   #status, #note { display: inline; font-size: 13px; }
-  .send label { grid-area: stop; display: flex; align-items: center; font-size: 14px; }
-  #stopAfter { height: 100%; }
+  .send label { grid-area: stop; position: relative; }
+  .send label span { position: absolute; left: 10px; top: 7px; font-size: 11px; line-height: 1; pointer-events: none; }
+  #stopAfter { width: 100%; height: 100%; margin: 0; padding: 16px 4px 0 6px; font-size: 15px; }
   #clock { display: none; } /* a phone has its own */
   body:has(textarea:focus, input[type=text]:focus, #playerName:focus) .send { position: static; } /* the keyboard needs the room */
 
-  /* one group of tiles at a time, chosen by its name */
+  /* first the controls of the tile that runs, then all tiles, then what is rarely needed. app.js puts them into this order */
   aside { flex: 1; padding: 10px 12px 20px; gap: 16px; overflow: visible; border: 0; background: none; }
-  #groups { display: flex; gap: 4px; }
-  #groups button { flex: 1 1 auto; min-height: 44px; padding: 0 4px; font-size: 15px; background: color-mix(in srgb, var(--violet) 14%, transparent); border: 1.5px solid transparent; }
-  #groups [aria-pressed=true] { background: linear-gradient(var(--box-over), var(--box-over)) padding-box, var(--neon) border-box; font-weight: 600; }
-  #patterns { margin-top: -10px; }
-  #patterns [role=group], body.coding #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-  #patterns [role=group]:not(.open) { display: none; }
-  #patterns h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* its button above says it */
+  #patterns { scroll-margin-top: calc(var(--stage) + 10px); }
+  #patterns [role=group], body.coding #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px 4px; }
   #patterns button { flex-direction: column; gap: 4px; padding: 6px 1px 4px; text-align: center; font-size: 13px; }
-  #skinRow { order: 2; margin: 0; }
-  #midi { order: 1; }
-  #privacy { order: 3; margin: 0; }
-  h1 { order: 4; }
+  #skinRow, #privacy { margin: 0; }
   #skin, #playerName { min-height: 44px; }
   #pythonTools a { padding-block: 11px; }
 
@@ -58,14 +55,11 @@
   #say { bottom: calc(10px + var(--sign, 0px)); }
   #pictures { left: 8px; grid-template-columns: 72px 72px; }
   .camera #pictures:not([hidden]) ~ #say { bottom: calc(90px + var(--sign, 0px)); }
-  :is(.play, .drawing, .sandbox) #another { display: block; position: absolute; right: 8px; top: 58px; }
-  .both #another { display: none; }
-  #groups { scroll-margin-top: 10px; }
-  .sandbox #groups { scroll-margin-top: calc(var(--stage) + 10px); }
 
   /* games */
   .game { --key: clamp(56px, min(8.2svh, 16vw), 70px); }
   .play { --stage: calc(100svh - var(--send) - var(--peek)); }
+  :is(.play, .drawing) #patterns { scroll-margin-top: 10px; } /* there the picture does not stay */
   .play .stage { position: relative; touch-action: none; } /* a finger that slips off a key does not move the page */
   .play #turn { top: 0; padding-block: 14px; }
   .flight #pad { grid-template: 'pause up . . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) calc(.2 * var(--key)) calc(1.5 * var(--key)); }
@@ -126,7 +120,7 @@
   .play { --send: 57px; --peek: 0px; display: flex; align-items: stretch; }
   .play:has(main > .bar:not(.send, #motion, [hidden])) { --peek: 64px; }
   .play aside { padding-bottom: 20px; }
-  .play main > .bar.send { align-self: stretch; grid-template: 'go text stop' 44px / auto 1fr auto; }
+  .play main > .bar.send { align-self: stretch; grid-template: 'applets text go stop' 44px / 72px 1fr 160px 96px; }
   .play .send > div { align-self: center; max-height: 51px; overflow-y: auto; }
   .dodge #pictures { bottom: calc(var(--key) + 22px); }
   #patterns button { font-size: 12px; }

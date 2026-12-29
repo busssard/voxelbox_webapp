@@ -98,7 +98,7 @@ function drawThumb({ id, flat }) {
   document.querySelector(`[data-id="${id}"] canvas`).getContext('2d').putImageData(new ImageData(flat, 20, 20), 0, 0);
 }
 function reveal() { // the sliders of a pattern are below the list. If the sidebar hides them, it scrolls just far enough to show them
-  if ($('groups').offsetParent) return scrollTo({ top: 0, behavior: 'instant' }); // a phone: at the top are the picture, the tiles and the sliders together
+  if (PHONE.matches) return scrollTo({ top: 0, behavior: CALM.matches ? 'instant' : 'smooth' }); // there the tiles are at the end, and the picture and its controls at the top
   const side = $('options').closest('aside'), box = $('options').parentElement.getBoundingClientRect(), frame = side.getBoundingClientRect();
   if (box.bottom > frame.bottom) side.scrollTop += Math.min(box.bottom - frame.bottom + 20, box.top - frame.top);
 }
@@ -121,22 +121,27 @@ for (const [name, list] of TILES) {
     return b;
   }));
   $('patterns').append(group);
-  const b = document.createElement('button'); // a phone shows one group at a time
-  b.textContent = name;
-  b.onclick = () => openGroup(name);
-  $('groups').append(b);
 }
-function openGroup(name) {
-  for (const g of $('patterns').children) g.classList.toggle('open', g.firstChild.textContent === name);
-  for (const b of $('groups').children) b.setAttribute('aria-pressed', b.textContent === name);
+const mark = id => { for (const [own, b] of tiles) b.setAttribute('aria-checked', own === id); };
+
+// A computer shows the tiles first and the controls below them, a phone the controls first and the tiles at the end.
+// The elements themselves move, so that keyboards and screen readers go through them as the eye does.
+const PHONE = matchMedia('(max-width: 600px), (max-height: 520px) and (orientation: landscape)'), CALM = matchMedia('(prefers-reduced-motion: reduce)'); // PHONE as in phone.css
+function arrange() {
+  const side = document.querySelector('aside'), logo = side.querySelector('h1');
+  if (PHONE.matches) side.append($('patterns'), $('midi'), $('skinRow'), $('privacy'), logo);
+  else { side.prepend(logo, $('skinRow'), $('patterns')); $('board').before($('midi')); side.append($('privacy')); }
+  placeEditor();
 }
-function mark(id) {
-  for (const [own, b] of tiles) b.setAttribute('aria-checked', own === id);
-  openGroup(tiles.get(id).parentElement.firstChild.textContent);
+function placeEditor() { // somebody who writes a program wants the window near the top
+  const next = $(current().lang ? 'cameraBox' : PHONE.matches ? 'midi' : 'privacy');
+  if ($('editor').nextElementSibling !== next) next.before($('editor'));
 }
-$('another').onclick = () => {
-  $('groups').scrollIntoView();
-  $('groups').querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+arrange();
+PHONE.addEventListener('change', arrange);
+$('toApplets').onclick = () => {
+  $('patterns').scrollIntoView({ behavior: CALM.matches ? 'instant' : 'smooth' });
+  tiles.get(settings.pattern).focus({ preventScroll: true });
 };
 const forLife = p => p.id === 'life' && optionsOf(p).start === 'mine' && codeOf(p).includes("'mine'"); // the visitor draws the first cells
 function stand(p) { // the camera
@@ -156,8 +161,7 @@ function choose(restart) {
   $('pythonTools').hidden = $('pythonMore').hidden = !p.lang;
   $('editor').classList.toggle('plain', Boolean(p.lang));
   if (p.lang) $('editor').open = true;
-  const place = p.lang ? $('patterns') : $('board'); // someone who writes a program wants the window near the top
-  if ($('editor').previousElementSibling !== place) place.after($('editor'));
+  placeEditor();
   document.body.classList.toggle('coding', Boolean(p.lang));
   $('handle').hidden = p.id !== 'model';
   $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint

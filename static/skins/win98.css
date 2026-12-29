@@ -154,22 +154,22 @@
     #pad:not([hidden]) ~ #say { font-size: 14px; } /* with Larger that is as big as in the other skins */
     #clock { display: none; } /* a phone has its own */
   }
-  @media (max-width: 600px), (max-height: 520px) and (orientation: landscape) { /* phones, on top of phone.css: windows on the desktop, the names of the groups are the tabs of one */
+  @media (max-width: 600px), (max-height: 520px) and (orientation: landscape) { /* phones, on top of phone.css */
     main::before, main::after { display: none; }
     .stage { margin: 0; }
     main > .bar { background: #c0c0c0; }
     #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    #groups { gap: 0; padding: 0; background: none; box-shadow: none; border-bottom: 2px solid #fff; }
-    #groups button { min-height: 40px; margin-top: 4px; background: #c0c0c0; box-shadow: inset 1px 1px #fff, inset -1px 0 #000, inset -2px 0 #808080; }
-    #groups [aria-pressed=true] { min-height: 44px; margin-top: 0; margin-bottom: -2px; }
-    #patterns { margin-top: -14px; padding: 6px 4px; background: #c0c0c0; box-shadow: inset 1px 0 #fff, inset -1px -1px #000, inset -2px -2px #808080; }
-    #patterns button { color: #000; }
-    #patterns button[aria-checked=true] { color: #fff; }
-    aside { padding: 8px; }
+    aside { padding: 8px 8px 20px; }
     aside > details:not(#privacy) > summary { padding: 11px 6px; }
+    .send > div { padding: 2px 8px; }
+    #toApplets { padding: 0; }
+    #toApplets svg { fill: #000080; }
+    #send { padding: 0 4px; }
+    #stopAfter { padding: 16px 20px 0 6px; background-size: auto 26px; background-position: right 2px bottom 2px; }
   }
   @media (max-width: 600px) and (orientation: portrait) { /* room for the title of the window */
-    body:not(.play, .coding, .drawing) main::before { display: block; position: sticky; top: 0; z-index: 2; margin: 0; }
+    body:not(.play, .coding, .drawing) main::before { display: block; position: sticky; top: 0; z-index: 2; align-self: stretch; margin: 0; }
     body:not(.play, .coding, .drawing) .stage { top: 26px; }
+    body:not(.drawing) { --send: 104px; } /* these letters are wide, so the text has two lines */
   }
 }

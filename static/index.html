@@ -24,7 +24,6 @@
       <canvas id="depthMap" role="img" aria-label="How near everything is: near is pink, far is cyan"></canvas>
     </div>
     <button id="front" class="quiet">Front view</button>
-    <button id="another" class="quiet">Choose another</button>
     <p id="air" role="status" hidden></p>
     <p id="turn" role="alert" hidden></p>
     <p id="queue" role="status" hidden><strong id="queueCount"></strong> <span id="queuePlace"></span> <small id="queueOurs"></small></p>
@@ -94,13 +93,14 @@
     </div>
   </section>
   <section class="bar send" aria-label="Send to the box">
+    <button id="toApplets" class="quiet"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M1 1h7v7H1zM10 1h7v7h-7zM1 10h7v7H1zM10 10h7v7h-7z"/></svg>All applets</button>
     <button id="send">Send to the box</button>
     <div>
       <p id="status" role="status"></p>
       <p id="note"></p>
       <button id="askNear" class="quiet" hidden>Show my place with server.py</button>
     </div>
-    <label>Stop after
+    <label><span>Stop after</span>
       <select id="stopAfter">
         <option value="60">1 minute</option>
         <option value="300" selected>5 minutes</option>
@@ -112,7 +112,6 @@
 <aside>
   <h1><img src="logo.svg" alt="VoxelBox"></h1>
   <label id="skinRow">Skin <select id="skin"></select></label>
-  <div id="groups" role="group" aria-label="Groups of patterns"></div>
   <div id="patterns" role="radiogroup" aria-label="Pattern"></div>
   <div id="cameraBox" class="settings" hidden>
     <div id="cameraMode" class="row" role="radiogroup" aria-label="What the camera shows"><button data-mode="face" class="quiet" role="radio">My face</button><button data-mode="body" class="quiet" role="radio">My body</button><button data-mode="near" class="quiet" role="radio">Everything near</button></div>

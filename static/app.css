@@ -86,7 +86,7 @@ aside { background: var(--side); border-left: 1.5px solid; border-image: linear-
 h1 img { display: block; width: 100%; max-width: 290px; filter: drop-shadow(0 0 10px rgb(255 41 117 / .55)); }
 #skinRow { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin: -12px 0 -8px; color: var(--soft); font-size: 15px; }
 #skin { margin: 0; padding: 2px 6px; }
-#groups, #another { display: none; } /* only on phones, see phone.css */
+#toApplets { display: none; } /* only on phones, see phone.css */
 #patterns { display: grid; gap: 7px; }
 #patterns [role=group] { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 6px; }
 #patterns h2, #board h2, dialog h2 { background: var(--title); background-clip: text; color: transparent; width: fit-content; }
