@@ -725,3 +725,7 @@ function voxel(x, y, z, t) {
   return hsv(y / 20 + t / 10, 1, Math.cos(a * 2) * 3 - 1.4);
 }` },
 ];
+{ // on its tile the clock always looks to the front, whatever the time is
+  const clock = PATTERNS.find(p => p.id === 'clock');
+  clock.thumb.code = clock.code.replace(/const angle = .*;/, 'const angle = 0;');
+}

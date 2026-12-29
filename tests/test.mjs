@@ -455,6 +455,7 @@ for (const [name, buf] of [['a.usdz', new ArrayBuffer(9)], ['cut.stl', stlBin.bu
   check('clock goes from green over yellow to red', colour(0.8).startsWith('0.') && colour(5) === '1.0 1.0 0.0' && colour(9.99) === '1.0 0.0 0.0', `${colour(0.8)}, then ${colour(5)}, then ${colour(9.99)}`);
   const sum = all => [...all.values()].reduce((a, v) => a + Math.max(...v), 0), still = sum(look(12, 34, 5)), parts = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map(s => sum(look(12, 34, 10 + s)) / still);
   check('clock loses nothing while it turns', Math.min(...parts) > 0.85 && Math.max(...parts) < 1.15, `${Math.min(...parts).toFixed(2)} to ${Math.max(...parts).toFixed(2)} of the light`);
+  const { thumb } = PATTERNS.find(p => p.id === 'clock'); check('the tile of the clock looks to the front', thumb.code !== code && thumb.code.includes('const angle = 0;'));
   let jump = 0; for (const [h, m] of [[12, 34], [12, 59], [23, 59]]) { let old; for (let s = 57; s < 63; s += 1 / 30) { const [d] = [look(h, m, s)], turn = [...d.keys()].reduce((a, i) => a + (i % 20 - 9.5) * (Math.floor(i / 400) - 9.5), 0); if (old !== undefined && (s < 59.9 || s > 60.9)) jump = Math.max(jump, Math.abs(turn - old)); old = turn; } }
   check('clock stands still between the turns, also over the hour and midnight', jump < 1e-6, String(jump));
 }
