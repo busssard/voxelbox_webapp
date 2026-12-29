@@ -98,10 +98,9 @@ let running = true, seenFrom; // seenFrom: where the camera of the current prese
 function drawThumb({ id, flat }) {
   document.querySelector(`[data-id="${id}"] canvas`).getContext('2d').putImageData(new ImageData(flat, 20, 20), 0, 0);
 }
-function reveal() { // the sliders of a pattern are below the list. If the sidebar hides them, it scrolls just far enough to show them
-  if (PHONE.matches) return scrollTo({ top: 0, behavior: CALM.matches ? 'instant' : 'smooth' }); // there the tiles are at the end, and the picture and its controls at the top
-  const side = $('options').closest('aside'), box = $('options').parentElement.getBoundingClientRect(), frame = side.getBoundingClientRect();
-  if (box.bottom > frame.bottom) side.scrollTop += Math.min(box.bottom - frame.bottom + 20, box.top - frame.top);
+const softly = () => (CALM.matches ? 'instant' : 'smooth');
+function reveal() { // after a choice: back up to the picture and its controls on a phone, and to the sliders in the sidebar of a computer
+  (PHONE.matches ? window : document.querySelector('aside')).scrollTo({ top: 0, behavior: softly() });
 }
 const tiles = new Map(), shelves = new Map(); // the button of each preset, and the group it stands in
 for (const [name, list] of TILES) { // folded, because there are so many. Opening one closes the others
@@ -124,6 +123,7 @@ for (const [name, list] of TILES) { // folded, because there are so many. Openin
     return b;
   }));
   shelf.append(head, group);
+  shelf.ontoggle = () => { if (shelf.open) shelf.scrollIntoView({ block: 'nearest', behavior: softly() }); }; // the one that closed may have moved it, and on a phone its tiles may be under the bar
   $('patterns').append(shelf);
 }
 const headOf = id => shelves.get(id).querySelector('summary');
@@ -157,7 +157,7 @@ function placeEditor() { // somebody who writes a program wants the window near 
 arrange();
 PHONE.addEventListener('change', arrange);
 $('toApplets').onclick = () => {
-  $('patterns').scrollIntoView({ behavior: CALM.matches ? 'instant' : 'smooth' });
+  $('patterns').scrollIntoView({ behavior: softly() });
   headOf(settings.pattern).focus({ preventScroll: true });
 };
 const forLife = p => p.id === 'life' && optionsOf(p).start === 'mine' && codeOf(p).includes("'mine'"); // the visitor draws the first cells

@@ -25,7 +25,8 @@
 
   /* first the controls of the tile that runs, then all tiles, then what is rarely needed. app.js puts them into this order */
   aside { flex: 1; padding: 10px 12px 20px; gap: 16px; overflow: visible; border: 0; background: none; }
-  #patterns { scroll-margin-top: calc(var(--stage) + 10px); gap: 6px; }
+  #patterns, #patterns details { scroll-margin: calc(var(--stage) + 10px) 0 calc(var(--send) + 10px); }
+  #patterns { gap: 6px; }
   #patterns [role=group], body.coding #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px 4px; }
   #patterns button { flex-direction: column; gap: 4px; padding: 6px 1px 4px; text-align: center; font-size: 13px; }
   #skinRow, #privacy { margin: 0; }
@@ -38,7 +39,7 @@
   aside select, aside .quiet, .tools .quiet, .choices button, .stage > .quiet { min-height: 44px; }
   .settings input[type=range] { height: 44px; margin: -8px 0 0; }
   input[type=color] { height: 44px; }
-  aside summary { padding-block: 11px; }
+  aside summary, #patterns summary { padding-block: 11px; }
   aside > details:not([open]) { margin-block: -8px; }
   .samples button, #boardOff, #boardOn, #midiOff { min-width: 44px; min-height: 44px; }
   #palette button { min-height: 44px; }
@@ -46,6 +47,7 @@
   #brush button { width: 44px; height: 44px; }
 
   /* on the picture */
+  .stage:has(#say:not(:empty)) #labels span { display: none; } /* the picture is small, words and the names of the axes would lie on each other */
   #queue { left: 8px; top: 8px; padding: 2px 10px; font-size: 15px; }
   #queueCount { font-size: 21px; }
   #queueOurs { font-size: 12px; }
@@ -59,7 +61,7 @@
   /* games */
   .game { --key: clamp(56px, min(8.2svh, 16vw), 70px); }
   .play { --stage: calc(100svh - var(--send) - var(--peek)); }
-  :is(.play, .drawing) #patterns { scroll-margin-top: 10px; } /* there the picture does not stay */
+  :is(.play, .drawing) :is(#patterns, #patterns details) { scroll-margin-top: 10px; } /* there the picture does not stay */
   .play .stage { position: relative; touch-action: none; } /* a finger that slips off a key does not move the page */
   .play #turn { top: 0; padding-block: 14px; }
   .flight #pad { grid-template: 'pause up . . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) calc(.2 * var(--key)) calc(1.5 * var(--key)); }
@@ -85,6 +87,7 @@
 
   /* keys that are not a game: one row, and the settings stay in sight */
   .game:not(.play) { --key: 50px; --row: calc(var(--key) + 18px); --stage: calc(36svh + var(--row)); }
+  .game:not(.play) #pad button[id] { font-size: 13px; }
   .game:not(.play) #pad { bottom: 8px; grid-template: 'pause left up down right' var(--key) / var(--key) var(--key) var(--key) var(--key) var(--key); }
   .game:is(.sandbox, .acts) #pad { grid-template: 'pause left up down right pour' var(--key) / var(--key) var(--key) var(--key) var(--key) var(--key) var(--key); gap: 5px; }
 
@@ -103,7 +106,7 @@
   .stage { grid-area: 1 / 1 / span 2 / 2; }
   main > .bar { grid-area: 1 / 2; }
   aside { grid-area: 2 / 2; padding-bottom: calc(var(--send) + 10px); }
-  #patterns { scroll-margin-top: 10px; }
+  #patterns, #patterns details { scroll-margin-top: 10px; }
   main > .bar.send { grid-area: 1 / 2 / span 2 / 3; align-self: end; }
 
   /* a game: the whole screen, and a thumb on each side */

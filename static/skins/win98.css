@@ -165,8 +165,10 @@
     main > .bar { background: #c0c0c0; }
     #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     aside { padding: 8px 8px 20px; }
-    aside > details:not(#privacy) > summary { padding: 11px 6px; }
+    aside > details:not(#privacy) > summary { padding: 12px 6px; }
+    #patterns summary { padding-block: 13px; }
     .send > div { padding: 2px 8px; }
+    #pad button[id] { font-size: 14px; }
     #toApplets { padding: 0; }
     #toApplets svg { fill: #000080; }
     #send { padding: 0 4px; }
@@ -175,6 +177,7 @@
   @media (max-width: 600px) and (orientation: portrait) { /* room for the title of the window */
     body:not(.play, .coding, .drawing) main::before { display: block; position: sticky; top: 0; z-index: 2; align-self: stretch; margin: 0; }
     body:not(.play, .coding, .drawing) .stage { top: 26px; }
+    .game:not(.play) #pad button[id] { font-size: 11px; }
     body:not(.drawing) { --send: 104px; } /* these letters are wide, so the text has two lines */
   }
 }
