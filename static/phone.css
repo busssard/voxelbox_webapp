@@ -37,6 +37,7 @@
   .stage:has(#say:not(:empty)) #labels span { display: none; } /* the picture is small, words and the names of the axes would lie on each other */
   #queue { left: calc(8px + var(--l)); top: calc(8px + var(--t)); padding: 2px 10px; font-size: 15px; }
   #queueCount { font-size: 21px; }
+  #waits { left: calc(8px + var(--l)); top: calc(62px + var(--t)); padding: 4px 10px; font-size: 14px; }
   #queueOurs { font-size: 12px; }
   #full { right: calc(8px + var(--r)); top: calc(8px + var(--t)); width: 44px; height: 44px; }
   #front { right: calc(58px + var(--r)); top: calc(8px + var(--t)); }
