@@ -40,6 +40,7 @@ const keys = (player, name) => [['input', player, name, true], ['input', player,
   same('player 1 like the arrow keys', [61, 42, 41, 45].map(n => press(n)), ['up', 'left', 'down', 'right'].map(k => keys(1, k)));
   same('player 2 on the right', [54, 69, 70, 71].map(n => press(n)), ['up', 'left', 'down', 'right'].map(k => keys(2, k)));
   same('the numbers of the VoxelBox script too', [115, 116, 118].map(n => press(n)), ['left', 'down', 'right'].map(k => keys(1, k)));
+  same('Forward is the boost of Rock belt, Rewind the laser', [44, 43, 113].map(n => press(n)), ['boost', 'laser', 'laser'].map(k => keys(1, k)));
   same('Cycle pauses once per press', press(46), [['input', 1, 'pause']]);
   same('S 1 and S 2 show the first two patterns', [press(32), press(33)], [[['show', PATTERNS[0].id]], [['show', PATTERNS[1].id]]]);
   same('Track goes back and forth', [press(58), press(59)], [[['step', -1]], [['step', 1]]]);
@@ -66,9 +67,10 @@ const keys = (player, name) => [['input', player, name, true], ['input', player,
   const { desk, send, did } = make(['Some keyboard']), play = (note, status = 0x90) => did(() => send(status, note, 90)).map(a => a.slice(1, 3).join(' ')).join();
   same('left of middle C is player 1', [48, 49, 50, 52, 55].map(n => play(n)), ['1 left', '1 up', '1 down', '1 right', '1 pause']);
   same('from middle C on player 2', [60, 61, 62, 64, 65].map(n => play(n)), ['2 left', '2 up', '2 down', '2 right', '']);
+  same('A and B are laser and boost', [57, 59, 69, 71].map(n => did(() => { send(0x90, n, 90); send(0x80, n, 0); })), [keys(1, 'laser'), keys(1, 'boost'), keys(2, 'laser'), keys(2, 'boost')]);
   same('up stays until both black keys are let go', [did(() => { send(0x90, 51, 9); send(0x80, 49, 0); }).filter(a => !a[3]), did(() => send(0x80, 51, 0))], [[], [['input', 1, 'up', false]]]);
   same('all notes off lets go of the rest', did(() => send(0xb0, 123, 0)).map(a => a.slice(1).join(' ')), ['1 left false', '1 down false', '1 right false', '2 left false', '2 up false', '2 down false', '2 right false']);
-  same('pads on channel 10', [36, 37, 38, 41, 44, 45, 46, 49, 52].map(n => play(n, 0x99)), ['1 left', '1 down', '1 right', '1 up', '2 left', '2 down', '2 right', '2 up', '']);
+  same('pads on channel 10', [36, 37, 38, 41, 42, 43, 44, 45, 46, 49, 52].map(n => play(n, 0x99)), ['1 left', '1 down', '1 right', '1 up', '1 laser', '1 boost', '2 left', '2 down', '2 right', '2 up', '']);
   same('program change shows a pattern', did(() => send(0xc0, 1)), [['show', PATTERNS[1].id]]);
   same('a program that does not exist does nothing', did(() => send(0xc0, 100)), []);
   same('knobs of small controllers', did(() => { send(0xb0, 70, 127); send(0xb0, 22, 0); desk.frame(); }), [['input', 1, { x: 1, y: 1 }]]);
@@ -90,12 +92,14 @@ const keys = (player, name) => [['input', player, name, true], ['input', player,
   same('nothing moves while it waits', did(() => send(0xb0, 45, 127)), []);
   same('letting go after assigning does nothing', did(() => send(0xb0, 45, 0)), []);
   same('the button has its new job', press(45), keys(2, 'up'));
+  desk.assign('1 laser'); send(0xb0, 60, 127); send(0xb0, 60, 0);
+  same('any button can be the laser', [desk.news, press(60)], ['Marker set: Player 1, laser', keys(1, 'laser')]);
   desk.assign('');
   send(0xb0, 46, 127); send(0xb0, 46, 0);
   same('a control can be switched off', [press(46), desk.last.does], [[], 'Nothing']);
   desk.assign('show snake'); desk.assign(null);
   same('cancelled', press(42), keys(1, 'left'));
-  same('saved for this device', JSON.parse(t.saved['midi:nanoKONTROL2']).own, { 'knob 22 1': 'speed', 'knob 45 1': '2 up', 'knob 46 1': '' });
+  same('saved for this device', JSON.parse(t.saved['midi:nanoKONTROL2']).own, { 'knob 22 1': 'speed', 'knob 45 1': '2 up', 'knob 60 1': '1 laser', 'knob 46 1': '' });
   same('other devices keep their layout', make(['nanoKONTROL2 SLIDER/KNOB'], t.saved).press(45), keys(1, 'right'));
   const later = make(['nanoKONTROL2'], t.saved);
   same('still there next time', later.press(45), keys(2, 'up'));

@@ -24,7 +24,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
 * **Pong** in 3D for two players on two computers or phones, for four, one on each side of the box, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away. The ball starts slowly, with 8 LEDs per second, and gets faster evenly with time, by 0.5 every second up to 28. After a point it starts slowly again. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
-* **Rock belt**: fly through space and dodge what comes out of the depth. Arrow keys, W A S D or the keys below the picture move the ship, held down. It plays by itself until somebody presses a key. See [below](#rock-belt).
+* **Rock belt**: fly through space and dodge what comes out of the depth. Arrow keys, W A S D or the keys below the picture move the ship, held down. Shift is the boost, Space fires the laser. It plays by itself until somebody presses an arrow key. See [below](#rock-belt).
 * **Sandbox**: pour sand, water, lava, seeds and more into a world of 20 x 20 x 20 cells and watch what they do to each other. See [Sandbox](#sandbox).
 * **Text**: type a text of up to 60 characters and it appears in the box at once. **All at once** (the standard): the whole text stands still in front, in up to three rows and as large as possible, and gets smaller as it gets longer. About 15 letters fit. A longer text turns page by page over the front and the right side, and the page says so. A word with more than about 5 letters is cut, at a hyphen or a capital if it has one. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. If a word is too long for one side, the text runs like a news ticker. **Across the front**: runs from right to left. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs, for "All at once" that is the largest size allowed. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Clock**: hours and minutes of this device in the middle of the box. Every 10 seconds it turns by 90 degrees to the next side: front, right, back, left. In these 10 seconds the colour goes from green over yellow to red, so it also tells when the next turn comes.
@@ -74,11 +74,15 @@ A world that is still busy after 600 generations also has to go. There are never
 
 ## Rock belt
 
-The front of the cube is your window. Rocks, walls with a gap, tunnels that bend, a turning bar and a slow giant come towards you, always at full speed, 12 LEDs per second, and closer together with every wave. Every ring is 10 points, 5 LEDs of flight are 1. Three hits and the ship is lost, five rings repair one. After a hit nothing can touch you for 2 seconds. The three light blue pairs at the bottom are the shield.
+The front of the cube is your window. Rocks, walls with a gap, tunnels that bend, a turning bar and a slow giant come towards you, always at full speed, 12 LEDs per second or 20 with the boost, and closer together with every wave. Every ring is 10 points, 5 LEDs of flight are 1. Three hits and the ship is lost, five rings repair one. After a hit nothing can touch you for 2 seconds. The three light blue pairs at the bottom are the shield.
+
+**Boost.** Hold Shift, or the button Boost. Within a quarter of a second the ship flies at 20 LEDs per second instead of 12, and just as softly it gets slower again. The stars become long lines and the wings burn too. The way counts, so points come 1.7 times as fast, but you see everything only 0.85 seconds before it arrives instead of 1.4. A simulated player who reacts after 0.3 seconds got about 300 points per flight with and without the boost, only in 54 seconds instead of 91 (58 flights).
+
+**Laser.** Space, or the button Laser, shoots straight ahead from the nose. The first rock in the way breaks, also if the beam passes one LED beside it. The slow giant only gets smaller. Rings let the beam through, walls, tunnels and the turning bar stop it. After every shot, also one that hits nothing, it loads for 5 seconds. The yellow green bar on the right side of the box shows how far it is, and blinks once per second when the laser is ready.
 
 **How to read the depth.** Things are dark blue far away, then red, and orange in front of you. A beam from the nose shows where you are heading, up to the first thing in the way. 0.8 seconds before something arrives, its outline appears around the ship. The colours stay apart for colour blind people, and `tests/rocks.mjs` measures that.
 
-**Always a way through.** The way depends only on a random number at the start. The test flies 2000 waves up to the highest speed, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.25 seconds, can still get past it. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more.
+**Always a way through**, at the normal speed and without the laser. The way depends only on a random number at the start, not on the boost. The test flies 2000 waves, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.25 seconds, can still get past it. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more. The boost is your own risk: whoever holds it can be too late for a gap. Whoever lets go of it within 0.25 seconds when something comes into sight still gets through in all but about 1 of 250 waves.
 
 The code is `static/rocks.js`. A preset can also take positions instead of keys, from a knob for example: `aim({ x, y })` with values from 0 to 1. `view: { yaw, pitch, dist }` next to its `code` is the place of the camera.
 
@@ -177,6 +181,7 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 |---|---|
 | Marker ◀, Stop, Play, Record | player 1 up, left, down, right. They lie like the arrow keys of a computer |
 | Knob 1, fader 1 | position of player 1, left and right, up and down: the paddle in Pong, the ship in Rock belt |
+| Forward, Rewind | boost and laser in Rock belt |
 | M 7, R 6, R 7, R 8 | player 2 up, left, down, right |
 | Knob 8, fader 8 | position of player 2 |
 | Cycle | pause |
@@ -192,7 +197,8 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 |---|---|
 | Keys C, D, E and the black ones between them | left, down, right and up. Below middle C for player 1, from middle C on for player 2 |
 | Key G | pause |
-| Pads 36 to 51 on channel 10, four in a row from the bottom left | the first three of the bottom row are left, down, right, the second one of the row above is up, the fourth is pause. The two rows above that are the same for player 2 |
+| Keys A and B | laser and boost in Rock belt |
+| Pads 36 to 51 on channel 10, four in a row from the bottom left | the first three of the bottom row are left, down, right, the fourth is pause. In the row above the second one is up, the third and fourth are laser and boost in Rock belt. The two rows above that are the same for player 2 |
 | Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | position left and right, position up and down, speed, brightness, colour, size, and the position of player 2 |
 | Pitch wheel | position up and down |
 | Program 1, 2, 3 | the patterns in the order of the page |
@@ -352,7 +358,7 @@ node tests/python.mjs  # every Python example against normal Python, error messa
 node tests/camera.mjs  # from a face or a depth map to the LEDs
 node tests/draw.mjs    # strokes to LEDs, the bodies they become, undo, links
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
-node tests/rocks.mjs   # Rock belt: always a way through, hits, rings, no flicker, colours
+node tests/rocks.mjs   # Rock belt: always a way through, hits, rings, boost, laser, no flicker, colours
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/skins.mjs   # every skin has its files, the address wins, the main colours can be read

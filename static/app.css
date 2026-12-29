@@ -219,7 +219,7 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
 .paused canvas#view { opacity: .7; }
 .paused #say { color: var(--truss); }
 #pad { position: absolute; right: 20px; bottom: 10px; display: grid; gap: 6px; grid-template: 'pause up pour' var(--key) 'left down right' var(--key) / var(--key) var(--key) var(--key); }
-#pad:not([hidden]) ~ #say { right: calc(3 * var(--key) + 52px); bottom: 0; height: var(--row); display: grid; align-content: center; }
+#pad:not([hidden]) ~ #say { right: calc(3 * var(--key) + var(--more, 0px) + 52px); bottom: 0; height: var(--row); display: grid; align-content: center; }
 #pad button { padding: 0; font: 20px sans-serif; color: #fff; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .3); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* the colours of the lights around the head of the snake */
 #pad [data-key=up] { grid-area: up; background: #1a33cc; }
@@ -230,7 +230,11 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
 
 #pad #pour { grid-area: pour; }
 #pad #pause { grid-area: pause; }
-#pad #pause, #pad #pour { background: var(--raised); font: 600 15px var(--font); }
+#pad #laser { grid-area: laser; }
+#pad #boost { grid-area: boost; }
+#pad :is(#pause, #pour, #laser, #boost) { background: var(--raised); font: 600 15px var(--font); }
+.flight { --more: calc(1.7 * var(--key) + 12px); } /* the two more keys, wide and a little apart, for the other thumb */
+.flight #pad { grid-template: 'pause up . . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) calc(.2 * var(--key)) calc(1.5 * var(--key)); }
 #pad button[data-key]:active, .paused #pad #pause[data-key] { background: var(--truss); color: #241d00; }
 /* two players on one device: each has half of the picture, next to each other or, in portrait format, opposite each other */
 .both { --row: 0px; }
@@ -257,12 +261,20 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
   .game main { grid-template-rows: calc(58dvh + var(--row)) auto auto; }
   .pong main { grid-template-rows: calc(52dvh + var(--row)) auto auto; }
   .both main { grid-template-rows: 80dvh auto auto; }
-  .pong .send { position: static; } /* or it would cover the button to look for an opponent */
+  .pong .send, .flight .send { position: static; } /* or it would cover the button to look for an opponent, and the lower keys on a small phone */
   .game canvas#view, .game #labels { inset: 0 0 var(--row); height: calc(100% - var(--row)); }
   .pong canvas#view, .pong #labels { top: 56px; height: calc(100% - var(--row) - 56px); } /* room for the text */
   .both canvas#view { top: 0; height: 100%; }
   #pad { right: auto; left: 50%; transform: translateX(-50%); }
-  #pad:not([hidden]) ~ #say { right: 20px; bottom: auto; top: 62px; height: auto; font-size: 17px; }
+  #pad:not([hidden]) ~ #say { right: 20px; bottom: auto; top: 72px; height: auto; font-size: 17px; }
+}
+@media (max-height: 520px) and (orientation: landscape) { /* Rock belt on a phone held sideways: the picture in the middle and a thumb on each side of it */
+  body.flight { --row: 0px; display: block; height: auto; }
+  .flight main { grid-template-rows: calc(100dvh - 68px) auto auto; }
+  .flight canvas#view, .flight #labels { inset: 0; height: 100%; }
+  .flight #pad { left: 16px; right: 16px; transform: none; grid-template-columns: var(--key) var(--key) var(--key) 1fr calc(1.7 * var(--key)); pointer-events: none; }
+  .flight #pad button { pointer-events: auto; }
+  .flight #pad:not([hidden]) ~ #say { inset: 76px auto auto 16px; width: 200px; height: auto; font-size: 15px; text-align: left; }
 }
 
 dialog { margin: auto; max-width: 480px; padding: 26px; border-radius: var(--round); --fill: var(--panel); box-shadow: 0 0 60px rgb(242 34 255 / .35); color: var(--text); }
