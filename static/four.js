@@ -165,7 +165,7 @@ export function createFour({ board, engine, sending, wish, begin, finish, update
       });
     },
     tell(data) { // every frame of the running game
-      if (!playing) return;
+      if (!playing || host !== Boolean(data.echoes)) return; // the last words of the game before this one
       if (host) { follow(data); for (const { peer, side } of lines.values()) peer.fast({ ...data, echoes: undefined, echo: data.echoes[side] }); }
       else if (!document.hidden) for (const { peer } of lines.values()) peer.fast(data);
     },

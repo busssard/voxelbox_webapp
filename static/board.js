@@ -23,10 +23,9 @@ export function createBoard($, store) {
     $('boardOn').hidden = on; $('boardOff').hidden = !on; $('boardBody').hidden = !on; $('boardSnake').hidden = !now.game;
     put('boardTitle', on && now.game ? `Leaderboard${TITLES[shown]}` : 'Other people');
     $('queue').hidden = !link && !told;
-    const counted = link?.queue(since), real = told?.queue ?? link?.boxQueue(), ready = told || link?.state === 'ready'; // real: from the box, or counted among the visitors of this page
-    const place = told ? now.live && told.position : real === undefined && counted?.place;
-    put('queueCount', ready ? String(real ?? counted.sending) : '?');
-    put('queuePlace', !ready ? 'in the queue, connecting' : real === undefined ? `sending from this page${place ? `, you are number ${place}` : ''}` : place ? `in the queue, you are number ${place}` : 'in the queue');
+    const counted = link?.queue(since), real = told?.queue ?? link?.news()?.rows.length ?? link?.boxQueue(), ready = told || link?.state === 'ready'; // real: from the box, or counted among the visitors of this page
+    put('queueCount', !ready || real === undefined ? '?' : String(Math.max(0, real - 1)));
+    put('queuePlace', !ready ? 'waiting, connecting' : real === undefined ? 'waiting, no news from the box' : real ? 'waiting, 1 on the box' : 'waiting, the box is free');
     if (!link) return;
     const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), looking = link.looking(), four = link.lookingFour();
     put('boardPong', state !== 'ready' || !looking ? '' : `${looking === 1 ? '1 person is' : `${looking} people are`} looking for an opponent in Pong`);
@@ -125,6 +124,7 @@ export function createBoard($, store) {
       told = says;
       if (news) update();
     },
+    news: () => link?.news() ?? null, // the queue of the box from the messenger
     frameSent() { if (Date.now() - checked > 1000) pulse(); }, // timers nearly stop in a hidden tab, sending does not
     report(m) { // from the running game, null when its program was replaced
       if (!m) late = false; else if (late) return;

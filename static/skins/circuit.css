@@ -20,12 +20,11 @@
   .bar:not([hidden]) ~ .send { background: #f1f3f1; padding-top: 14px; }
 
   /* the picture is dark in every skin, so text on it is light */
-  .stage { --text: #f4f5f2; --soft: #c9cdc9; --truss: #ffd56b; --stop: #ff8f86; --hall: #0b0c0e; --line: #dcae48; color: var(--text); background: #0b0c0e; }
-  .stage > button, .stage > #queue { --text: #17191b; --truss: #755200; color: var(--text); }
+  .stage { --text: #f4f5f2; --soft: #c9cdc9; --truss: #ffd56b; --stop: #ff8f86; --hall: #0b0c0e; --field: #0b0c0e; --line: #dcae48; color: var(--text); background: #0b0c0e; }
+  .stage > button, .stage > #queue { --text: #17191b; --field: #fff; --truss: #755200; color: var(--text); }
   .stage > button:focus-visible, #pad button:focus-visible { outline-color: #ffd56b; }
 
-  #air { box-shadow: 0 0 0 3px #0b0c0e; }
-  [data-air=waiting] #air { background: #0b0c0e; }
+  #air, #turn { box-shadow: 0 0 0 3px #0b0c0e; }
 
   /* pads */
   #send:not(.live, :disabled), #duelGo:not(.quiet) { box-shadow: 0 0 0 3px #f1f3f1, 0 0 0 4.5px var(--line); }

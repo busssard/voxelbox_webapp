@@ -21,7 +21,7 @@
   .quiet::after { content: ' ]'; content: ' ]' / ''; }
   .quiet:hover, #patterns button[aria-checked=true] { background: var(--pink); color: var(--ink); box-shadow: none; }
   #patterns button:hover:not([aria-checked=true]) { background: var(--raised); }
-  #send, #duelGo:not(.quiet), #air { box-shadow: none; }
+  #send, #duelGo:not(.quiet), #air, #turn { box-shadow: none; }
   #send.live { background: #e6ffec; color: var(--ink); outline: 1.5px solid var(--pink); outline-offset: 3px; }
   #status::after { content: '\2588'; content: '\2588' / ''; margin-left: 4px; color: var(--pink); }
   #status.bad::after { color: var(--stop); }

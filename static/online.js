@@ -13,6 +13,9 @@ export const BOARDS = {
   rocks: { about: 'voxelbox-rocks', most: 9999 }, // more does not fit into the box as a number
 };
 const LOOK = 'voxelbox-pong', FOUR = 'voxelbox-pong-four', CALL = 'voxelbox-pong-call'; // someone looks for an opponent, or for a game of four, and a sealed message from one player to another
+// What the box says about its queue, passed on all the time by scripts/messenger.mjs. Only entries signed with this key count.
+export const MESSENGER = '0000000000000000000000000000000000000000000000000000000000000000';
+const NEWS = 'voxelbox-box', FRESH = 20; // seconds: how long such news is believed
 const SCORE = 38512; // not in the official registry of kinds; a relay keeps one per player and board, the newest
 const HERE = 27078; // ephemeral, relays pass it on and forget it: whether someone plays, and since when they send to the box
 const SINCE = 1796083200; // December 2026, there was no leaderboard before
@@ -46,12 +49,14 @@ export async function sign(secret, draft) {
   e.sig = etc.bytesToHex(await schnorr.signAsync(etc.hexToBytes(e.id), key));
   return e;
 }
-export const drafts = { // the only four things this page ever sends
+export async function publicKey(secret) { const { etc, schnorr } = await lib(); return etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(secret))); }
+export const drafts = { // the only things this page ever sends, and the messenger's news at the end
   score: (board, name, score, at) => ({ created_at: at, kind: SCORE, tags: [['d', BOARDS[board].about]], content: JSON.stringify({ name: cleanName(name), score }) }),
   here: (playing, sending, at, box) => ({ created_at: at, kind: HERE, tags: [['d', APP]], // sending: when it started, in seconds, or 0. box: length of the real queue, if known
     content: JSON.stringify({ playing, sending: sending && Math.min(at, Math.max(sending, at - LONGEST)), ...(isCount(box) ? { box } : {}) }) }),
   look: (looking, at) => ({ created_at: at, kind: HERE, tags: [['d', LOOK]], content: JSON.stringify({ looking }) }),
   lookFour: (found, at) => ({ created_at: at, kind: HERE, tags: [['d', FOUR]], content: JSON.stringify({ looking: found >= 0, found: Math.max(0, found) }) }), // found: how many are with this player already
+  box: (rows, missing, at, now = Date.now() / 1000) => ({ created_at: at, kind: HERE, tags: [['d', NEWS]], content: JSON.stringify({ now, rows, missing }) }), // rows: [since, active, seconds] for each place
   call: (to, sealed, at) => ({ created_at: at, kind: HERE, tags: [['d', CALL], ['p', to]], content: sealed }),
 };
 
@@ -75,12 +80,12 @@ export async function unseal(secret, from, sealed) { // null if it was not meant
 }
 
 // The meaning of an event, or null if anything about it is wrong.
-export async function readEvent(e, now = seconds()) {
+export async function readEvent(e, now = seconds(), messenger = MESSENGER) {
   if (!e || !isHex(e.id, 64) || !isHex(e.pubkey, 64) || !isHex(e.sig, 128) || !Number.isInteger(e.created_at) || typeof e.content !== 'string') return null;
   if (!Array.isArray(e.tags) || e.tags.length > 9 || !e.tags.every(t => Array.isArray(t) && t.every(v => typeof v === 'string'))) return null;
   const about = e.tags.find(t => t[0] === 'd')?.[1], board = Object.keys(BOARDS).find(b => BOARDS[b].about === about);
   let c, got;
-  if (e.content.length > (about === CALL ? SEALED : 200)) return null;
+  if (e.content.length > (about === CALL ? SEALED : about === NEWS ? 1500 : 200)) return null;
   if (about !== CALL) try { c = JSON.parse(e.content); } catch { return null; }
   if (e.kind === SCORE && board) {
     if (e.created_at < SINCE || e.created_at > now + AHEAD) return null;
@@ -92,6 +97,11 @@ export async function readEvent(e, now = seconds()) {
     if (c.sending !== 0 && !(Number.isInteger(c.sending) && c.sending <= e.created_at && c.sending >= e.created_at - LONGEST)) return null;
     if (c.box !== undefined && !isCount(c.box)) return null;
     got = { player: e.pubkey, playing: c.playing, sending: c.sending, box: c.box, at: e.created_at };
+  } else if (e.kind === HERE && about === NEWS) {
+    const count = n => Number.isInteger(n) && n >= 0 && n < 1e5, row = r => Array.isArray(r) && r.length === 3 && Number.isFinite(r[0]) && [0, 1].includes(r[1]) && count(r[2]);
+    if (e.pubkey !== messenger || !Number.isFinite(c?.now) || Math.abs(c.now - e.created_at) > 5) return null;
+    if (!Array.isArray(c.rows) || c.rows.length > 40 || !c.rows.every(row) || !Array.isArray(c.missing) || !c.missing.every(n => count(n) && n < 20)) return null;
+    got = { news: true, now: c.now, rows: c.rows, missing: c.missing, at: e.created_at };
   } else if (e.kind === HERE && about === LOOK) {
     if (Math.abs(now - e.created_at) > STALE || typeof c?.looking !== 'boolean') return null;
     got = { player: e.pubkey, looking: c.looking, at: e.created_at };
@@ -108,11 +118,27 @@ export async function readEvent(e, now = seconds()) {
   return got;
 }
 
-export function connect({ relays = RELAYS, secret, changed = () => {} }) {
+// News of the box in the form of understand() in server.py. began: when we started to send, in seconds of our own clock (more than one after a
+// new connection). known: when our place appeared, once we have found it. Returns it too.
+export function ownPlace({ rows, missing, age, ahead }, began, known) {
+  let i = known === undefined ? -1 : rows.findIndex(r => Math.abs(r[0] - known) < 0.5);
+  if (i < 0) { // the place that appeared when we began, if there is only one. Once ours is gone, only a new connection can bring a new one
+    began = began.filter(b => known === undefined || b - ahead > known + 2);
+    const near = rows.map((r, k) => [k, Math.min(...began.map(b => { const late = r[0] - (b - ahead); return late > -2 && late < 6 ? Math.abs(late - 0.7) : Infinity; }))]).filter(n => n[1] < Infinity).sort((a, b) => a[1] - b[1]);
+    if (near.length === 1 || (near.length && near[1][1] - near[0][1] > 1.5)) i = near[0][0];
+  }
+  const says = { queue: rows.length, missing };
+  if (i >= 0) Object.assign(says, { position: i + 1, state: rows[i][1] ? 'active' : 'waiting', seconds: Math.max(0, Math.round(rows[i][2] - age)) });
+  return { says, known: i >= 0 ? rows[i][0] : known };
+}
+
+export function connect({ relays = RELAYS, secret, changed = () => {}, messenger = MESSENGER }) {
+  let boxNews = null, ahead = null; // ahead: how far our clock is ahead of the messenger's, in seconds
   const best = Object.fromEntries(Object.keys(BOARDS).map(b => [b, new Map()])), heard = new Map(), lookers = new Map(), seen = new Set(), waiting = new Map();
   const searches = new Set(); // own keys for looking for an opponent, one per search: nobody waits for oneself
   const links = relays.map(url => ({ url, ws: null, ready: false, tried: false, since: 0, retry: 1000, timer: 0, left: 0, at: 0, work: Promise.resolve() }));
-  let closed = false, stamp = 0, mine = '', meeting = null;
+  const own = { secret, stamp: 0 }; // who signs, and the time of the last message in seconds
+  let closed = false, mine = '', meeting = null;
   lib().then(({ etc, schnorr }) => { mine = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(secret))); changed(); });
 
   function open(link) {
@@ -122,7 +148,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     link.left = BURST; link.at = Date.now();
     ws.onopen = () => {
       ws.send(JSON.stringify(['REQ', 'snake', ...Object.values(BOARDS).map(b => ({ kinds: [SCORE], '#d': [b.about], limit: 250 })),
-        { kinds: [HERE], '#d': [APP, LOOK, FOUR], since: seconds() - HEARD, limit: 100 }]));
+        { kinds: [HERE], '#d': [APP, LOOK, FOUR], since: seconds() - HEARD, limit: 100 }, { kinds: [HERE], authors: [messenger], '#d': [NEWS], since: seconds() - 60, limit: 1 }]));
       listen(link);
     };
     ws.onclose = () => drop(link);
@@ -155,7 +181,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     const [type, about, body] = JSON.parse(data);
     if (type === 'EVENT') {
       if (seen.has(body?.id)) return;
-      const live = link.ready, got = await readEvent(body);
+      const live = link.ready, got = await readEvent(body, seconds(), messenger);
       if (!got) return;
       if (seen.size > 5000) seen.clear();
       seen.add(body.id);
@@ -183,6 +209,13 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
       if (same && !searches.has(got.player) && (!got.looking || until > seconds())) meeting?.looks(got.player, got.looking, got.found);
       return true;
     }
+    if (got.news) {
+      if (boxNews && boxNews.now >= got.now) return false;
+      const late = Date.now() / 1000 - got.now;
+      if (live) ahead = ahead === null || late < ahead ? late : ahead + (late - ahead) * 0.02; // the quickest one is the best measure
+      boxNews = got;
+      return true;
+    }
     if (got.board) {
       const list = best[got.board], old = list.get(got.player);
       if (old && (old.score > got.score || (old.score === got.score && old.at >= got.at))) return false;
@@ -199,8 +232,8 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
   const present = () => [...heard.values()].filter(p => p.until > seconds() && p.player !== mine);
   const ranked = board => [...best[board].values()].sort((a, b) => b.score - a.score || a.at - b.at);
 
-  async function send(make, as = secret) {
-    const e = await sign(as, make(stamp = Math.max(seconds(), stamp + 1))); // never two in the same second, the newest one counts
+  async function send(make, by = own, newest = true) { // newest: only the newest one of this kind counts, so never two in the same second
+    const e = await sign(by.secret, make(newest ? by.stamp = Math.max(seconds(), by.stamp + 1) : seconds()));
     const to = links.filter(l => l.ready);
     return { e, to, go: () => to.forEach(l => l.ws?.send(JSON.stringify(['EVENT', e]))) };
   }
@@ -223,14 +256,14 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
     // looks(player, looking) is called when someone else starts, goes on or stops looking, heard(player, message) for a message to oneself.
     // With four: true for a game of four, look(found) tells how many are there already, look(-1) that the search is over.
     async meet({ looks, heard, four = false }) {
-      const { etc, schnorr } = await lib(), own = newSecret(), me = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(own)));
-      const mine = meeting = { me, secret: own, looks, heard, four };
+      const { etc, schnorr } = await lib(), fresh = newSecret(), me = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(fresh)));
+      const mine = meeting = { me, secret: fresh, stamp: 0, looks, heard, four };
       searches.add(me);
       links.forEach(listen);
       return {
         me,
-        look: async on => (await send(at => (four ? drafts.lookFour : drafts.look)(on, at), own)).go(),
-        call: async (to, message) => { const sealed = await seal(own, to, message); (await send(at => drafts.call(to, sealed, at), own)).go(); },
+        look: async on => (await send(at => (four ? drafts.lookFour : drafts.look)(on, at), mine)).go(),
+        call: async (to, message) => { const sealed = await seal(fresh, to, message); (await send(at => drafts.call(to, sealed, at), mine, false)).go(); }, // several in a second, so the time stays right
         leave() {
           if (meeting !== mine) return;
           meeting = null;
@@ -238,6 +271,11 @@ export function connect({ relays = RELAYS, secret, changed = () => {} }) {
         },
       };
     },
+    news() { // the queue of the box from the messenger, or nothing if it is too old
+      const age = boxNews && Date.now() / 1000 - (ahead ?? 0) - boxNews.now;
+      return boxNews && age < FRESH ? { ...boxNews, age, ahead: ahead ?? 0 } : null;
+    },
+    async tellBox(rows, missing) { (await send(at => drafts.box(rows, missing, at))).go(); }, // only for the messenger
     boxQueue() { // the real queue, from the newest sign of life of somebody whose server.py asks the box, or undefined
       const heardAt = p => p.until - HEARD;
       return [...heard.values()].filter(p => p.player !== mine && p.box !== undefined && heardAt(p) > seconds() - TOLD).sort((a, b) => heardAt(b) - heardAt(a))[0]?.box;
