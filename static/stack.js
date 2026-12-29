@@ -11,15 +11,15 @@ const FADE = 0.7, SINK = 12; // seconds until a full layer is gone, LEDs per sec
 const WORTH = [0, 10, 30, 60], MOST = 9999; // points for 1, 2 or 3 layers at once, every piece is 1 more. More does not fit into the box as a number
 const WAIT = 0.25, AGAIN = 0.12; // seconds until a held key repeats, and from then on
 const KINDS = [ // tint, the cube it turns in, and its blocks in there as [x, y, z]. The flat ones come first. tests/stack.mjs checks that colour blind people can tell them apart
-  { tint: [0.1, 0.5, 1], cube: 3, blocks: [[0, 1, 1], [1, 1, 1], [2, 1, 1]] }, // bar
-  { tint: [1, 0.9, 0.1], cube: 2, blocks: [[0, 0, 0], [1, 0, 0], [0, 0, 1]] }, // corner
-  { tint: [1, 0.3, 0], cube: 2, blocks: [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]] }, // square
-  { tint: [0, 0.9, 0.7], cube: 3, blocks: [[0, 1, 1], [1, 1, 1], [2, 1, 1], [2, 1, 2]] }, // L
-  { tint: [0.7, 0.1, 1], cube: 3, blocks: [[0, 1, 1], [1, 1, 1], [2, 1, 1], [1, 1, 2]] }, // T
-  { tint: [0.1, 0.8, 0], cube: 3, blocks: [[0, 1, 1], [1, 1, 1], [1, 1, 2], [2, 1, 2]] }, // step
-  { tint: [1, 0.5, 0.7], cube: 2, blocks: [[0, 1, 0], [1, 1, 0], [0, 1, 1], [0, 0, 0]] }, // tripod
-  { tint: [0.9, 0, 0.2], cube: 2, blocks: [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 0, 0]] }, // screw, and the same in a mirror
-  { tint: [0.9, 0, 0.2], cube: 2, blocks: [[0, 1, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
+  { tint: [0, 0.69, 1], cube: 3, blocks: [[0, 1, 1], [1, 1, 1], [2, 1, 1]] }, // bar
+  { tint: [0.97, 0.79, 0.35], cube: 2, blocks: [[0, 0, 0], [1, 0, 0], [0, 0, 1]] }, // corner
+  { tint: [0.85, 0.39, 0.03], cube: 2, blocks: [[0, 0, 0], [1, 0, 0], [0, 0, 1], [1, 0, 1]] }, // square
+  { tint: [0.03, 1, 0.68], cube: 3, blocks: [[0, 1, 1], [1, 1, 1], [2, 1, 1], [2, 1, 2]] }, // L
+  { tint: [0.54, 0.08, 0.95], cube: 3, blocks: [[0, 1, 1], [1, 1, 1], [2, 1, 1], [1, 1, 2]] }, // T
+  { tint: [0.88, 1, 0.06], cube: 3, blocks: [[0, 1, 1], [1, 1, 1], [1, 1, 2], [2, 1, 2]] }, // step
+  { tint: [1, 0.04, 0.78], cube: 2, blocks: [[0, 1, 0], [1, 1, 0], [0, 1, 1], [0, 0, 0]] }, // tripod
+  { tint: [0.91, 0.03, 0.29], cube: 2, blocks: [[0, 1, 0], [1, 1, 0], [1, 1, 1], [0, 0, 0]] }, // screw, and the same in a mirror
+  { tint: [0.91, 0.03, 0.29], cube: 2, blocks: [[0, 1, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
 ];
 const FLAT = 6, EDGE = [0.5, 0.65, 1], WHITE = [1, 1, 1];
 const clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v)), sign = v => (v > 0) - (v < 0);
@@ -161,6 +161,7 @@ function follow() { // to the place of the knob, one step for each axis and pict
 function touch({ from, to, on, tap, swipe }) {
   if (!on) {
     const mine = grab && !grab.asleep && grab.id === piece?.id && !piece.drops;
+    if (grab?.asleep && (tap || swipe)) wake();
     if (mine && swipe === 'down') { // the swipe itself moves nothing
       if (fits(piece.blocks, grab.x, piece.y, grab.z)) Object.assign(piece, { x: grab.x, z: grab.z });
       drop();
@@ -168,7 +169,7 @@ function touch({ from, to, on, tap, swipe }) {
     grab = null;
     return;
   }
-  if (!grab) { grab = { asleep: wake() }; goal = null; }
+  if (!grab) { grab = { asleep: phase !== 'play', age: 0 }; goal = null; }
   Object.assign(grab, { from, to });
   if (!grab.asleep && piece && grab.id !== piece.id) hold(); // a finger that stays down has the next piece as soon as it moves
 }
@@ -183,18 +184,18 @@ function beside({ from, to, mid }) { // the point of the line of sight that is n
   return from.map((v, i) => v + way[i] * k);
 }
 function drag(dt) {
-  if (grab.asleep || grab.id !== piece?.id) return;
   grab.age += dt;
+  if (grab.asleep && grab.age > 0.25 && (phase === 'demo' || since > 1.5)) { grab.asleep = false; wake(); hold(); } // a game begins with a tap, or with a finger that stays: two fingers only turn the view
+  if (grab.asleep || grab.id !== piece?.id) return;
   if (grab.age < 0.1) return; // it may become a swipe
-  const way = beside(grab).map((v, i) => v - grab.start[i]), along = v => way.reduce((s, w, i) => s + w * v[i], 0), side = along(grab.right), away = along(grab.up) / grab.steep;
-  [side * grab.right[0] + away * grab.ahead[0], side * grab.right[2] + away * grab.ahead[1]].forEach((far, k) => {
-    for (let n = 0; n < SIZE; n++) {
-      const left = far / WIDE - grab.done[k];
-      if (Math.abs(left) < 0.65) return; // more than half a block, so that a finger that trembles does not push it back and forth
-      if (!move(k ? 0 : sign(left), k ? sign(left) : 0)) { grab.done[k] = far / WIDE; return; } // at the wall, so the way back begins at once
-      grab.done[k] += sign(left); grab.moved = true;
-    }
-  });
+  const way = beside(grab).map((v, i) => v - grab.start[i]), along = v => way.reduce((s, w, i) => s + w * v[i], 0), side = along(grab.right), away = along(grab.up) / grab.steep, { done } = grab;
+  const far = [side * grab.right[0] + away * grab.ahead[0], side * grab.right[2] + away * grab.ahead[1]].map(v => v / WIDE); // in blocks, to the right and away
+  for (let n = 0; n < 2 * SIZE; n++) {
+    const left = far.map((v, k) => v - done[k]), k = Math.abs(left[1]) > Math.abs(left[0]) ? 1 : 0, go = sign(left[k]);
+    if (Math.abs(left[k]) < 0.65) return; // more than half a block, so that a finger that trembles does not push it back and forth
+    if (move(k ? 0 : go, k ? go : 0)) { done[k] += go; grab.moved = true; } else done[k] = far[k]; // at the wall, so the way back begins at once
+    if (Math.abs(left[1 - k]) < 0.4) done[1 - k] = far[1 - k]; // a line that is only a little askew is meant to be straight
+  }
 }
 
 // Plays by itself: tries every place in every position and takes the one that leaves the fewest holes. It has the same keys as everybody.
@@ -264,7 +265,7 @@ function drawStack(level) {
     let open = true;
     for (let r = 0; r < y; r++) if (at(x, r, z)) open = false;
     const { tint } = KINDS[b.kind], fade = gone?.rows.includes(y) ? 1 - gone.age / FADE : 1;
-    block(own, x, y, z, (a, r, c, j) => put(a, TOP + r - up, c, tint, level * fade * (open ? 0.65 : 0.4) * (j === TALL - 1 ? 0.7 : 1)));
+    block(own, x, y, z, (a, r, c, j) => put(a, TOP + r - up, c, tint, level * fade * (open ? 0.65 : 0.35) * (j === TALL - 1 ? 0.7 : 1)));
   }));
 }
 function drawPiece() {
@@ -279,8 +280,8 @@ function drawPiece() {
 }
 function frame(t, dt) {
   since += dt;
+  if (grab) drag(dt);
   if (phase !== 'over') {
-    if (grab) drag(dt);
     if (piece) { if (phase === 'demo') pilot(dt); else { repeat(dt); if (goal) follow(); } }
     if (gone || lift) clear(dt); else if (piece) sink(dt);
   }
