@@ -26,7 +26,7 @@ As a), plus `options`. The code reads `options.<id>` whenever it needs it, usual
 * **A field appears only if the code contains `options.` and its id as text.** `const { count } = options` hides it.
 * Give the tile a good small picture with `thumb: { options: { ... } }` if the default looks poor.
 * A setting that needs a fresh start (another number of fireflies) compares the old value with the new one in `frame()`.
-* Things that react to a finger on the box need no panel: define `touch({ from, to, on, tap })`, and `act: 'Food'` in the entry gives a big key. `fishtank` and `bathtub` are the examples, `tests/animals.mjs` is their test.
+* Things that react to a finger on the box need no panel: define `touch({ from, to, on, tap })`, and `act: 'Food'` in the entry gives a big key. `fishtank`, `bathtub` and `cage` are the examples, `tests/animals.mjs` is their test.
 * Test the setting that can go wrong, for example the most and the least of every slider. `tests/fireflies.mjs` is a good example.
 
 ## c) A game with keys, score and leaderboard

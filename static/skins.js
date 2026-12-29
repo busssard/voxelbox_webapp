@@ -6,6 +6,7 @@
     matrix: { name: 'Matrix', world: './skins/matrix.js' },
     win98: { name: 'Windows 98 style', world: './skins/win98.js' },
     circuit: { name: 'Circuit board', world: './skins/circuit.js' },
+    mainframe: { name: 'Mainframe', world: './skins/mainframe.js' },
   };
   const root = document.documentElement;
   const kept = () => { try { return localStorage.getItem('skin'); } catch { return null; } };

@@ -116,6 +116,26 @@ A bathtub on golden feet, with a tap, foam, soap bubbles and one to five rubber 
 
 **How it works.** The water is one height for each of the 20 x 20 columns, and each column is pulled to the middle of its four neighbours. That alone makes waves that run and come back from the walls. What goes down in one place comes up around it, so the amount of water stays the same. The ducks know nothing but the water: it lifts them, its slopes push and tilt them, and a duck that bobs makes waves itself. `static/bathtub.js` has the code, `static/water.js` the water, the fish tank uses it for its surface.
 
+## Tiger and lion
+
+A tiger or a lion lives in the cube, on grass, with a bone and a pool of water. By itself it does one thing after the other: it lies down, falls asleep and wakes up again, walks in circles, walks back and forth, gnaws on the bone and drinks. "What it does" keeps it at one of these.
+
+| What you do | What happens |
+|---|---|
+| Tap on a place | the cat gets up, comes there and looks up. If you keep the finger down and move it, the cat follows |
+| Tap on the bone | it goes there, lies down, holds the bone and gnaws |
+| Tap on the water | it goes to the pool, lowers its head and laps |
+| Drag the bone | the bone goes along, and the cat after it |
+| Arrow keys, W A S D or two knobs of a MIDI controller | move a light on the ground. Space, or the key "Call", calls the cat there. On the bone or the water it eats or drinks |
+
+"Bars of the cage" switches the bars off.
+
+**How it works.** There are no finished pictures of the cat, only a skeleton. The body runs along a way on the ground, made of curves and straight lines that keep the whole cat in the cage. If there is no such way, it takes a few steps backwards first. Each paw that stands stays exactly where it is, and in turn each one is lifted and put down where the body will be: back left, front left, back right, front right, as real cats walk. The legs bend so that they reach the paws, and no bone ever gets longer. All heights and angles swing softly to where they should be, so every change is a movement, also when something new comes in the middle of another movement. It lies down with the back first and gets up with the front first. Then the skeleton gets its thickness and its coat.
+
+**How 20 LEDs become a tiger.** Black is empty air here, so the stripes are gaps, one LED wide, with two LEDs of orange between them, and the white belly holds them together. The body is dim inside, or the light from behind would fill the gaps. The lion has its mane and the tuft on its tail. From the side both are easy to recognise. From the front or from above the tiger is only an orange cat, because its stripes lie behind each other there.
+
+The code is in `static/cage.js`. A new animal is a new coat: `COAT`, `BELLY`, and how thick the parts are in `draw()`.
+
 ## Sandbox
 
 **Pouring.** Choose a material and hold the mouse or a finger on the box. What falls comes down from the top onto the place you point at, on the floor or on whatever lies there. Fire, steam and smoke start right at that place, because they rise. The coloured patch on top and the white light below show where it goes. As long as you hold still, the place stays the same, also when the pile grows. To turn the view, drag beside the box, or use two fingers. The box itself shows the same picture.

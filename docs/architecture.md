@@ -170,7 +170,7 @@ Both stop when another tile is chosen.
 | `app.js` | the page: tiles, settings, keys, sending, queue |
 | `engine.js` | the worker that calculates and sends every frame |
 | `patterns.js` | the list of all presets, most with their code |
-| `fireflies.js`, `rocks.js`, `dodge.js`, `fishtank.js`, `bathtub.js` | the code of Fireflies, Spaceship (`rocks`), Block dodge, Fish tank and Rubber ducks. `water.js` is the water surface that the last two share |
+| `fireflies.js`, `rocks.js`, `dodge.js`, `fishtank.js`, `bathtub.js`, `cage.js` | the code of Fireflies, Spaceship (`rocks`), Block dodge, Fish tank, Rubber ducks, and Tiger and lion. `water.js` is the water surface that Fish tank and Rubber ducks share |
 | `examples.js` | Python examples and answers |
 | `view.js` | draws the box, turns and zooms, finds what a pointer meets (`ray()`) |
 | `landscape.js` | the world of the skin Eighties |
@@ -198,6 +198,7 @@ Both stop when another tile is chosen.
 | `learn.html`, `learn.js`, `learn.css`, `learn/` | the learning page and its pictures |
 | `samples/`, `fonts/`, `logo.svg` | sample models, fonts, logo |
 | **`scripts/messenger.mjs`** | passes the queue on, see above |
+| `update.js`, `scripts/version.mjs` | the public page looks for a newer version of itself: `version.json` (written when it is published) has a checksum of every file, what changed is loaded again, then the page starts once more if nobody has touched it yet |
 | `scripts/get-camera-files.mjs` | downloads the camera models into `static/camera/`, which is not in the repo |
 | `scripts/pulsating_sphere.py`, `scripts/tesseract.py` | send to the box without the page. The second one is also the reference for the preset in `tests/test.mjs` |
 | **`tests/`** | see [tests.md](tests.md). `box.mjs`, `websocket.mjs` and `relay.mjs` are fakes that the tests use |
