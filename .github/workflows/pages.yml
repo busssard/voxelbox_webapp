@@ -10,7 +10,26 @@ permissions:
 concurrency:
   group: pages
 jobs:
+  test: # three machines at the same time, because everybody waits for it. The first two run what measures times, one after the other
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        part: [pictures, sending, others]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: matrix.part == 'pictures'
+        run: node tests/test.mjs && node tests/fireflies.mjs
+      - if: matrix.part == 'sending'
+        run: node tests/send.mjs && python3 -B tests/test_status.py
+      - name: all other tests, four at a time # a new file in tests/ runs by itself. Left out are helpers and those above
+        if: matrix.part == 'others'
+        run: |
+          ls tests/*.mjs | xargs -n 1 basename -s .mjs | grep -vxE 'relay|box|websocket|test|send|fireflies' | xargs -P 4 -I{} sh -c 'if node tests/{}.mjs > {}.log 2>&1; then echo "{}: $(tail -1 {}.log)"; else cat {}.log; echo "{} FAILED"; exit 1; fi'
   publish:
+    needs: test
     if: ${{ !github.event.repository.private }} # Pages needs a public repo
     runs-on: ubuntu-latest
     environment:
@@ -21,14 +40,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # these four measure times, so they run alone
-      - run: node tests/test.mjs
-      - run: node tests/send.mjs
-      - run: node tests/fireflies.mjs
-      - run: python3 -B tests/test_status.py
-      - name: all other tests, four at a time # a new file in tests/ runs by itself. Left out are helpers and those above
-        run: |
-          ls tests/*.mjs | xargs -n 1 basename -s .mjs | grep -vxE 'relay|box|websocket|test|send|fireflies' | xargs -P 4 -I{} sh -c 'if node tests/{}.mjs > {}.log 2>&1; then echo "{}: $(tail -1 {}.log)"; else cat {}.log; echo "{} FAILED"; exit 1; fi'
       - run: node scripts/get-camera-files.mjs # models and runtimes of the camera, checked against their checksums
       - run: cp server.py static/
       - uses: actions/configure-pages@v5

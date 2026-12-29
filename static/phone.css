@@ -25,7 +25,7 @@
 
   /* first the controls of the tile that runs, then all tiles, then what is rarely needed. app.js puts them into this order */
   aside { flex: 1; padding: 10px 12px 20px; gap: 16px; overflow: visible; border: 0; background: none; }
-  #patterns { scroll-margin-top: calc(var(--stage) + 10px); }
+  #patterns { scroll-margin-top: calc(var(--stage) + 10px); gap: 6px; }
   #patterns [role=group], body.coding #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px 4px; }
   #patterns button { flex-direction: column; gap: 4px; padding: 6px 1px 4px; text-align: center; font-size: 13px; }
   #skinRow, #privacy { margin: 0; }

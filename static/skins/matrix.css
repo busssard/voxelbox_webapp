@@ -27,6 +27,8 @@
   #status.bad::after { color: var(--stop); }
 
   #patterns canvas { outline: 1px solid var(--line); }
+  #patterns summary { background: none; border: 1px solid var(--line); }
+  #patterns summary:hover { background: var(--raised); }
   #patterns [data-id=model] canvas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52' fill='none' stroke='%234be07e' stroke-width='2'%3E%3Cpath d='M8 18h26v26H8zM18 8h26v26M8 18L18 8M34 18L44 8M34 44l10-10'/%3E%3C/svg%3E"); }
   #patterns [data-id=script] canvas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52'%3E%3Cpath d='M10 14h4v4h4v4h4v4h-4v4h-4v4h-4v-4h4v-4h4v-4h-4v-4h-4zM26 34h14v4H26z' fill='%234be07e'/%3E%3C/svg%3E"); }
 

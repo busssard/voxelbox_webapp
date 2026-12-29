@@ -64,8 +64,13 @@
   h1 img { filter: brightness(0) invert(1) drop-shadow(2px 2px 0 #004848); }
   #skinRow { color: #fff; margin: -4px 0 0; }
   #patterns { gap: 6px; }
+  #patterns summary { padding: 5px 8px; background: #c0c0c0; box-shadow: var(--out); }
+  #patterns summary::before { border-color: #000; }
+  #patterns summary:hover { background: #d0d0d0; }
+  #patterns [open] > summary { box-shadow: var(--in); }
+  #patterns summary span, #patterns .now > summary span { color: #000; font-size: 16px; }
   #patterns [role=group] { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 0 4px; }
-  #patterns h2 { width: auto; padding: 0 4px; border-bottom: 1px solid #fff; background: none; color: #fff; font-size: 16px; }
+  #patterns h2 { background: none; color: #000; font-size: 16px; }
   #patterns button { flex-direction: column; gap: 4px; padding: 4px 2px; text-align: center; color: #fff; }
   #patterns button:hover:not([aria-checked=true]) { background: none; }
   #patterns button[aria-checked=true] { background: #000080; border: 1.5px dotted #ff0; box-shadow: none; }

@@ -32,6 +32,8 @@
   #send.live { background: radial-gradient(circle at 15px 50%, #57f08a 4px, transparent 4.8px) var(--chip); color: #fff; box-shadow: none; }
 
   #patterns canvas { background-color: var(--chip); }
+  #patterns summary { background: var(--box-over); }
+  #patterns summary:hover { background: #dfe2dc; }
 
   /* chosen: a chip with pins above and below */
   #patterns button { border: 0 solid transparent; border-width: 5px 1.5px; padding: 1px 6px; }
