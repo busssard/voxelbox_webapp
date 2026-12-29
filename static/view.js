@@ -229,19 +229,19 @@ export function createView(canvas, labels) {
       drawLines(LINES);
       dirty = true;
     },
-    frontView() { Object.assign(cam, { clear: false }, home); dirty = true; grip?.turned(); },
+    frontView() { Object.assign(cam, { clear: false, wide: undefined }, home); dirty = true; grip?.turned(); },
     // two places to look from, or nothing for one picture again. drag(0 or 1) when a finger or the mouse comes down on a half, and
     // drag(0 or 1, x, y) when it moves, as this player sees it, 1 is the whole way of a paddle
     split(places, drag) { split = places && { places, drag }; touches.clear(); dirty = true; },
     grip(next) { letGo(true); grip = next; },
     // the line from the eye through a point of the screen, or through the middle, in the numbers of the box: x, y down, z to the back
     ray(clientX, clientY) {
-      const r = canvas.getBoundingClientRect(), aspect = r.width / r.height, t = Math.tan(FOV / 2), d = cam.dist * Math.max(1, 1.25 / aspect);
+      const r = canvas.getBoundingClientRect(), aspect = r.width / r.height, t = Math.tan(FOV / 2), d = cam.dist * Math.max(1, (cam.wide ?? 1.25) / aspect);
       const X = clientX === undefined ? 0 : ((clientX - r.left) / r.width * 2 - 1) * t * aspect, Y = clientY === undefined ? 0 : (1 - (clientY - r.top) / r.height * 2) * t;
       const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
       const to = [cy * X - sy * sp * Y - sy * cp, cp * Y - sp, -sy * X - cy * sp * Y - cy * cp], far = Math.hypot(...to);
       return { from: [9.5 + sy * cp * d, 9.5 - sp * d, 9.5 - cy * cp * d], way: [to[0] / far, -to[1] / far, -to[2] / far] };
     },
-    lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist, clear: without the tower in front
+    lookFrom(place) { home = place ?? front; this.frontView(); }, // another place to start from and come back to: yaw, pitch and dist, clear: without the tower in front, wide: less than 1.25 is closer on narrow screens
   };
 }

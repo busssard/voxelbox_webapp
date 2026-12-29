@@ -30,7 +30,7 @@ const LEVELS = [
 ];
 
 const light = new Float32Array(24000), pad = { x: 9.5, y: 9.5, half: HALF };
-let phase, level, bricks, balls, gifts, dust, lives, points, pace, since, waiting, wide, place, grab, goal; // phase: demo, play or over. waiting: how long the ball has been lying on the paddle, or null. place: where a finger or a knob wants the paddle
+let phase, level, bricks, balls, gifts, dust, lives, points, pace, since, waiting, wide, place, grab, goal, quiet = 0; // quiet: seconds until the points may replace the last message. phase: demo, play or over. waiting: how long the ball has been lying on the paddle, or null. place: where a finger or a knob wants the paddle
 let held = {};
 
 function start(play, at = 0) {
@@ -44,7 +44,7 @@ function open(n) { // the next level
   rest();
 }
 const name = () => 'Level ' + (level + 1) + ', ' + LEVELS[level % LEVELS.length][0];
-const tellPlayer = text => { if (phase === 'play') say(text); };
+const tellPlayer = (text, long = 3) => { if (phase === 'play') { say(text); quiet = long; } };
 function rest() { balls = []; gifts = []; waiting = 0; }
 const ready = () => waiting !== null && bricks.every(b => b.age > 0);
 function launch() { // from the paddle to a brick
@@ -118,6 +118,7 @@ function smash(b, ball) {
   bricks.splice(bricks.indexOf(b), 1);
   ball.idle = 0; ball.row = Math.min(5, ball.row + 1);
   if (phase === 'play') score(points = Math.min(MOST, points + 10 * ball.row));
+  if (quiet <= 0) tellPlayer(name() + ', ' + points + ' points', 0);
   dust.push({ ...b, left: 0.3 });
   const at = b.at.map((v, i) => v + (b.size[i] - 1) / 2);
   for (let i = 0; i < 8; i++) dust.push({ spark: at.map((v, k) => v + (Math.random() - 0.5) * b.size[k]), v: [0, 1, 2].map(k => (Math.random() - (k === 2 ? 0.7 : 0.5)) * 14), c: b.c, left: 0.3 + Math.random() * 0.4 });
@@ -125,6 +126,7 @@ function smash(b, ball) {
 }
 function play(dt) { // the rules
   for (const b of bricks) b.age += dt;
+  quiet -= dt;
   wide = Math.max(0, wide - dt); pad.half = wide ? WIDER : HALF; move(0, 0);
   if (waiting !== null) {
     waiting += dt;
@@ -164,7 +166,7 @@ function take(what) { // an extra that the paddle has caught
 
 // steering
 const begins = () => phase === 'demo' || (phase === 'over' && since > 1.5);
-function begin() { start(true); say(name() + '. The arrow keys move the paddle, Space starts the ball.'); }
+function begin() { start(true); tellPlayer(name() + '. The arrow keys move the paddle, Space starts the ball.', 5); }
 function key(name) {
   const fresh = !held[name];
   held[name] = true;
@@ -251,7 +253,7 @@ function drawPaddle() { // a frame, so that everything behind it can be seen
   if (waiting !== null) sphere([pad.x, pad.y, NEAR], BALL, 1);
 }
 function drawSpot({ x, y, time }) { // four corners that close in
-  const far = 1 + time / WARN * 4, shine = 1 - 0.5 * time / WARN;
+  const far = 1 + time / WARN * 4, shine = 1 - 0.35 * time / WARN;
   for (const a of [-1, 1]) for (const b of [-1, 1]) {
     const i = Math.round(x + a * far), j = Math.round(y + b * far);
     put(i, j, PAD, SPOT, shine); put(i - a, j, PAD, SPOT, shine); put(i, j - b, PAD, SPOT, shine);

@@ -38,7 +38,7 @@ A checkbox with the id `rainbow` hides the colour picker while it is ticked. `th
 | `code` | the program as text. Without it the engine needs a program of its own, as for Camera, Microphone, Draw and 3D models |
 | `options` | own settings, see above |
 | `thumb` | how the small picture is made: `options` for it, `still: true` for the first frame, `code` for a version of the code only for the picture |
-| `view` | where one looks from: `{ yaw, pitch, dist }`, the first two in radians. Left out it is `{ yaw: 0.32, pitch: 0.16, dist: 45 }` |
+| `view` | where one looks from: `{ yaw, pitch, dist }`, the first two in radians. Left out it is `{ yaw: 0.32, pitch: 0.16, dist: 45 }`. `wide` (1.25 if left out) says from which shape of the picture on the eye steps back on narrow screens: with 1.05 the box is larger on a phone held upright |
 | `game: true` | no speed slider, the game sets its own speed. A game with a leaderboard also needs [two more places](howto-applet.md#c-a-game-with-keys-score-and-leaderboard) |
 | `act: 'Food'` | a big key with this name below the picture. It sends `key('space')`, and so do the Space bar and the laser button of a MIDI device |
 | `drag: true` | with `touch()`: a finger steers from the first moment and anywhere on the picture, see above |

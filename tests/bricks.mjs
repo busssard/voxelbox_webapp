@@ -110,6 +110,7 @@ const { R, NEAR, EDGE, BACK, SLOW, FAST, FASTER, LEVELS, HALF, WIDER, HELP, WARN
   for (let i = 0; i < 7; i++) { const { points } = rows.now; rows.smash(rows.now.bricks[0], ball); got.push(rows.now.points - points); }
   rows.leave(ball, 0, 0); const { points } = rows.now; rows.smash(rows.now.bricks[0], ball); got.push(rows.now.points - points);
   check('points: 10, 20, 30, 40, 50 in one flight, then 10 again after the paddle', got.join() === '10,20,30,40,50,50,50,10', got.join(', '));
+  check('the line below the picture tells the points', rows.said.at(-1) === `Level 1, the wall, ${rows.now.points} points`, rows.said.at(-1));
   rows.set('points', rows.MOST - 5); rows.smash(rows.now.bricks[0], ball);
   check('never more points than fit into the box, and the leaderboard takes them', rows.now.points === 9999 && BOARDS.bricks.most === rows.MOST && BOARDS.bricks.about === 'voxelbox-bricks');
 
@@ -151,7 +152,7 @@ const { R, NEAR, EDGE, BACK, SLOW, FAST, FASTER, LEVELS, HALF, WIDER, HELP, WARN
 
   const all = make(BLIND); all.start(true); let most = 0;
   for (let t = 0; t < 1200 && all.now.level < 9; t += DT) { if (all.now.waiting > 1.7) all.launch(); follow(all); all.frame(t, DT); most = t; }
-  check('the levels follow each other, after the last one the first comes again', all.now.level === 9 && all.said.filter(s => /^Level \d/.test(s)).length === 9 && all.said.at(-1).includes(LEVELS[1][0]), `ten levels in ${Math.round(most)} s, ${all.now.points} points. ${all.said.at(-1)}`);
+  check('the levels follow each other, after the last one the first comes again', all.now.level === 9 && all.said.filter(s => /^Level \d+, the \w+\. /.test(s)).length === 9 && all.said.at(-1).includes(LEVELS[1][0]), `ten levels in ${Math.round(most)} s, ${all.now.points} points. ${all.said.at(-1)}`);
 }
 
 // 5. The corners that show where the ball will arrive, and whether one can get there
