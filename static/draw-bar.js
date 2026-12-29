@@ -1,5 +1,5 @@
 // The drawing area below the picture: finger, pen and mouse, tools, undo, the shelf and links. draw.js knows the strokes, draw-body.js makes them light up in the box.
-import { N, NONE, depths, led, SIZES, LINK, SPIN, THICK, FINE, OUT, toPoint, simplify, curve, paint, sheetOf, across, makeHistory, pack, unpack, forLink } from './draw.js';
+import { N, NONE, depths, led, SIZES, LINK, SPIN, THICK, toPoint, simplify, curve, paint, sheetOf, across, makeHistory, pack, unpack, forLink } from './draw.js';
 
 const HOME = 'https://busssard.github.io/voxelbox_webapp/'; // a link to 127.0.0.1 would not help anybody else
 const TINTS = { Red: '#ff2412', Orange: '#ff7a00', Yellow: '#ffd000', Green: '#22e03c', Turquoise: '#00e0d0', Blue: '#2a5cff', Violet: '#9a30ff', Pink: '#ff3296', White: '#fff0dc' };
@@ -24,7 +24,7 @@ const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 const button = (id, name, tip = name) => `<button id="${id}" aria-label="${name}" title="${tip}">${icon(id.slice(4).toLowerCase())}</button>`;
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
-export function createDraw($, { store, send, say, view }) {
+export function createDraw($, { store, send: post, say, view }) {
   const area = $('drawer');
   area.innerHTML = `
     <div id="drawWay" class="choice" role="radiogroup" aria-label="What the drawing becomes">${Object.entries(MODES).map(([id, name]) => `<button role="radio" data-way="${id}">${name}</button>`).join('')}</div>
@@ -54,13 +54,15 @@ export function createDraw($, { store, send, say, view }) {
   // the first two ways share one drawing, the painting in space is another one
   const sheets = Object.fromEntries(['turn', 'space'].map(id => {
     const old = unpack(saved[id]), drawing = old && (old.look.way === 'space') === (id === 'space') ? old : null;
-    return [id, { history: makeHistory(drawing ?? unpack({ turn: EXAMPLES.butterfly, space: EXAMPLES.tree }[id]) ?? blank(id)), sample: !drawing }]; // sample: the first stroke replaces it
+    const first = drawing ?? unpack({ turn: EXAMPLES.butterfly, space: EXAMPLES.tree }[id]) ?? blank(id);
+    return [id, { history: makeHistory(first), example: drawing ? null : first.strokes }]; // the first stroke replaces the example
   }));
+  const send = m => { if (active) post(m); }, sample = d => d.history.now.strokes === d.example; // another preset must not hear about drawings
   let doc = sheets[saved.now === 'space' ? 'space' : 'turn'], active = false, picture, line = null, dirty = true, back = 0;
 
   const look = () => doc.history.now.look, strokes = () => doc.history.now.strokes;
   const save = () => {
-    const text = Object.fromEntries(Object.entries(sheets).filter(([, d]) => !d.sample).map(([id, d]) => [id, pack(d.history.now)]));
+    const text = Object.fromEntries(Object.entries(sheets).filter(([, d]) => !sample(d)).map(([id, d]) => [id, pack(d.history.now)]));
     try { store.set('draw', { ...text, now: doc === sheets.space ? 'space' : 'turn' }); } catch { tell('The storage of this browser is full, so this drawing is not remembered.'); }
   };
   function tell(text) { say(text); clearTimeout(back); back = setTimeout(() => active && say(''), 6000); }
@@ -75,7 +77,7 @@ export function createDraw($, { store, send, say, view }) {
     showTools(); showTile(); save();
     dirty = true;
   }
-  function change(strokes, now) { doc.history.change(strokes); doc.sample = false; refresh(now); }
+  function change(strokes, now) { doc.history.change(strokes); refresh(now); }
   const undo = () => { if (!line && doc.history.undo()) refresh(); }, redo = () => { if (!line && doc.history.redo()) refresh(); };
   function setLook(news) { doc.history.look(news); send({ look: look(), ...('thick' in news && inSpace() && { sheet: glass() }) }); showTools(); save(); }
 
@@ -93,8 +95,9 @@ export function createDraw($, { store, send, say, view }) {
   function begin(id, at) {
     const stroke = { tool: tool.name, size: tool.size, mirror: tool.mirror, ...(inSpace() && place()), points: [toPoint(...at)] };
     if (tool.name !== 'eraser') stroke.colour = tool.colour;
-    line = { id, stroke, base: doc.sample ? paint([]) : picture };
-    send({ ...(doc.sample && { keep: 0, cells: [], colours: [] }), sheet: glass() });
+    const anew = sample(doc) && tool.name === 'brush'; // fill and eraser work on the example itself
+    line = { id, stroke, anew, base: anew ? paint([]) : picture };
+    send({ ...(anew && { keep: 0, cells: [], colours: [] }), sheet: glass() });
     live();
   }
   function go(places) {
@@ -118,10 +121,10 @@ export function createDraw($, { store, send, say, view }) {
   const finish = keep => {
     if (!line) return;
     if (line.fresh && keep) live();
-    const { done, now, base } = line, changed = now.cells.length > base.cells.length;
+    const { done, now, base, anew } = line, changed = now.cells.length > base.cells.length;
     line = null;
     send({ held: false });
-    if (keep && changed) change([...(doc.sample ? [] : strokes()), done], now);
+    if (keep && changed) change([...(anew ? [] : strokes()), done], now);
     else { refresh(); if (keep && done.tool === 'fill') tell('This shape is open somewhere, so nothing was filled. Close the gap and try again.'); }
   };
   pad.onpointerup = e => { if (line?.id === e.pointerId) finish(true); };
@@ -234,7 +237,7 @@ export function createDraw($, { store, send, say, view }) {
     view()?.lookFrom(PLACES[inSpace() ? tool.side : 0][3]);
     view()?.grip(inSpace() ? grip : null);
     if (!inSpace()) $('view').style.cursor = '';
-    else if (doc.sample) tell('You can also paint straight on the glass frame here.');
+    else if (sample(doc)) tell('You can also paint straight on the glass frame here.');
   }
   const check = (list, is) => { for (const b of list) b.setAttribute('aria-checked', is(b)); };
   function showTools() {
@@ -247,8 +250,8 @@ export function createDraw($, { store, send, say, view }) {
     check($('drawTools').querySelectorAll('[data-size]'), b => +b.dataset.size === tool.size);
     for (const name of ['brush', 'eraser', 'fill']) { const b = $('draw' + name[0].toUpperCase() + name.slice(1)); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', tool.name === name); }
     $('drawMirror').setAttribute('aria-pressed', tool.mirror);
-    $('drawUndo').disabled = !doc.history.canUndo; $('drawRedo').disabled = !doc.history.canRedo; $('drawClear').disabled = !strokes().length || doc.sample;
-    $('drawHint').textContent = !strokes().length || doc.sample ? START[l.way] : '';
+    $('drawUndo').disabled = !doc.history.canUndo; $('drawRedo').disabled = !doc.history.canRedo; $('drawClear').disabled = !strokes().length;
+    $('drawHint').textContent = !strokes().length || sample(doc) ? START[l.way] : '';
     $('drawSpin').value = l.spin; $('drawSpinOut').value = l.spin || 'still';
     $('drawThick').value = l.thick; $('drawThickOut').value = `${l.thick} LED${l.thick > 1 ? 's' : ''}`;
     $('drawPuff').checked = l.puff; $('drawAgain').checked = l.again;
@@ -300,7 +303,6 @@ export function createDraw($, { store, send, say, view }) {
   function open(drawing) { // from the shelf or a link. The drawing before comes back with Undo
     doc = sheets[drawing.look.way === 'space' ? 'space' : 'turn'];
     doc.history.open(drawing);
-    doc.sample = false;
     refresh();
     if (active) lookAt();
   }
@@ -308,7 +310,7 @@ export function createDraw($, { store, send, say, view }) {
   function showShelf() {
     const list = kept(), now = pack(doc.history.now), mine = list.includes(now);
     $('drawKeep').textContent = mine ? 'Take off the shelf' : 'Put on the shelf';
-    $('drawKeep').disabled = !strokes().length || (doc.sample && !mine);
+    $('drawKeep').disabled = !strokes().length || (sample(doc) && !mine);
     $('drawShare').disabled = !strokes().length;
     const press = () => { for (const b of $('drawKept').children) b.setAttribute('aria-pressed', b.dataset.text === now); };
     if (shown === list.join() && $('drawKept').children.length) return press(); // the small pictures are drawn only when the shelf changes
@@ -346,7 +348,7 @@ export function createDraw($, { store, send, say, view }) {
     const drawing = text.length <= LINK ? unpack(text) : null;
     if (!drawing) { tell('This link does not hold a drawing that can be read.'); return true; }
     const id = drawing.look.way === 'space' ? 'space' : 'turn', own = pack(sheets[id].history.now);
-    if (!sheets[id].sample && sheets[id].history.now.strokes.length && !kept().includes(own)) try { store.set('draw:shelf', [own, ...kept()]); } catch { /* Undo still brings it back */ }
+    if (!sample(sheets[id]) && sheets[id].history.now.strokes.length && !kept().includes(own)) try { store.set('draw:shelf', [own, ...kept()]); } catch { /* Undo still brings it back */ }
     open(drawing);
     return true;
   }
@@ -358,12 +360,13 @@ export function createDraw($, { store, send, say, view }) {
     show(on) {
       area.hidden = !on;
       document.body.classList.toggle('drawing', on);
-      if (on) refresh(); // the worker has just begun a new program
-      if (on === active) return;
+      const was = active;
       active = on;
-      showTools();
-      if (on) lookAt(); else { finish(false); view()?.grip(null); $('view').style.cursor = ''; }
+      if (on) refresh(); // the worker has just begun a new program
+      if (on === was) return;
       clearTimeout(back);
+      if (on) lookAt(); else { finish(true); view()?.grip(null); $('view').style.cursor = ''; }
+      document.body.classList.toggle('inspace', on && inSpace());
       if (on) { draw(); window.scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' }); } // on a phone the tiles are far below
     },
   };
