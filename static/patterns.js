@@ -2,6 +2,7 @@ import { EXAMPLES } from './examples.js';
 import { JS_EXAMPLES } from './javascript.js';
 import { ROCKS } from './rocks.js';
 import { DODGE } from './dodge.js';
+import { BRICKS } from './bricks.js';
 import { STACK } from './stack.js';
 import { FIREFLIES } from './fireflies.js';
 import { FISHTANK } from './fishtank.js';
@@ -372,6 +373,7 @@ function paddle(at) { // a bright frame, so the ball stays visible through the o
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
   { id: 'rocks', name: 'Spaceship', group: 'Games', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
+  { id: 'bricks', name: 'Brick breaker', group: 'Games', game: true, act: 'Start', drag: true, view: { yaw: 0.2, pitch: 0.16, dist: 37.5 }, code: BRICKS },
   { id: 'dodge', name: 'Block dodge', group: 'Games', game: true, view: { yaw: 0.08, pitch: 0.42, dist: 43 }, options: [{ id: 'flat', label: 'Only to the left and right, for small rooms', default: false }], code: DODGE },
   { id: 'stack', name: 'Block stacker', group: 'Games', game: true, act: 'Drop', turns: true, view: { yaw: 0.2, pitch: 0.55, dist: 45 }, code: STACK },
   { id: 'camera', name: 'Camera', group: 'Interactive' },

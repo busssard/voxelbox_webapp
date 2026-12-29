@@ -238,7 +238,7 @@ function choose(restart) {
   motion.choose(p.id === 'rocks');
   if (live) pong.sends(true); // the new program does not know yet
   if (pours) sandbox.sync(true);
-  if (touches) finger.show(true);
+  if (touches) finger.show(true, Boolean(p.drag));
 }
 
 // games

@@ -79,7 +79,7 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   check('the queue of the box is read from 0 to 200, and nothing else is sent', String(told) === '0,200,,,', String(told));
   const read = []; for (const [name, e] of Object.entries(wrong)) if (await readEvent(e).catch(() => 'threw') !== null) read.push(name);
   const at = {}; for (const board of Object.keys(BOARDS)) for (const more of [0, 1]) at[board + more] = (await readEvent(await sign(ann, drafts.score(board, 'Ann', BOARDS[board].most + more, t))))?.board;
-  check('every board has its own highest score', Object.keys(BOARDS).every(b => at[b + 0] === b && !at[b + 1]) && new Set(Object.values(BOARDS).map(b => b.about)).size === 4, Object.entries(BOARDS).map(([b, { about, most }]) => `${b}: ${about}, up to ${most}`).join('; '));
+  check('every board has its own highest score', Object.keys(BOARDS).every(b => at[b + 0] === b && !at[b + 1]) && new Set(Object.values(BOARDS).map(b => b.about)).size === Object.keys(BOARDS).length, Object.entries(BOARDS).map(([b, { about, most }]) => `${b}: ${about}, up to ${most}`).join('; '));
   check('refuses wrong events', !read.length, read.length ? 'accepted: ' + read.join(', ') : Object.keys(wrong).join(', '));
   check('names', cleanName('  Ann \n Lee ') === 'Ann Lee' && cleanName('<b>Ann</b>') === 'bAnn/b' && cleanName('🐍'.repeat(20)) === '🐍'.repeat(16) && cleanName('a' + '\u0301'.repeat(30)).length < 4 && cleanName('\u200b\u202e') === '');
   const signs = ['a', 'é', 'e\u0301', '\u0301', '\u0327', ' ', '\n', '<', '\u200d', '🐍', '\ud800', '한', '\u1100', '\u1161', '蛇', '\u0338', '\u3000'];
