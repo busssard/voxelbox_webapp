@@ -7,6 +7,7 @@ import { FIREFLIES } from './fireflies.js';
 import { FISHTANK } from './fishtank.js';
 import { BATHTUB } from './bathtub.js';
 import { CAGE } from './cage.js';
+import { LINE } from './line.js';
 
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
@@ -753,6 +754,13 @@ function voxel(x, y, z) {
   const i = (x + y * 20 + z * 400) * 3;
   if (now[i] + now[i + 1] + now[i + 2] > 0.02) return [now[i], now[i + 1], now[i + 2]];
 }` },
+  { id: 'line', name: 'One line', group: 'Geometry', view: { yaw: 0.26, pitch: 0.14, dist: 44 }, options: [
+    { id: 'kind', type: 'choice', label: 'Pattern', choices: [['all', 'All in turn'], ['hilbert', 'Hilbert curve'], ['large', 'Hilbert curve, large'], ['spiral', 'Spiral'], ['koch', 'Koch snowflake'], ['sierpinski', 'Sierpinski triangle'], ['wool', 'Ball of wool'], ['knot', 'Trefoil knot'], ['zigzag', 'Zigzag'], ['walk', 'Random walk']], default: 'all' },
+    { id: 'paint', type: 'choice', label: 'Colours', choices: [['rainbow', 'Rainbow along the line'], ['one', 'One colour'], ['two', 'From one colour to another']], default: 'rainbow' },
+    { id: 'tint', type: 'colour', label: 'Colour', default: '#33aaff', needs: { paint: ['one', 'two'] } },
+    { id: 'tint2', type: 'colour', label: 'Second colour', default: '#ff4000', needs: { paint: ['two'] } },
+    { id: 'long', type: 'slider', label: 'Length of the line', min: 5, max: 100, step: 5, unit: '%', names: { 100: 'the whole way' }, default: 100 },
+  ], code: LINE },
   { id: 'model', name: '3D model or scan', group: 'Geometry' },
   { id: 'text', name: 'Text', group: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'all', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },

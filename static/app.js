@@ -510,6 +510,7 @@ function watchPace(ms) {
 
 // settings
 function showOptions(p, code) { // the pattern's own settings, as far as its code uses them
+  const rows = [], fit = () => { for (const [{ needs }, row] of rows) row.hidden = Object.entries(needs ?? {}).some(([id, values]) => !values.includes(optionsOf(p)[id])); }; // needs: only together with some choice of another setting
   $('options').replaceChildren(...(p.options ?? []).filter(o => !p.code || code.includes('options.' + o.id)).map(o => {
     const label = document.createElement('label'), field = document.createElement(o.type === 'choice' ? 'select' : 'input');
     const value = o.type ? 'value' : 'checked'; // without a type it is a checkbox
@@ -525,13 +526,16 @@ function showOptions(p, code) { // the pattern's own settings, as far as its cod
       tell();
       settings.options[p.id] = { ...settings.options[p.id], [o.id]: out ? +field.value : field[value] };
       store.set('settings', settings);
+      fit();
       showSettings();
       pushSettings();
       if (p.id === 'life') { stand(p); showPad(); drawer.show(forLife(p), true); }
     };
     label.append(o.label, out, field);
+    rows.push([o, label]);
     return label;
   }));
+  fit();
 }
 function showSettings() {
   $('speedOut').value = settings.speed === 0 ? 'paused' : `${settings.speed.toFixed(2)}x`;

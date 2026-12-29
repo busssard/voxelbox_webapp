@@ -12,6 +12,7 @@ node tests/mic.mjs     # from sounds to LEDs: pitches, shapes, silence, loud roo
 node tests/draw.mjs    # strokes to LEDs, the bodies they become, undo, links
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
 node tests/fireflies.mjs # Fireflies: every step as in the Python program it comes from, who sees whom, the delay, the walk, colours, time per picture
+node tests/line.mjs    # One line: every pattern is one connected line inside the box, no LED twice where that is promised, the end and the next one, no jumps of light, settings, time per picture
 node tests/rocks.mjs   # Spaceship: always a way through, hits, rings, boost, laser, no flicker, colours
 node tests/bricks.mjs  # Brick breaker: the ball never skips a brick, a wall or the paddle, points, balls, every level can be finished, extras, keys, finger, knobs, no flicker, colours
 node tests/tilt.mjs    # steering the Spaceship by moving the phone: directions, the middle, trembling hands, no jumps, the delay
