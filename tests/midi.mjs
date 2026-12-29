@@ -97,6 +97,8 @@ const keys = (player, name) => [['input', player, name, true], ['input', player,
   same('the button has its new job', press(45), keys(2, 'up'));
   desk.assign('1 laser'); send(0xb0, 60, 127); send(0xb0, 60, 0);
   same('any button can be the laser', [desk.news, press(60)], ['Marker set: Player 1, laser', keys(1, 'laser')]);
+  const more = make(); more.desk.assign('1 tip'); more.press(61);
+  same('and any button can tip a piece over', [more.desk.news, more.press(61)], ['Marker ◀: Player 1, tip it over', keys(1, 'tip')]);
   desk.assign('');
   send(0xb0, 46, 127); send(0xb0, 46, 0);
   same('a control can be switched off', [press(46), desk.last.does], [[], 'Nothing']);

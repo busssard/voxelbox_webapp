@@ -14,6 +14,8 @@ node tests/send.mjs    # sending straight to the box, with a fake box that has t
 node tests/fireflies.mjs # Fireflies: every step as in the Python program it comes from, who sees whom, the delay, the walk, colours, time per picture
 node tests/rocks.mjs   # Spaceship: always a way through, hits, rings, boost, laser, no flicker, colours
 node tests/bricks.mjs  # Brick breaker: the ball never skips a brick, a wall or the paddle, points, balls, every level can be finished, extras, keys, finger, knobs, no flicker, colours
+node tests/stack.mjs   # Block stacker: pieces, walls, turning where there is no room, landing, full layers, points, the end, finger, knobs, plays by itself, no flicker, colours
+node tests/touch.mjs   # a finger or the mouse on the box: taps, swipes, dragging, and that presets without drag get the same as ever
 node tests/tilt.mjs    # steering the Spaceship by moving the phone: directions, the middle, trembling hands, no jumps, the delay
 node tests/animals.mjs # Fish tank, Rubber ducks, Tiger and lion: everybody stays whole and inside, fish eat, come and hide, the water keeps its amount, ducks come up again, the cat gets from everything to everything else, its paws do not slide and its bones keep their length, nothing jumps, no flashes
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only

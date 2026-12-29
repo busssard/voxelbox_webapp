@@ -69,6 +69,40 @@ The paddle is right in front of you, the bricks are at the back. Keep the ball i
 
 The code is `static/bricks.js`.
 
+## Block stacker
+
+Pieces of three and four blocks sink into a well of 5 x 5 blocks, 6 layers high. Fill a whole layer and it is gone, everything above moves down. When the next piece finds no room at the top, the game is over.
+
+* **Move**: the arrow keys or W A S D. Up is away from you, down is towards you. Hold a key and it goes on.
+* **Turn**: E, or the button Turn, turns the piece like on a table, clockwise from above. **Tip**: Q, or the button Tip, tips it over to the back. If there is no room, it moves aside by one block.
+* **Drop**: Space, or the button Drop. A piece that sinks by itself can still be moved for 0.6 seconds after it has landed, a dropped one cannot.
+* **On the picture**: drag to move, tap to turn, a quick swipe down to drop. The piece goes as far as the finger goes, wherever the finger began, so the hand does not cover it. A line that is a little askew is meant to be straight. The mouse does the same.
+* **MIDI**: the half for player 1 moves the piece, the half for player 2 turns it (left and right), tips it (up) and drops it (down). Boost turns and laser drops.
+* **Points**: every piece is 1, a full layer 10, two at once 30, three at once 60. 9999 is the most.
+* **Speed**: the first piece sinks with 1.6 LEDs per second, every next one is 0.03 faster. That is 3 after 50 pieces and 4.6 after 100.
+* **Nine pieces in eight colours**: bar, corner, square, L, T, step, tripod, and a screw with its mirror image in the same colour. The first six are the flat ones, once each. After that every kind comes once before any comes again.
+
+**Why two keys to turn.** An L has 24 positions. With one key that walks through all of them it takes up to 23 presses, 11.5 on average. With Turn and Tip it takes at most 5, 3.1 on average. The flat pieces can be played with Turn alone.
+
+**How to see where it lands.** A white outline shows the place. From above that is enough. From the front, at the height of the cube, as people stand before the real one, three different depths looked almost the same. So the blocks that are as deep in the well as the piece shine, the ones in front of it and behind it step back, and marks in the colour of the piece on the upper and lower edges at the left and right show how deep it is. The shining slice is about four times as bright as the rest.
+
+**Why 5 x 5.** One block is 4 LEDs wide and 3 high, with one dark LED between two pieces. With 6 x 6 and smaller blocks the stack became a jumble from the front, with 4 x 4 there is little to choose.
+
+**How long a game lasts.** Measured with the computer at the controls, 10 games each, with hands that need some time to think for each piece and for each key:
+
+| Hands | Thinking, one key | Pieces | Layers | Points | Minutes |
+|---|---|---|---|---|---|
+| slow | 2.5 s, 0.4 s | 58 | 6 | 118 | 3.6 |
+| average | 1.5 s, 0.3 s | 103 | 12 | 223 | 4.7 |
+| quick | 0.8 s, 0.2 s | 175 | 23 | 405 | 5.2 |
+| very quick | 0.3 s, 0.12 s | 372 | 51 | 882 | 6.3 |
+
+The best of these games had 1028 points. The computer knows a good place for every piece, so people who play for the first time will be faster at the end. This was not measured with people.
+
+**Calm picture.** A full layer fades in 0.7 seconds, nothing flashes. Whoever hammers on two opposite keys is slowed down to about three steps per second, or the picture would flicker. The colours and the outline can be told apart by colour blind people, `tests/stack.mjs` measures that.
+
+The code is `static/stack.js`.
+
 ## Two players on one device
 
 "Two players on this device" splits the picture: each player sees the box from behind the own paddle, orange left and blue right. Orange plays with W A S D, blue with the arrow keys, both at the same time. On a phone or tablet each player drags a finger on the own half. In portrait format the halves lie above each other and the upper one is turned, so two people can sit opposite each other with the device in between. Nothing goes over a network. The game can be sent to the box like every other preset, the figures there turn to the front and to the back.

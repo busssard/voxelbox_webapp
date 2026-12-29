@@ -20,7 +20,7 @@ import { CAGE } from './cage.js';
 // letters(text, high) draws any text, 20 LEDs high or less: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
 // pages(text, most) draws a whole text in rows, as large as it fits on one side but not higher than most: a list of { high, at }.
 // person makes the figure of the camera from the directions of its limbs, see pose.js: build(directions), stand(joints, scale, x), fill(joints, scale, put).
-// touch({ from, to, on, tap }) is optional and gets a finger or the mouse on the box: where its line of sight goes in and out, see touch.js. act: 'Food' gives the preset a big key with this name, it sends key('space').
+// touch({ from, to, on, tap, swipe }) is optional and gets a finger or the mouse on the box: where its line of sight goes in and out, see touch.js. act: 'Food' gives the preset a big key with this name, it sends key('space').
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 // bench: true is for the two tiles to write programs in: the code window is large, always open, and has examples.
 // group is the heading above its tile, one of GROUPS. The page shows the groups in this order, and the tiles of a group in the order of this list.

@@ -44,6 +44,7 @@ Three trials, up to 115 pictures of each preset. "Only N": 40 in `engine.js`, no
 | Spaceship (`rocks`) | torn | right | runs, but **no longer always a way through** | 1.1 → 9 | all speeds and sizes, then prove the way again |
 | Block dodge | torn | right | figure too small | 0.5 → 4 | `SCALE`, `WAY`, `NEAR`, `FAR`, block sizes, `ways()` |
 | Brick breaker | torn | right | not tried | not measured | `LEVELS`, all constants at the top, places of the lights |
+| Block stacker | not tried | not tried | not tried | not measured | `WIDE`, `TALL` and `TOP` at the top, `put()` and `voxel()`, the number at the end |
 | Text | small, front corner | right | small, in the middle | 0.4 → 3 | sizes, `SOLID` layers, 76 and 57 (once around the box) |
 | Clock | small, front corner | right | small, beside the middle | 0.3 → 2.5 | `LEFT`, `TOP`, `HIGH`, `MIDDLE` |
 | Python | small, front corner | right | small, front corner | 42 → **330** | too slow by far, see below |
@@ -77,7 +78,7 @@ Sorted by what has to happen. Constants and functions are named, because line nu
 
 | Place | Assumes | What to do |
 |---|---|---|
-| `static/patterns.js`, `rocks.js`, `dodge.js`, `bricks.js`, `fireflies.js`, `fishtank.js`, `bathtub.js`, `cage.js`, `water.js` | everything, more than 300 numbers | see the table above |
+| `static/patterns.js`, `rocks.js`, `dodge.js`, `bricks.js`, `stack.js`, `fireflies.js`, `fishtank.js`, `bathtub.js`, `cage.js`, `water.js` | everything, more than 300 numbers | see the table above |
 | `static/engine.js`, `digits()` | 20 wide, 3 x 3 LEDs per dot, begins in row 2 | bigger dots |
 | `static/engine.js`, `modelProgram()` | `i / 400`, rainbow over 22 LEDs | N |
 | `static/engine.js`, `flatten()` and `static/app.js`, `drawThumb()`, tile `canvas` | small pictures of 20 x 20 | N, or keep 20 and take the brightest of each block |

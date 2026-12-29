@@ -57,7 +57,7 @@ const ALL = KINDS.map((_, i) => poses(i));
   g.key('right'); g.key('up'); g.run(1.2); g.release('right'); g.release('up');
   check('a short press is one block, a held key goes on', once === still && still === soon && later === 0 && span(g.now.piece, 0)[1] === 4 && span(g.now.piece, 2)[1] === 4, 'also two directions at once');
   const quick = play(2); let steps = 0; for (let i = 0; i < 12; i++) { const { x } = quick.now.piece; quick.press(i % 2 ? 'left' : 'right'); steps += quick.now.piece.x !== x; quick.run(0.25); }
-  check('back and forth works four times a second', steps === 12);
+  check('back and forth works four times a second, for three seconds', steps === 12);
   const a = play(2); a.aim({ x: 0, y: 1 }); a.run(0.3); const front = [span(a.now.piece, 0)[0], span(a.now.piece, 2)[0]]; a.aim({ x: 1 }); a.aim({ y: 0 }); a.aim({ x: 7, y: NaN }); a.run(0.3);
   check('a knob gives the place', String(front) === '0,0' && span(a.now.piece, 0)[1] === 4 && span(a.now.piece, 2)[1] === 4);
   const tight = play(2, [(x, z) => x === 0 && z < 3]); tight.now.piece.y = 13; const before = { ...tight.now.piece }; tight.press('left'); // it has sunk one LED into the lowest layer, where a block is in the way

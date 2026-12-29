@@ -573,7 +573,7 @@ function loadMidi() {
       if (keys.length) take(...keys);
     };
     midi = m.createMidi($, store, { presets: PATTERNS, take: takeIt, show: pick, step: by => pick(PATTERNS.at((PATTERNS.indexOf(current()) + by) % PATTERNS.length).id),
-      input: (player, what, down) => input(pong.local ? player : 1, what, down), // alone, both halves of a controller are yours
+      input: (player, what, down) => input(pong.local || current().turns ? player : 1, what, down), // alone, both halves of a controller are yours. Where one turns things, the second half does that
       turn: (axis, degrees) => ({ turn: sideways, tilt: forwards, roll: d => turnModel([0, 0, 1], -d) })[axis](degrees) });
   });
 }
