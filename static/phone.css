@@ -3,7 +3,8 @@
    but the picture stays at the top (sideways: on the left), and a bar for the thumb at the bottom with "Send to the box" and "All applets", the short way to the tiles.
    A game takes the whole screen, only the next thing below it looks out a little, to show that there is more. */
 @media (max-width: 600px), (max-height: 520px) and (orientation: landscape) {
-  body { --stage: 42svh; --send: 90px; --peek: 44px; display: flex; flex-direction: column; height: auto; min-height: 100svh; background: var(--side); }
+  body { --stage: 42svh; --send: 90px; --peek: 44px; display: flex; flex-direction: column; height: auto; min-height: 100svh; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--side); }
+  body:not(.full) { --l: 0px; --r: 0px; --t: 0px; --b: 0px; } /* the notch and the home bar, see full.css. Here the page itself keeps away from them */
   main { display: contents; }
   .stage { position: sticky; top: 0; z-index: 2; flex: none; height: var(--stage); background: var(--hall); }
   body:has(main > .bar:not(.send, #motion, [hidden])) { --peek: 66px; } /* its first row of buttons */
@@ -49,21 +50,22 @@
 
   /* on the picture */
   .stage:has(#say:not(:empty)) #labels span { display: none; } /* the picture is small, words and the names of the axes would lie on each other */
-  #queue { left: 8px; top: 8px; padding: 2px 10px; font-size: 15px; }
+  #queue { left: calc(8px + var(--l)); top: calc(8px + var(--t)); padding: 2px 10px; font-size: 15px; }
   #queueCount { font-size: 21px; }
   #queueOurs { font-size: 12px; }
-  #front { right: 8px; top: 8px; }
-  #air { max-width: calc(100% - 16px); width: max-content; white-space: normal; text-align: center; line-height: 1.2; }
+  #full { right: calc(8px + var(--r)); top: calc(8px + var(--t)); width: 44px; height: 44px; }
+  #front { right: calc(58px + var(--r)); top: calc(8px + var(--t)); }
+  #air { margin: var(--t) 0 var(--b); max-width: calc(100% - 16px); width: max-content; white-space: normal; text-align: center; line-height: 1.2; }
   .stage:has(#air:not([hidden])) { --sign: 52px; } /* the text stands above it */
-  #say { bottom: calc(10px + var(--sign, 0px)); }
-  #pictures { left: 8px; grid-template-columns: 72px 72px; }
+  #say { bottom: calc(10px + var(--sign, 0px) + var(--b)); }
+  #pictures { left: calc(8px + var(--l)); margin-bottom: var(--b); grid-template-columns: 72px 72px; }
   .camera #pictures:not([hidden]) ~ #say { bottom: calc(90px + var(--sign, 0px)); }
 
   /* games */
   /* a thumb on each side: up and down on the left, left and right on the right, so two directions can be held at once. A finger can slide from one key to the next.
      What is held for long, the boost, stands beside up and down. What is tapped between two moves, the laser, food or a splash, above left and right */
   .game { --key: clamp(56px, min(8.2svh, 16vw), 70px); }
-  .game #pad { left: 10px; right: 10px; transform: none; gap: 8px; pointer-events: none; grid-template: 'up pause . act act' var(--key) 'down boost . left right' var(--key) / var(--key) calc(1.35 * var(--key)) 1fr var(--key) var(--key); }
+  .game #pad { left: calc(10px + var(--l)); right: calc(10px + var(--r)); bottom: calc(10px + var(--b)); transform: none; gap: 8px; pointer-events: none; grid-template: 'up pause . act act' var(--key) 'down boost . left right' var(--key) / var(--key) calc(1.35 * var(--key)) 1fr var(--key) var(--key); }
   .game #pad button { pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent; }
   .game #pad :is(#act, #pour, #laser) { grid-area: act; }
   .game #pad #pause { align-self: start; justify-self: start; min-width: 62px; height: 44px; font-size: 14px; }
@@ -72,16 +74,16 @@
   .play { --stage: calc(100svh - var(--send) - var(--peek)); }
   :is(.play, .drawing) :is(#patterns, #patterns details) { scroll-margin-top: 10px; } /* there the picture does not stay */
   .play .stage { position: relative; touch-action: none; } /* a finger that slips off a key does not move the page */
-  .play #turn { top: 0; padding-block: 14px; }
+  .play #turn { top: var(--t); padding-block: 14px; }
 
   /* steering the Spaceship by moving the phone: the buttons stand on the picture. While it is on, the boost and the laser move to the two edges and its words stand between them.
      Nothing of it lies over the middle, a tap there means something */
-  main > #motion { position: absolute; z-index: 2; inset: 0 0 auto; height: var(--stage); padding: 0; border: 0; background: none; pointer-events: none; }
+  main > #motion { position: absolute; z-index: 2; inset: 0 env(safe-area-inset-right) auto env(safe-area-inset-left); height: var(--stage); padding: 0; border: 0; background: none; pointer-events: none; }
   #motion .tools { display: contents; }
   #motion button { position: absolute; pointer-events: auto; }
-  #motionGo { left: 8px; top: 58px; }
-  #motionSwap { right: 8px; top: 58px; }
-  #motionInfo { position: absolute; inset: auto calc(1.5 * var(--key) + 20px) 10px; font-size: 12.5px; line-height: 15px; }
+  #motionGo { left: calc(8px + var(--l)); top: calc(58px + var(--t)); }
+  #motionSwap { right: calc(8px + var(--r)); top: calc(58px + var(--t)); }
+  #motionInfo { position: absolute; inset: auto calc(1.5 * var(--key) + 20px) calc(10px + var(--b)); font-size: 12.5px; line-height: 15px; }
   #motionInfo.bad { inset: 108px auto auto 8px; width: 220px; padding: 8px; background: var(--field); }
   #motionInfo:empty { display: none; }
   .flight:has(#motionGo[aria-pressed=true]) #pad { grid-template: 'boost . pause' var(--key) 'boost . act' var(--key) / calc(1.5 * var(--key)) 1fr calc(1.5 * var(--key)); }
@@ -92,7 +94,7 @@
 @media (max-width: 600px) and (orientation: portrait) {
   .coding { --stage: 32svh; }
 
-  .game #pad:not([hidden]) ~ #say { top: auto; bottom: calc(var(--row) + 8px + var(--sign, 0px)); }
+  .game #pad:not([hidden]) ~ #say { top: auto; bottom: calc(var(--row) + 8px + var(--sign, 0px) + var(--b)); }
   .dodge #pad:not([hidden]) ~ #say { top: 112px; bottom: auto; } /* the small picture of the camera is below */
   .pong :is(canvas#view, #labels) { top: 0; height: calc(100% - var(--row)); }
 
@@ -119,13 +121,14 @@
 
   /* a game: the whole screen, and a thumb on each side */
   .game { --row: 0px; --key: 56px; }
+  .game:not(.play, .full) { --b: env(safe-area-inset-bottom); } /* the picture goes down to the edge */
   .game :is(canvas#view, #labels) { inset: 0; height: 100%; }
   .flight:has(#motion:not([hidden])) #pad:not([hidden]) ~ #say { top: 108px; }
   .flight:has(#motionGo[aria-pressed=true]) #pad { grid-template: '. . pause' var(--key) 'boost . act' var(--key) / calc(1.7 * var(--key)) 1fr calc(1.7 * var(--key)); }
-  #motionInfo:not(.bad) { inset: auto auto calc(var(--key) + 20px) 12px; width: 214px; }
-  .game #pad:not([hidden]) ~ #say { inset: 66px auto auto 12px; width: 200px; height: auto; font-size: 15px; text-align: left; }
+  #motionInfo:not(.bad) { inset: auto auto calc(var(--key) + 20px + var(--b)) calc(12px + var(--l)); width: 214px; }
+  .game #pad:not([hidden]) ~ #say { inset: 66px auto auto calc(12px + var(--l)); width: 200px; height: auto; font-size: 15px; text-align: left; }
   .dodge #pad:not([hidden]) ~ #say { width: 26vw; font-size: 22px; }
-  .play { --send: 57px; --peek: 0px; display: flex; align-items: stretch; }
+  .play { --send: calc(49px + max(8px, env(safe-area-inset-bottom))); --peek: 0px; display: flex; align-items: stretch; }
   .play:has(main > .bar:not(.send, #motion, [hidden])) { --peek: 64px; }
   .play aside { padding-bottom: 20px; }
   :is(.play, .drawing) #patterns [role=group] { grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); }
