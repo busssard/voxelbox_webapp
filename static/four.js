@@ -8,8 +8,8 @@ import { createRelayed } from './relayed.js';
 import { readCall } from './pair.js';
 import { seconds } from './online.js';
 
-const SERVERS = 20, SEARCH = 900, OFFER = [20, 8], LOST = 8, AWAY = 60, STUCK = 2, AGAIN = 10, EVERY = 0.12, KEEP = 60;
-// seconds: to reach a public server, to wait alone, until a start with fewer is offered (alone, with others), silence until the computer takes over, the same with a hidden page,
+const SERVERS = 20, SEARCH = 900, OFFER = 3, LOST = 8, AWAY = 60, STUCK = 2, AGAIN = 10, EVERY = 0.12, KEEP = 60;
+// seconds: to reach a public server, to wait alone, until the button for a start with the computer appears (so the list is there), silence until the computer takes over, the same with a hidden page,
 // silence of a direct connection until the servers take over, to wait for all to play again, between two messages over the servers, and how long the place is kept for somebody who left
 export const SIDES = ['front', 'right side', 'back', 'left side'], COLOURS = ['orange', 'pink', 'blue', 'green'];
 const clock = () => performance.now() / 1000;
@@ -172,7 +172,8 @@ export function createFour({ board, engine, sending, wish, begin, finish, update
     get over() { return over > 0; },
     get alone() { return !lines.size; },
     get side() { return side; },
-    get offer() { return !playing && !pressed && room?.step === 'wait' && clock() - since > OFFER[room.people > 1 ? 1 : 0]; }, // may start with fewer people
+    get offer() { return !playing && !pressed && room?.step === 'wait' && clock() - since > OFFER; }, // may start with fewer people
+    get empty() { return Math.max(1, SEATS - (room?.people ?? 1)); }, // places that the computer would fill
     get pressed() { return pressed; },
     get blocked() { return playing && holder >= 0 && holder !== side; },
     get silent() { return playing && holder !== side; },
@@ -186,7 +187,7 @@ export function createFour({ board, engine, sending, wish, begin, finish, update
         const { people, place, step } = room, gone = Math.floor(clock() - since);
         if (step !== 'wait' || pressed) return ['The seats are dealt', 'The game begins in a moment.'];
         return [`${Math.min(people, SEATS)} of ${SEATS} are here${place > 1 ? `, you are number ${place}` : people > 1 ? ', you are the first' : ''}, ${gone} s`,
-          `${place > SEATS ? 'The first four play now, then it is your turn. ' : ''}Your place is yours: it counts who came first, also if your connection breaks for a moment or you look at another page. The computer can play the sides that stay empty.`];
+          `${place > SEATS ? 'The first four play now, then it is your turn. ' : ''}Your place is yours: it counts who came first, also if your connection breaks for a moment or you look at another page. You need not wait for four: AI can fill the empty places.`];
       }
       const people = here().length, slow = here().some(l => !l.direct), way = slow ? ' The game goes over the public servers, so the balls may jump a little.' : '';
       const with_ = host ? `${people ? `${people === 1 ? '1 other person plays' : `${people} other people play`}${people < 3 ? ', the computer plays the rest' : ''}.` : 'You play against the computer on three sides.'}` : 'If the player who calculates the game leaves, it is over.';

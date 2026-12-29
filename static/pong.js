@@ -45,6 +45,7 @@ export function createPong($, { board, engine, restart, changed, sending, view, 
     $('duelFour').hidden = stage !== 'idle' && !join;
     $('duelFour').textContent = join ? `Join the game of four, ${people(fours, 'is', 'are')} waiting` : 'Look for a game of four';
     $('duelNow').hidden = !(stage === 'four' && four.offer);
+    if (stage === 'four') $('duelNow').textContent = four.empty === 1 ? 'Fill the last place with AI' : `Fill ${four.empty} places with AI`;
     $('duelSide').hidden = !(stage === 'four' && !four.playing);
     $('halves').hidden = $('front').hidden = false;
     $(stage === 'local' ? 'front' : 'halves').hidden = true;
