@@ -3,6 +3,7 @@ import { ROCKS } from './rocks.js';
 import { DODGE } from './dodge.js';
 import { FIREFLIES } from './fireflies.js';
 import { FISHTANK } from './fishtank.js';
+import { BATHTUB } from './bathtub.js';
 
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
@@ -725,6 +726,10 @@ function release(name) { world.release(name); }` },
     { id: 'fish', type: 'slider', label: 'How many fish', min: 3, max: 20, default: 13 },
     { id: 'light', type: 'choice', label: 'Light', choices: [['turns', 'Day and night in turn'], ['day', 'Day'], ['night', 'Night']], default: 'turns' },
   ], code: FISHTANK },
+  { id: 'bathtub', name: 'Rubber ducks', group: 'Interactive', act: 'Splash', view: { yaw: 0.4, pitch: 0.3, dist: 47 }, thumb: { options: { ducks: 1, foam: false } }, options: [
+    { id: 'ducks', type: 'slider', label: 'How many ducks', min: 1, max: 5, default: 3 },
+    { id: 'foam', label: 'Foam and soap bubbles', default: true },
+  ], code: BATHTUB },
   { id: 'rocks', name: 'Rock belt', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
   { id: 'dodge', name: 'Block dodge', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: DODGE },
   { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'all', size: 20, rainbow: true } }, options: [

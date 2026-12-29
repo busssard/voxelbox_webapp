@@ -12,8 +12,8 @@ function make(id, seed, options = {}, inside = '') { // a preset with a view ins
   const preset = PATTERNS.find(p => p.id === id), said = [];
   chance(seed);
   options = { ...Object.fromEntries(preset.options.map(o => [o.id, o.default])), ...options };
-  const p = new Function('say', 'options', preset.code + `
-;return { frame, voxel, touch, key, release, aim, light, ${inside} };`)(text => said.push(text), options);
+  const p = new Function('hsv', 'say', 'options', preset.code + `
+;return { frame, voxel, touch, key, release, aim, light, ${inside} };`)(hsv, text => said.push(text), options);
   let t = 0;
   const run = (seconds, each = () => {}) => {
     for (let i = Math.round(seconds / DT); i > 0; i--) {
@@ -25,6 +25,12 @@ function make(id, seed, options = {}, inside = '') { // a preset with a view ins
   };
   const press = (from, to, seconds, each) => { p.touch({ from, to, on: true, tap: false }); run(seconds, each); p.touch({ from, to, on: false, tap: seconds < 0.35 }); };
   return Object.assign(p, { said, options, run, press });
+}
+function hsv(h, s, v) { // as in engine.js
+  h = (((h % 1) + 1) % 1) * 6;
+  v = Math.min(1, Math.max(0, v));
+  const i = Math.floor(h), f = h - i, p = v * (1 - s), q = v * (1 - s * f), u = v * (1 - s * (1 - f));
+  return [[v, u, p], [q, v, p], [p, v, u], [p, q, v], [u, p, v], [v, p, q]][i % 6];
 }
 const far = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 const turned = (a, b) => Math.abs(((a - b) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
@@ -127,6 +133,73 @@ const calm = (name, worst) => check(`${name}: no flashes`, worst < 0.15, `at mos
   const fed = k.food.length === 6 && k.food.every(f => Math.abs(f.at[0] - moved) < 2);
   k.aim({ x: 1 });
   check('Fish tank: keys and knobs do the same', stays && fed && k.finger.at[0] === 18 && k.finger.at[1] === 9.5);
+}
+
+// Bathtub
+{
+  const bath = (seed, options) => make('bathtub', seed, options, 'ducks, foam, soap, drops, high, rise, lean, flow, dent, level');
+  const sum = p => p.high.reduce((s, v) => s + v, 0), size = p => Math.max(...p.high.map(Math.abs));
+
+  const still = bath(1); // only the water: a push runs to the other side, the amount stays the same, and it comes to rest
+  still.dent(3, 9, 28, 1.6);
+  let there = 0, first = 0, most = 0;
+  for (let i = 1; i <= 90; i++) { still.flow(DT); const v = Math.abs(still.level(17, 9)); if (!first && v > 0.05) first = i * DT; there = Math.max(there, v); most = Math.max(most, Math.abs(sum(still))); }
+  for (let i = 0; i < 900; i++) still.flow(DT);
+  check('Bathtub: a push reaches the other side and comes to rest', first > 0.8 && first < 2.5 && there > 0.1 && size(still) < 0.03, `there after ${first.toFixed(1)} s, ${there.toFixed(2)} LEDs high, after 33 s at most ${size(still).toFixed(3)}`);
+  for (let i = 0; i < 900; i++) still.flow(DT, 0.28, 0);
+  check('Bathtub: in a tilted tub the water stands higher on one side', still.level(18, 9) > 2 && still.level(1, 9) < -2 && Math.abs(sum(still)) < 0.1, `${still.level(1, 9).toFixed(1)} and ${still.level(18, 9).toFixed(1)} LEDs`);
+
+  const out = [-9, ''], step = [0, 0], near = [9, '']; // two minutes with waves, pushed ducks, tilting and everything at once
+  let worst = 0, high = 0, sink = 0;
+  for (const [seed, count] of [[1, 3], [2, 5], [3, 1], [4, 4]]) {
+    const p = bath(seed, { ducks: count }), flash = flashes();
+    let before = [];
+    const each = t => {
+      const now = p.ducks.map(d => [d.x, d.y, d.z, d.yaw, d.nod, d.roll]);
+      p.ducks.forEach((d, i) => {
+        const beside = Math.max(1 - (d.x - d.r), d.x + d.r - 18, 1 - (d.z - d.r), d.z + d.r - 18);
+        if (beside > out[0]) out.splice(0, 2, beside, `duck ${i + 1} of ${count} after ${t.toFixed(1)} s`);
+        for (const o of p.ducks.slice(i + 1)) { const room = (Math.hypot(d.x - o.x, d.z - o.z)) / (d.r + o.r); if (room < near[0]) near.splice(0, 2, room, `after ${t.toFixed(1)} s`); }
+        high = Math.max(high, d.y); sink = Math.min(sink, d.y);
+        if (before[i]) { step[0] = Math.max(step[0], far(now[i].slice(0, 3), before[i].slice(0, 3))); step[1] = Math.max(step[1], ...[3, 4, 5].map(k => turned(now[i][k], before[i][k]))); }
+      });
+      before = now;
+      most = Math.max(most, Math.abs(sum(p)));
+      flash.look(p.light, t);
+    };
+    for (let s = 0; s < 30; s++) {
+      if (s % 5 === 1) p.press([3 + s % 13, 0, s % 11 + 4], [3 + s % 13, 19, s % 11 + 4], 0.2, each);
+      if (s % 7 === 2) for (let i = 0; i < 20; i++) { p.touch({ from: [3 + i * 0.7, 0, s % 11 + 4], to: [3 + i * 0.7, 19, s % 11 + 4], on: true }); p.run(DT, each); }
+      if (s % 7 === 2) p.touch({ on: false });
+      if (s % 9 === 4) { const d = p.ducks[s % count]; p.press([d.x, 0, d.z], [d.x, 19, d.z], 0.8, each); }
+      if (s % 8 === 3) { const name = ['left', 'up', 'right', 'down'][s >> 3 & 3]; p.key(name); p.run(1, each); p.release(name); }
+      if (s === 17 || s === 18) p.key('space');
+      p.run(0.6, each);
+    }
+    worst = Math.max(worst, flash.worst);
+    p.run(25);
+    if (!p.ducks.every(d => Math.abs(d.y - p.level(d.x, d.z)) < 0.8 && Math.abs(d.nod) < 0.3 && Math.abs(d.roll) < 0.3)) check('Bathtub: the ducks float upright again', false, `${count} ducks`);
+  }
+  check('Bathtub: the water keeps its amount', most < 0.5, `at most ${most.toFixed(3)} of ${18 * 18 * 6} LEDs too many or too few`);
+  check('Bathtub: the ducks stay in the tub and beside each other', out[0] < 0.6 && near[0] > 0.55, `at most ${out[0].toFixed(2)} LEDs into the edge (${out[1]}), at least ${(near[0] * 100).toFixed(0)} % of their distance ${near[1]}`);
+  check('Bathtub: a duck that is pressed under pops up again', sink < -3 && high > 0.8 && high < 7, `from ${sink.toFixed(1)} to ${high.toFixed(1)} LEDs`);
+  check('Bathtub: nothing jumps', step[0] < 0.9 && step[1] < 0.35, `at most ${step[0].toFixed(2)} LEDs and ${(step[1] * 57.3).toFixed(0)} degrees from picture to picture`);
+  calm('Bathtub', worst);
+
+  const p = bath(5, { ducks: 3 }), small = p.ducks; // what people do
+  p.run(3);
+  const d = small[2], before = [d.x, d.z];
+  for (let i = 0; i <= 15; i++) { const x = d.x - 3 + i * 0.4, line = { from: [x, 0, before[1] + 2.4], to: [x, 19, before[1] + 2.4] }; p.touch({ ...line, on: true }); p.run(DT); }
+  p.touch({ on: false }); p.run(0.5);
+  const pushed = d.x - before[0];
+  p.touch({ from: [2, 4, 10], to: [2, 4, 19.5], on: true }); p.touch({ on: false }); p.run(1.5);
+  const runs = p.drops.length > 3;
+  p.run(12);
+  const closes = p.drops.length < 3;
+  p.aim({ x: 1 }); p.run(6);
+  const tilted = p.lean[0] > 0.25 && p.level(18, 9) > 1.5;
+  p.aim({ x: 0.5 }); p.key('left'); p.run(1.5); const other = p.lean[0] < -0.2; p.release('left'); p.run(2);
+  check('Bathtub: pushing, the water tap, keys and knobs', pushed > 0.7 && runs && closes && tilted && other && Math.abs(p.lean[0]) < 0.01, `a duck goes ${pushed.toFixed(1)} LEDs along`);
 }
 
 for (const [id, list] of Object.entries(times)) {
