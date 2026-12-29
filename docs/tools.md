@@ -85,6 +85,22 @@ The idea comes from [voxelbox-draw](https://frauzufall.github.io/voxelbox-draw/)
 
 `static/draw.js` turns strokes into LEDs and links, `static/draw-body.js` makes the bodies in the worker, `static/draw-bar.js` is the drawing area. The [Game of life](games.md#draw-your-own-world) uses it too.
 
+## Fish tank
+
+The cube is an aquarium with sand, plants that sway, stones, bubbles and a surface that makes rings. It runs by itself, with day and night in turn, and about once a minute some food falls in.
+
+| What you do | What happens |
+|---|---|
+| Tap on the box | food falls into the water there, and whoever is near comes and eats it |
+| Hold a finger or the mouse still | after a moment they gather around it and look at it |
+| Knock three times quickly | they dash away and hide for a few seconds. After that they are brave for six seconds, so hammering does not frighten them all the time |
+
+Beside the box you turn the view, with two fingers too. The arrow keys, W A S D or a knob of a MIDI controller move the finger as a small light on the front, and Space or the key "Food" feeds.
+
+**The fish.** The clownfish swims slowly and with its whole body, the angelfish glides, the ray beats its wings close to the ground and picks up what lies there, and the small ones follow the first of them. "How many fish" goes from 3 to 20, the first ones are always a clownfish and small ones. Each fish turns to where it wants to go, not faster than its kind can, and its tail beats as fast as it swims. That is why nothing jumps. At night they swim slower, the sand gets blue, and the small ones and tiny things in the water glow.
+
+**Your own fish.** Open "Edit the code": each kind is one entry with how high and how wide it is along its body, its colours, its speed and the depth it likes. `static/fishtank.js` has the code, `static/water.js` the water.
+
 ## Sandbox
 
 **Pouring.** Choose a material and hold the mouse or a finger on the box. What falls comes down from the top onto the place you point at, on the floor or on whatever lies there. Fire, steam and smoke start right at that place, because they rise. The coloured patch on top and the white light below show where it goes. As long as you hold still, the place stays the same, also when the pile grows. To turn the view, drag beside the box, or use two fingers. The box itself shows the same picture.

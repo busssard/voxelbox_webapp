@@ -12,6 +12,7 @@ node tests/draw.mjs    # strokes to LEDs, the bodies they become, undo, links
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
 node tests/fireflies.mjs # Fireflies: every step as in the Python program it comes from, who sees whom, the delay, the walk, colours, time per picture
 node tests/rocks.mjs   # Spaceship: always a way through, hits, rings, boost, laser, no flicker, colours
+node tests/animals.mjs # Fish tank: everybody stays whole and in the water, eats, comes to a finger, hides, nothing jumps, no flashes
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/skins.mjs   # every skin has its files, the address wins, the main colours can be read
