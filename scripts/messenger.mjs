@@ -29,11 +29,11 @@ const page = connect({ secret, messenger: key, ...(relays && { relays }) });
 const first = new Map(); // address: when it appeared, and when it was seen last. Stays in this program
 let missing = [], last = '', sentAt = 0;
 
-function places(lines, now) { // the answer to QUEUE: [since, active, seconds] for each place
+function places(lines, now) { // the answer to QUEUE: [since, active, seconds] for each place. No seconds when nobody else waits
   const rows = lines.map(l => /^\d{1,4} (\S+) (\w+)(?:, (\d{1,5}) s)?/.exec(l)).filter(Boolean).slice(0, 40);
   for (const [, who] of rows) first.set(who, { since: first.get(who)?.since ?? now, seen: now });
   for (const [who, { seen }] of first) if (now - seen > 3) first.delete(who); // one lost answer is nothing
-  return rows.map(([, who, state, s]) => [Math.round(first.get(who).since * 10) / 10, state === 'active' ? 1 : 0, Number(s ?? 0)]);
+  return rows.map(([, who, state, s]) => [Math.round(first.get(who).since * 10) / 10, state === 'active' ? 1 : 0, s ? Number(s) : null]);
 }
 function pass(rows) { // at once when something changed, otherwise every 5 seconds
   const now = Date.now(), shape = JSON.stringify([rows.map(r => [r[0], r[1]]), missing]);

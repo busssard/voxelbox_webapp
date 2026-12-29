@@ -17,7 +17,7 @@ const until = async (test, ms = 8000) => { const end = Date.now() + ms; while (!
 // the fake status port, with the words of the real one
 let queue = ['203.0.113.7'];
 const asked = new Set(), status = createServer(socket => {
-  const list = () => `you are 203.0.113.99, not sending\n${queue.map((who, i) => `${i + 1} ${who} ${i ? `waiting, ${i * 20} s until its turn` : 'active, 20 s left'}\n`).join('')}OK\n`;
+  const list = () => `you are 203.0.113.99, not sending\n${queue.map((who, i) => `${i + 1} ${who} ${i ? `waiting, ${i * 20} s until its turn` : queue.length > 1 ? 'active, 20 s left' : 'active, nobody is waiting'}\n`).join('')}OK\n`;
   socket.write(list());
   socket.on('error', () => {});
   socket.on('data', d => { for (const word of d.toString().trim().split('\n')) { asked.add(word); socket.write(word === 'QUEUE' ? list() : 'planes missing: 3, 17\nOK\n'); } });
@@ -46,7 +46,7 @@ check('and the page finds it as its own', mine.says.position === 2 && mine.says.
 check('somebody who began long before is not mistaken for it', ownPlace(page.news(), [began - 60]).says.position === undefined);
 queue = ['198.51.100.20'];
 await until(() => page.news().rows.length === 1); const turn = ownPlace(page.news(), [began], mine.known);
-check('it is followed to the front', turn.says.position === 1 && turn.says.state === 'active', JSON.stringify(turn.says));
+check('it is followed to the front, alone there is no time limit', turn.says.position === 1 && turn.says.state === 'active' && !('seconds' in turn.says), JSON.stringify(turn.says));
 queue = ['203.0.113.50'];
 await until(() => page.news().rows[0]?.[0] !== turn.known); const out = ownPlace(page.news(), [began], turn.known);
 check('thrown out: no place any more, the queue is still known', out.says.position === undefined && out.says.queue === 1, JSON.stringify(out.says));
