@@ -21,19 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # these three measure times, so they run alone
       - run: node tests/test.mjs
       - run: node tests/send.mjs
-      - run: node tests/online.mjs
-      - run: node tests/messenger.mjs
-      - run: node tests/python.mjs
       - run: python3 -B tests/test_status.py
-      - run: node tests/pong.mjs
-      - run: node tests/skins.mjs
-      - run: node tests/sandbox.mjs
-      - run: node tests/rocks.mjs
-      - run: node tests/camera.mjs
-      - run: node tests/midi.mjs
-      - run: node tests/draw.mjs
+      - name: the other tests, four at a time
+        run: |
+          printf '%s\n' online messenger python pong skins sandbox rocks camera midi draw | xargs -P 4 -I{} sh -c 'if node tests/{}.mjs > {}.log 2>&1; then echo "{}: $(tail -1 {}.log)"; else cat {}.log; echo "{} FAILED"; exit 1; fi'
       - run: node scripts/get-camera-files.mjs # models and runtimes of the camera, checked against their checksums
       - run: cp server.py static/
       - uses: actions/configure-pages@v5

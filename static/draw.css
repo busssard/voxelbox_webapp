@@ -3,6 +3,7 @@
 .drawing main { grid-template-columns: minmax(0, 1fr) minmax(0, min(50%, max(420px, 100dvh - 300px))); }
 .drawing main > .bar { grid-column: 1 / -1; }
 .drawing #labels span { display: none; }
+.drawing #queue { max-width: calc(100% - 136px); } /* the picture is narrow here, leave room for the button */
 .choice { display: flex; gap: 4px; }
 .choice button { flex: 1; padding: 7px 4px; background: color-mix(in srgb, var(--violet) 14%, transparent); border: 1.5px solid transparent; font-size: 15px; line-height: 1.2; }
 .choice button:hover { background: color-mix(in srgb, var(--violet) 32%, transparent); }
