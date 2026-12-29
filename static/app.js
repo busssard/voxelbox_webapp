@@ -74,7 +74,7 @@ function onEngine({ data: m }) {
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
   else if (m.type === 'print') codeStatus({ said: m.text });
   else if (m.type === 'codeError') codeStatus({ fault: m });
-  else if (m.type === 'sent') { if (live && !told && !direct) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
+  else if (m.type === 'sent') { if (live && !told && !direct && !port) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
   else if (m.type === 'queue') { if (live) hear(told = m.status); }
   else if (m.type === 'again') { if (live) status(`The connection to the box broke${m.text ? `, it says "${m.text}"` : ''}. Connecting again.`, true); }
@@ -495,7 +495,7 @@ async function nearAllowed() {
   return false;
 }
 // Everybody else hears the queue from the messenger, and finds the own place by the time when it appeared.
-if (PUBLIC) watchQueue(news => { port = Boolean(news); if (port) fromMessenger = false; if (!told) hear(news); }, { often: () => live });
+watchQueue(news => { port = Boolean(news); if (port) fromMessenger = false; if (!told) hear(news); }, { often: () => live }); // the local page too: server.py reads the port only as plain text
 let fromMessenger = false, began = [], ownSince;
 setInterval(() => {
   if (told || near || port || (live && !direct) || (says && !fromMessenger)) return;
@@ -669,11 +669,11 @@ async function checkServer() { // reload when the app's own files change
     scriptError = i.script_error || '';
     $('scriptError').hidden = !scriptError;
     $('scriptError').textContent = scriptError;
-    hear(i.status);
+    if (!port) hear(i.status);
     if (box !== i.box) { box = i.box; if (!live) idle(); }
     if (version && i.version !== version && !live && document.activeElement !== $('code')) location.reload();
     version ??= i.version;
-  } catch { hear(null); /* the server restarts, try again */ }
+  } catch { if (!port) hear(null); /* the server restarts, try again */ }
   setTimeout(checkServer, 2000);
 }
 if (PUBLIC) askNear(false); else checkServer(); // a public page must not knock on the visitor's computer unasked
