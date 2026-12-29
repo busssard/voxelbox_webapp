@@ -12,7 +12,7 @@ Every design goes into `static/patterns.js`: one entry with `id`, `name`, `group
 
 Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Code that mentions `'space'` also gets the Space bar. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
 
-`touch({ from, to, on, tap })` gets a finger or the mouse on the box itself. `from` and `to` are the places `[x, y, z]` where the line of sight goes into the box and out of it. `on` is true with the press and with every movement, and false when it lets go. `tap` is true at the end of a short press that stayed in its place. A preset with `touch` keeps the presses on the box for itself, so the view is turned beside the box or with two fingers. `act: 'Food'` in the entry adds a big key with this name below the picture, it sends `key('space')`, also from the laser button of a MIDI controller.
+`touch({ from, to, on, tap })` gets a finger or the mouse on the box itself. `from` and `to` are the places `[x, y, z]` where the line of sight goes into the box and out of it. `on` is true with the press and with every movement, and false when it lets go. `tap` is true at the end of a short press that stayed in its place. A preset with `touch` keeps the presses on the box for itself, so the view is turned beside the box or with two fingers. `drag: true` in the entry is for games that are steered by dragging: a finger then counts from the first moment (otherwise after 0.09 seconds, in case a second one follows) and also beside the box, so it does not have to cover what it moves. Two fingers still turn the view, the mouse still turns it beside the box, and buttons on the picture work as always. Beside the box `from` and `to` are the part of the line of sight that is as far away as the box. Copy the way Brick breaker does it, `touch()` in `static/bricks.js`: it adds up how far the finger has moved instead of jumping to it. `act: 'Food'` in the entry adds a big key with this name below the picture, it sends `key('space')`, also from the laser button of a MIDI controller.
 
 A MIDI controller works in every preset that has `key(name)`, without anything to add. Knobs and faders also send places: a preset that defines `aim({ x, y }, player)` gets them, from 0 left to 1 right and from 0 top to 1 bottom, one of the two may be missing.
 
@@ -41,6 +41,7 @@ A checkbox with the id `rainbow` hides the colour picker while it is ticked. `th
 | `view` | where one looks from: `{ yaw, pitch, dist }`, the first two in radians. Left out it is `{ yaw: 0.32, pitch: 0.16, dist: 45 }` |
 | `game: true` | no speed slider, the game sets its own speed. A game with a leaderboard also needs [two more places](howto-applet.md#c-a-game-with-keys-score-and-leaderboard) |
 | `act: 'Food'` | a big key with this name below the picture. It sends `key('space')`, and so do the Space bar and the laser button of a MIDI device |
+| `drag: true` | with `touch()`: a finger steers from the first moment and anywhere on the picture, see above |
 | `fixed: true` | no speed slider either, for a clock |
 | `bench: true` | only for "JavaScript" and "Python": the code window is large, always open and has examples |
 | `lang: 'python'` | only for "Python" |

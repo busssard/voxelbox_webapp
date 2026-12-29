@@ -6,7 +6,7 @@ export const BRICKS = `// Brick breaker: the paddle is right in front of you, th
 // The first brick after the paddle is 10 points, the next one of the same flight 20, then 30, up to 50. tests/bricks.mjs plays it all.
 const PAD = 1, HALF = 3, WIDER = 4, MOVE = 18, GLIDE = 45; // layer of the paddle, LEDs on each side of its middle, also with the plus, LEDs per second with keys, and with a finger or a knob
 const R = 1.05, NEAR = 2.6, EDGE = 1, BACK = 18; // how far the middle of the ball stays away from bricks, where it meets the paddle, the walls, and the back
-const SLOW = 11, FAST = 24, FASTER = 0.12; // LEDs per second of the ball in the first level, at most, and how many more it gets in every second
+const SLOW = 11, FAST = 36, FASTER = 0.3, CALM = 16; // LEDs per second of a new ball, at most, how many more it gets in every second, and at most while the box plays by itself
 const BEND = 1.1, HELP = [0, 0.4, 0.75, 1]; // how far to the side the edge of the paddle sends the ball, and how much a ball that broke nothing is drawn to a brick: after three such flights it always hits one
 const LIVES = 3, MOST = 9999, WARN = 1.5, WAIT = 8; // balls, points that fit into the box, seconds the corners come before the ball, seconds until the ball starts by itself
 const FALL = 7, EXTRA = 20, OFTEN = 0.22, PULL = 1.35; // LEDs per second of an extra, seconds it helps, how often a brick has one, LEDs of the paddle for one LED of the finger
@@ -15,7 +15,7 @@ const BALL = [1, 1, 1], PADDLE = [0, 0.85, 1], GIFT = [1, 0.1, 0.75], SPOT = [1,
 const SIGNS = { wide: ['..#..', '..#..', '#####', '..#..', '..#..'], slow: ['.....', '.....', '#####', '.....', '.....'], more: ['.....', '##.##', '##.##', '.....', '.....'] }; // plus: wider paddle, minus: slower ball, two dots: a second ball
 const clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
 
-// The levels. A brick is x, y, z, how wide, high and deep, and its colour
+// The levels. A brick is x, y, z, how wide, high and deep, and its colour. None is nearer than z = 9, so that there is time to get to the ball
 const FOUR = [0, 5, 11, 16], ALL = [0, 1, 2, 3], rim = (i, j) => i % 3 === 0 || j % 3 === 0; // four bricks of 4 LEDs in a row, with gaps
 const grid = make => ALL.flatMap(j => ALL.map(i => make(i, j))).filter(Boolean);
 const LEVELS = [
@@ -23,10 +23,10 @@ const LEVELS = [
   ['the pyramid', () => [...grid((i, j) => rim(i, j) && [FOUR[i], FOUR[j], 15, 4, 4, 2, RED]), ...grid((i, j) => !rim(i, j) && [FOUR[i], FOUR[j], 12, 4, 4, 2, ORANGE]), [8, 8, 9, 4, 4, 2, YELLOW]]],
   ['the checkerboard', () => grid((i, j) => ((i + j) % 2 ? [FOUR[i], FOUR[j], 15, 4, 4, 2, BLUE] : [FOUR[i], FOUR[j], 10, 4, 4, 2, ORANGE]))],
   ['the heart', () => [[3, 1, 5], [12, 1, 5], [0, 4, 5], [6, 4, 8], [15, 4, 5], [0, 7, 8], [9, 7, 2], [12, 7, 8], [3, 10, 5], [9, 10, 2], [12, 10, 5], [6, 13, 8], [9, 16, 2]].map(([x, y, w]) => [x, y, 13, w, 2, 3, RED])],
-  ['the towers', () => [...[8, 11, 14].flatMap((z, n) => [[1, 1], [14, 1], [1, 14], [14, 14]].map(([x, y]) => [x, y, z, 5, 5, 2, [YELLOW, GREEN, BLUE][n]])), [8, 8, 14, 4, 4, 2, ORANGE]]],
-  ['the cube', () => [8, 12, 16].flatMap((z, k) => [2, 8, 14].flatMap((y, j) => [2, 8, 14].map((x, i) => (i === 1) + (j === 1) + (k === 1) < 2 && [x, y, z, 4, 4, k < 2 ? 3 : 2, (i === 1) + (j === 1) + (k === 1) ? BLUE : YELLOW]))).filter(Boolean)],
-  ['the spiral', () => [...[[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [3, 2], [3, 3], [2, 3], [1, 3], [0, 3], [0, 2], [0, 1]].map(([i, j], n) => [FOUR[i], FOUR[j], 7 + Math.floor(n * 0.8), 4, 4, 2, [YELLOW, ORANGE, RED, VIOLET][Math.floor(n / 3)]]), [8, 8, 15, 4, 4, 2, GREEN]]],
-  ['the crater', () => [...grid((i, j) => rim(i, j) && [FOUR[i], FOUR[j], 8, 4, 4, 2, VIOLET]), ...grid((i, j) => !rim(i, j) && [FOUR[i], FOUR[j], 12, 4, 4, 2, ORANGE]), [8, 8, 15, 4, 4, 2, YELLOW]]],
+  ['the towers', () => [...[9, 12, 15].flatMap((z, n) => [[1, 1], [14, 1], [1, 14], [14, 14]].map(([x, y]) => [x, y, z, 5, 5, 2, [YELLOW, GREEN, BLUE][n]])), [8, 8, 15, 4, 4, 2, ORANGE]]],
+  ['the cube', () => [9, 13, 17].flatMap((z, k) => [2, 8, 14].flatMap((y, j) => [2, 8, 14].map((x, i) => (i === 1) + (j === 1) + (k === 1) < 2 && [x, y, z, 4, 4, k < 2 ? 3 : 2, (i === 1) + (j === 1) + (k === 1) ? BLUE : YELLOW]))).filter(Boolean)],
+  ['the spiral', () => [...[[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [3, 2], [3, 3], [2, 3], [1, 3], [0, 3], [0, 2], [0, 1]].map(([i, j], n) => [FOUR[i], FOUR[j], 9 + Math.floor(n * 0.6), 4, 4, 2, [YELLOW, ORANGE, RED, VIOLET][Math.floor(n / 3)]]), [8, 8, 14, 4, 4, 2, GREEN]]],
+  ['the crater', () => [...grid((i, j) => rim(i, j) && [FOUR[i], FOUR[j], 9, 4, 4, 2, VIOLET]), ...grid((i, j) => !rim(i, j) && [FOUR[i], FOUR[j], 12, 4, 4, 2, ORANGE]), [8, 8, 15, 4, 4, 2, YELLOW]]],
 ];
 
 const light = new Float32Array(24000), pad = { x: 9.5, y: 9.5, half: HALF };
@@ -34,16 +34,15 @@ let phase, level, bricks, balls, gifts, dust, lives, points, pace, since, waitin
 let held = {};
 
 function start(play, at = 0) {
-  phase = play ? 'play' : 'demo'; lives = LIVES; points = since = wide = 0; dust = []; place = grab = null; pad.half = HALF;
+  phase = play ? 'play' : 'demo'; lives = LIVES; points = since = wide = 0; pace = SLOW; dust = []; place = grab = null; pad.half = HALF;
   if (play) score(0);
   open(at);
 }
 function open(n) { // the next level
-  level = n; goal = null; pace = first();
+  level = n; goal = null;
   bricks = LEVELS[n % LEVELS.length][1]().map(([x, y, z, w, h, d, c], i) => ({ at: [x, y, z], size: [w, h, d], c, age: -0.3 - i * 0.04 })); // they appear one after the other
   rest();
 }
-const first = () => Math.min(FAST - 6, SLOW + level); // every level begins a little faster
 const name = () => 'Level ' + (level + 1) + ', ' + LEVELS[level % LEVELS.length][0];
 const tellPlayer = text => { if (phase === 'play') say(text); };
 function rest() { balls = []; gifts = []; waiting = 0; }
@@ -111,7 +110,7 @@ function leave(ball, x, y) { // away from the paddle. x and y: where it was hit,
     for (let i = 0; i < 2; i++) way[i] += (to[i] - way[i]) * help;
   }
   const long = Math.hypot(way[0], way[1], 1);
-  ball.v = [way[0] / long * pace, way[1] / long * pace, pace / long];
+  [way[0], way[1], 1].forEach((v, i) => { ball.v[i] = v / long * pace; }); // in place, fly() goes on with it
   ball.idle++; ball.row = 0;
 }
 function slope(b, p) { const [x, y, z] = b.at.map((v, i) => v + (b.size[i] - 1) / 2 - p[i]); return [x / z, y / z]; }
@@ -126,13 +125,13 @@ function smash(b, ball) {
 }
 function play(dt) { // the rules
   for (const b of bricks) b.age += dt;
-  wide = Math.max(0, wide - dt); pad.half = wide ? WIDER : HALF;
+  wide = Math.max(0, wide - dt); pad.half = wide ? WIDER : HALF; move(0, 0);
   if (waiting !== null) {
     waiting += dt;
     if (ready() && waiting > (phase === 'demo' ? 1.2 : WAIT)) launch();
     return;
   }
-  pace = Math.min(FAST, pace + FASTER * dt); // evenly with time
+  pace = Math.min(phase === 'demo' ? CALM : FAST, pace + FASTER * dt); // evenly with time
   for (const ball of balls) {
     const now = Math.hypot(...ball.v);
     ball.v = ball.v.map(v => v * pace / now);
@@ -151,7 +150,7 @@ function play(dt) { // the rules
     return tellPlayer(name() + '. ' + points + ' points');
   }
   if (balls.length) return;
-  lives--; pace = first(); wide = 0; goal = null; rest();
+  lives--; pace = SLOW; wide = 0; goal = null; rest();
   if (lives > 0) return tellPlayer('Ball lost. ' + (lives > 1 ? lives + ' balls left.' : 'This is the last one.'));
   if (phase === 'demo') return start(false, level);
   phase = 'over'; since = 0; score(points, true);
@@ -159,7 +158,7 @@ function play(dt) { // the rules
 }
 function take(what) { // an extra that the paddle has caught
   if (what === 'wide') { wide = EXTRA; tellPlayer('Wider paddle for ' + EXTRA + ' seconds'); }
-  if (what === 'slow') { pace = first() - 2; tellPlayer('Slower ball'); }
+  if (what === 'slow') { pace = Math.max(SLOW, pace - 6); tellPlayer('Slower ball'); }
   if (what === 'more' && balls.length) { const [b] = balls; balls.push({ ...b, p: [...b.p], v: [-b.v[0], -b.v[1], b.v[2]] }); tellPlayer('Second ball. The game goes on as long as you keep one of them'); }
 }
 
@@ -201,7 +200,7 @@ function steer(far, to) { // to: a place to go to, otherwise the keys
   if (to) move(clamp(to.x - pad.x, -far, far), clamp(to.y - pad.y, -far, far));
   else move(((held.right ? 1 : 0) - (held.left ? 1 : 0)) * far, ((held.down ? 1 : 0) - (held.up ? 1 : 0)) * far);
 }
-const lands = ball => (ball.lost ? null : fly({ p: [...ball.p], v: [...ball.v] }, 6, true)); // where and when it will be at the paddle
+const lands = ball => (ball.lost ? null : fly({ p: [...ball.p], v: [...ball.v] }, 20, true)); // where and when it will be at the paddle
 function pilot() { // plays by itself: goes to where the next ball arrives, and turns the paddle so that it flies to a brick
   const next = balls.map(lands).filter(Boolean).sort((a, b) => a.time - b.time)[0];
   if (!next) return waiting === null ? null : { x: 9.5, y: 9.5 };
@@ -246,7 +245,7 @@ function drawPaddle() { // a frame, so that everything behind it can be seen
   const x = Math.round(pad.x), y = Math.round(pad.y), h = pad.half;
   for (let j = -h; j <= h; j++) for (let i = -h; i <= h; i++) {
     const edge = Math.abs(i) === h || Math.abs(j) === h;
-    if (edge) put(x + i, y + j, PAD, PADDLE, wide && wide < 3 ? 0.75 + 0.25 * Math.cos(wide * 2 * Math.PI) : 1);
+    if (edge) put(x + i, y + j, PAD, PADDLE, wide && wide < 3 ? 0.8 + 0.2 * Math.cos(wide * 2 * Math.PI) : 1);
   }
   put(x, y, PAD, PADDLE, 0.45); // its middle
   if (waiting !== null) sphere([pad.x, pad.y, NEAR], BALL, 1);
