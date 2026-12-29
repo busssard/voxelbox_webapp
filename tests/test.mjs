@@ -147,7 +147,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
   const { code, options: [{ choices: rules }, { choices: starts }] } = PATTERNS.find(p => p.id === 'life'), said = [];
   const run = (rule, start) => { // the pattern with a door to its inside. put(cells) replaces the world
     const options = { rule, start };
-    return { options, ...new Function('dist', 'say', 'options', code + `;return { frame, voxel, key, begin, next, neighbours, at, shape, RULES, get: () => ({ cells, generation, rest, level }),
+    return { options, ...new Function('dist', 'say', 'options', code + `;return { frame, voxel, key, hear, begin, next, neighbours, at, shape, RULES, get: () => ({ cells, generation, rest, level }),
       put: list => { frame(0, 1 / 30); cells.fill(0); seen.clear(); generation = 0; for (const p of list) cells[at(...p)] = 1; } };`)((x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), t => said.push(t), options) };
   };
   const list = w => [...w.get().cells].flatMap((c, i) => (c ? [i] : [])), ids = (w, cells, by = [0, 0, 0]) => cells.map(p => w.at(...p.map((v, i) => v + by[i]))).sort((a, b) => a - b), same = (a, b) => String(a) === String(b);
@@ -205,7 +205,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
     const f = film(w, wait), low = f.findIndex(s => s.level === 0 && s.generation === 0), up = f.at(-1);
     check(`life ${name}, then a new world`, words.test(said[0]) && /new world/.test(said[1]) && low > 0 && up.level === 1 && list(w).length > 100, `${said[0]} After ${(low / 30).toFixed(1)} s.`);
   }
-  for (const [rule] of rules) for (const [start] of starts.slice(1)) { // two minutes each, with nobody there
+  for (const [rule] of rules) for (const [start] of starts.slice(1).filter(s => s[0] !== 'mine')) { // two minutes each, with nobody there
     const w = run(rule, start), ends = [];
     let dark = 0, longest = 0, most = 0, last = 0, jump = 0, slow = 0; said.length = 0;
     for (let i = 0; i < 3600; i++) {
@@ -231,6 +231,54 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
     check('life stays below 6 generations per second', fast.get().generation - from === 30, `${(fast.get().generation - from) / 5} per second at three times the speed`);
     const o = run('sparks', 'cloud'); film(o, 4); o.options.rule = 'coral'; const f = film(o, 2);
     check('life with another rule starts a new world', f.some(s => s.level === 0) && f.at(-1).generation < 5);
+  }
+  { // a drawing from the page
+    const at = (x, y, z) => x + y * 20 + z * 400, light = w => Float32Array.from({ length: 8000 }, (_, i) => Math.max(0, ...(w.voxel(i % 20, Math.floor(i / 20) % 20, Math.floor(i / 400)) || [0])));
+    const lit = w => [...light(w)].flatMap((v, i) => (v > 0.7 ? [i] : [])), frame = [at(0, 0, 3), at(19, 19, 3)];
+    const w = run('blocks', 'mine'), cells = [];
+    film(w, 0.1); w.hear({ cells, frame, lives: false }); film(w, 1);
+    let right = 0;
+    for (const p of [[0, 0, 0], [7, 3, 0], [19, 19, 0], [4, 5, 19], [12, 0, 9]]) { cells.push(at(...p)); w.hear({ cells: [...cells], frame, lives: false }); film(w, 0.3); right += same(lit(w), [...cells].sort((a, b) => a - b)); }
+    check('life, a drawing arrives cell by cell in the right place', right === 5, `${right} of 5`);
+    check('life shows the frame of the layer in hand', frame.every(i => light(w)[i] > 0.5 && light(w)[i] < 0.7));
+    const before = light(w); w.key('space'); film(w, 10, 0.1);
+    check('life stands still while somebody draws', same(light(w), before) && w.get().generation === 0, '10 s at three times the speed, and Space changes nothing');
+    cells.pop(); w.hear({ cells: [...cells], frame, lives: false }); film(w, 0.6);
+    check('life, a cell can be taken away again', lit(w).length === 4 && !light(w)[at(12, 0, 9)]);
+    const slow = run('blocks', 'mine'); slow.frame(0, 1 / 30); slow.hear({ cells, frame, lives: false }); film(slow, 2, 0); const seen = lit(slow).length; cells.push(at(1, 1, 1)); slow.hear({ cells: [...cells], frame, lives: false }); film(slow, 0.3, 0);
+    check('life can be drawn while the speed is 0', seen === 4 && lit(slow).length === 5);
+
+    const start = bar.map(([x, y, z]) => at(x + 5, y + 5, z + 5)), l = run('blocks', 'mine'); // turns by itself, so its first generation is known
+    l.hear({ cells: start, frame, lives: false }); film(l, 2); said.length = 0;
+    l.hear({ cells: start, frame, lives: true });
+    while (!l.get().generation) l.frame(0, 1 / 30);
+    const first = Uint8Array.from({ length: 8000 }, (_, i) => { const n = l.neighbours(i, Uint8Array.from({ length: 8000 }, (_, k) => start.includes(k))); return start.includes(i) ? [5, 6, 7].includes(n) : n === 6; });
+    check('life, a drawing lives with the right first generation', same(l.get().cells, first) && list(l).length === 6 && !same(list(l), start), list(l).join());
+    film(l, 0.7); check('life, the frame is gone then', frame.every(i => !light(l)[i]));
+    const back = film(l, 12), again = back.findIndex((s, i) => i && s.generation === 0 && back[i - 1].generation > 0);
+    check('life, the same drawing starts again after its end', again > 0 && back[again].level < 0.1 && said.some(t => /repeats itself.*Your drawing starts again/.test(t)) && same(back[again].cells, Uint8Array.from({ length: 8000 }, (_, k) => start.includes(k))), said.find(t => /^This/.test(t)));
+    const d = run('embers', 'mine'); d.hear({ cells: [at(5, 5, 0)], frame, lives: false }); film(d, 2); d.hear({ cells: [at(5, 5, 0)], frame, lives: true });
+    const life = film(d, 20), births = life.filter((s, i) => i && s.generation === 0 && life[i - 1].generation > 0).length;
+    check('life, a drawing that dies at once comes back calmly', births >= 4 && births <= 10, `${births} times in 20 s`);
+    film(l, 2); l.hear({ lives: false }); film(l, 1);
+    check('life goes back to the drawing', same(lit(l), start) && l.get().generation === 0);
+
+    // somebody hammers on the two buttons at full speed, in every rhythm that lets a generation through
+    const many = Array.from({ length: 400 }, (_, i) => i).filter(i => i % 5 < 3);
+    let worst = 0, jump = 0, lived = 0;
+    for (const on of [8, 10, 11, 13, 16]) for (const off of [1, 3, 6]) {
+      const f = run('coral', 'mine'), high = new Uint8Array(8000), count = new Uint8Array(8000);
+      f.hear({ cells: many, frame, lives: false }); film(f, 2, 0.1);
+      let old = light(f);
+      for (let i = 0; i < 300; i++) {
+        f.hear({ cells: many, frame, lives: i % (on + off) < on }); f.frame(0, 0.1);
+        const now = light(f); let sum = 0;
+        for (let k = 0; k < 8000; k++) { sum += now[k] - old[k]; if (high[k] && now[k] < 0.3) high[k] = 0; else if (!high[k] && now[k] > 0.6) { high[k] = 1; count[k]++; } }
+        jump = Math.max(jump, Math.abs(sum)); lived = Math.max(lived, f.get().generation); old = now;
+      }
+      worst = Math.max(worst, Math.max(...count) / 10);
+    }
+    check('life does not flash when somebody hammers on the buttons', lived > 0 && worst <= 3, `at most ${worst} flashes per second, light changes by ${(jump / 80).toFixed(1)} % per frame at most, reached generation ${lived}`);
   }
   tell({ type: 'set', values: { options: { rule: 'coral', start: 'cloud' } } }); tell({ type: 'code', code, restart: true });
   const ms = (await frames(90)).map(m => m.ms).sort((a, b) => a - b);

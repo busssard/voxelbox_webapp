@@ -105,11 +105,16 @@ for (const p of PATTERNS) {
   b.onclick = () => { settings.pattern = p.id; choose(true); };
   $('patterns').append(b);
 }
+const forLife = p => p.id === 'life' && optionsOf(p).start === 'mine' && codeOf(p).includes("'mine'"); // the visitor draws the first cells
+function stand(p) { // the camera
+  const place = forLife(p) ? PATTERNS.find(o => o.id === 'draw').view : p.view;
+  if (seenFrom !== (seenFrom = place) && p.id !== 'pong') view?.lookFrom(place); // Pong does this itself
+}
 function choose(restart) {
   const p = current(), pours = p.id === 'sandbox';
   if (!pours) sandbox.sync(false);
   pong.sync(p.id === 'pong');
-  if (seenFrom !== (seenFrom = p.view) && p.id !== 'pong') view?.lookFrom(p.view); // Pong does this itself
+  stand(p);
   const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   clearTimeout(typing);
@@ -149,14 +154,14 @@ function choose(restart) {
   else if (p.id === 'draw') engine.postMessage({ type: 'draw' });
   else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
   else engine.postMessage({ type: 'code', code, restart });
-  drawer.show(p.id === 'draw');
+  drawer.show(p.id === 'draw' || forLife(p), forLife(p));
   if (live) pong.sends(true); // the new program does not know yet
   if (pours) sandbox.sync(true);
 }
 
 // games
 function showPad() {
-  const pours = current().id === 'sandbox', pad = game && (!pours || sandbox.keys); // the Sandbox shows the keys only if asked
+  const pours = current().id === 'sandbox', pad = game && !forLife(current()) && (!pours || sandbox.keys); // the Sandbox shows the keys only if asked
   $('pad').hidden = !pad || pong.local; // two on one device have half of the picture each instead
   $('pour').hidden = !pours;
   document.body.classList.toggle('game', pad);
@@ -389,6 +394,7 @@ function showOptions(p, code) { // the pattern's own settings, as far as its cod
       store.set('settings', settings);
       showSettings();
       pushSettings();
+      if (p.id === 'life') { stand(p); showPad(); drawer.show(forLife(p), true); }
     };
     label.append(o.label, out, field);
     return label;
