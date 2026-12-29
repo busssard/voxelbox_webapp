@@ -1,5 +1,6 @@
 // Straight from the page to the box: a WebSocket, every message is one frame of 24000 bytes and nothing else.
 export const BOX = 'wss://voxelbox.coderdojo.red:5007'; // the only place with this address
+export const STATUS = 'wss://voxelbox.coderdojo.red:5006'; // what the box says about its queue
 
 const FRAME = 24000, PATIENCE = 5000; // bytes, and ms for one try to connect
 const AGAIN = [500, 1000, 2000, 4000, 8000]; // ms to wait before each new try, when the connection breaks while sending
@@ -65,4 +66,49 @@ export function openBox(tell, url = BOX, make = u => new WebSocket(u)) {
       ws?.close();
     },
   };
+}
+
+// The queue straight from port 5006. At the end of December 2026 that was plain text over TCP, which no browser can open, so this fails quietly
+// and tries again every five minutes. As soon as the port is a WebSocket with the same words, every page knows its own place without any help.
+// tell() gets the same as from understand(), with the missing planes, or null when the connection is gone. often() is true while we send.
+export function watchQueue(tell, { often = () => false, url = STATUS, make = u => new WebSocket(u), later = 300000 } = {}) {
+  let ws = null, ended = false, timer = 0, asking = 0, pause = later;
+  function connect() {
+    let mine, text = '', missing = [], n = 0, known = false;
+    const over = () => {
+      if (mine !== ws || ended) return;
+      ws = null;
+      clearTimeout(timer); clearInterval(asking);
+      mine?.close();
+      if (known) tell(null);
+      pause = known ? 2000 : Math.min(later, pause * 2); // it worked a moment ago, so it will come back soon
+      timer = setTimeout(connect, pause);
+    };
+    try { mine = ws = make(url); } catch { mine = ws = null; return over(); }
+    timer = setTimeout(over, PATIENCE); // also if it opens but says nothing we understand
+    mine.onopen = () => {
+      const ask = () => { if (mine.readyState === 1 && (n++ % 5 === 0 || often())) mine.send(n % 30 === 1 ? 'STATUS\nQUEUE\n' : 'QUEUE\n'); };
+      ask();
+      asking = setInterval(ask, 1000);
+    };
+    mine.onmessage = e => { // an answer may come as one message or line by line, and ends with OK or ERR
+      if (typeof e.data !== 'string' || mine !== ws || ended) return;
+      text += e.data.replace(/\n?$/, '\n');
+      if (text.length > 20000) return over();
+      for (let end; (end = /^(OK|ERR.*)\r?\n/m.exec(text));) {
+        const answer = text.slice(0, end.index).replace(/\r/g, '');
+        text = text.slice(end.index + end[0].length);
+        const gone = /^planes missing:(.*)$/m.exec(answer)?.[1], status = understand(answer);
+        if (gone !== undefined) missing = [...gone.matchAll(/\b1?\d\b/g)].map(Number);
+        if (!status) continue;
+        known = true;
+        clearTimeout(timer);
+        timer = setTimeout(over, 20000); // silent for too long
+        tell({ ...status, missing });
+      }
+    };
+    mine.onclose = mine.onerror = () => setTimeout(over); // later, because closing it calls this again
+  }
+  connect();
+  return { close() { ended = true; clearTimeout(timer); clearInterval(asking); ws?.close(); } };
 }

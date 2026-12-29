@@ -2,6 +2,7 @@ import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
 import { ownPlace } from './online.js';
+import { watchQueue } from './box.js';
 import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
@@ -455,31 +456,32 @@ function turn() { // in plain words, once the box has us in its list
 let title = document.title;
 // The box does not tell a page that sends to it directly whether it is its turn. If server.py runs on the same device, it knows:
 // both have the same address. Asked only while sending, and never without the visitor: a press on the button, or the browser's permission.
-let near = false;
+let near = false, port = false; // port: the page reads port 5006 of the box itself, which beats every other way
 async function askNear(pressed) {
-  if (near || !direct || !live) return;
+  if (near || port || !direct || !live) return;
   if (!pressed && !store.get('near', false) && !await nearAllowed()) return;
   near = true;
-  for (let fails = 0; live && direct && !told && fails < 3;) {
+  for (let fails = 0; live && direct && !told && !port && fails < 3;) {
     try {
       const news = await (await fetch(SERVER + '/info')).json();
       fails = 0;
       store.set('near', true);
-      if (live && direct && !told) hear(news.status ?? null);
+      if (live && direct && !told && !port) hear(news.status ?? null);
     } catch { fails++; }
     await new Promise(r => setTimeout(r, 1000));
   }
   near = false;
-  if (live && direct && !told) { store.set('near', false); hear(null); if (pressed) $('note').textContent = 'No server.py answers on this device.'; }
+  if (live && direct && !told && !port) { store.set('near', false); hear(null); if (pressed) $('note').textContent = 'No server.py answers on this device.'; }
 }
 async function nearAllowed() {
   for (const name of ['loopback-network', 'local-network-access']) try { if ((await navigator.permissions.query({ name })).state === 'granted') return true; } catch { /* this browser does not know it */ }
   return false;
 }
 // Everybody else hears the queue from the messenger, and finds the own place by the time when it appeared.
+if (PUBLIC) watchQueue(news => { port = Boolean(news); if (port) fromMessenger = false; if (!told) hear(news); }, { often: () => live });
 let fromMessenger = false, began = [], ownSince;
 setInterval(() => {
-  if (told || near || (live && !direct) || (says && !fromMessenger)) return;
+  if (told || near || port || (live && !direct) || (says && !fromMessenger)) return;
   const news = board.news();
   if (!news) { if (fromMessenger) { fromMessenger = false; hear(null); } return; }
   const found = ownPlace(news, live ? began : [], live ? ownSince : undefined);

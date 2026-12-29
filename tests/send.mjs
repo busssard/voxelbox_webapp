@@ -1,9 +1,12 @@
 // node tests/send.mjs. The page sends straight to the box (static/box.js), here to a fake box on this computer with the rules of the real one.
 import { createServer } from 'node:net';
-import { openBox, understand, BOX } from '../static/box.js';
+import { createServer as createWeb } from 'node:http';
+import { openBox, understand, watchQueue, BOX, STATUS } from '../static/box.js';
+import { acceptSocket } from './websocket.mjs';
 import { startBox, picture, wait, until, gaps, FRAME, RULE } from './box.mjs';
 
 let failed = 0;
+const Real = WebSocket, real = url => new Real(url); // a test below puts another one in its place
 const check = (name, ok, info = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, info); if (!ok) failed++; };
 async function open(url, make) {
   const news = [], start = performance.now(), page = openBox(m => news.push(m), url, make);
@@ -111,6 +114,32 @@ await Promise.all(Object.entries(tests).map(([name, test]) => test().catch(e => 
   say({ type: 'set', values: { sending: true, server: 'http://helper', run: 1 } });
   check('no box: the frames go to server.py', said.some(m => m.type === 'box' && m.error) && await until(() => posted.length > 3) && posted.every(([url, size]) => url === 'http://helper/frame' && size === FRAME), `${posted.length} frames`);
   say({ type: 'set', values: { sending: false } });
+}
+{ // the queue from port 5006, once that is a WebSocket. Here it is one already
+  let queue = ['1.2.3.4 active, nobody is waiting'], whole = true, words = [], open = new Set(), news = [];
+  const web = createWeb((_, answer) => answer.end()), list = () => ['you are 1.2.3.4, active', ...queue.map((q, i) => `${i + 1} ${q}`), 'OK'];
+  web.on('upgrade', (...all) => {
+    const line = acceptSocket(...all), say = lines => (whole ? line.send(lines.join('\n') + '\n') : lines.forEach(l => line.send(l)));
+    open.add(line); say(list());
+    line.addEventListener('message', ({ data }) => { for (const word of data.trim().split('\n')) { words.push(word); say(word === 'QUEUE' ? list() : ['sharing: on', 'planes missing: 3, 17', 'OK']); } });
+  });
+  await new Promise(done => web.listen(0, '127.0.0.1', done));
+  const url = `ws://127.0.0.1:${web.address().port}`, watch = watchQueue(m => news.push(m), { url, make: real, often: () => true });
+  check('port 5006 as a WebSocket: own place, alone without seconds, and the missing planes', await until(() => news.at(-1)?.missing.length === 2) && JSON.stringify(news.at(-1)) === '{"queue":1,"position":1,"state":"active","missing":[3,17]}', JSON.stringify(news.at(-1)));
+  whole = false; queue = ['9.9.9.9 active, 14 s left', '1.2.3.4 waiting, 14 s until its turn'];
+  check('also when every line is a message of its own', await until(() => news.at(-1)?.queue === 2) && news.at(-1).position === 2 && news.at(-1).seconds === 14, JSON.stringify(news.at(-1)));
+  queue = ['9.9.9.9 active, 9 s left'];
+  check('thrown out: the queue without us', await until(() => news.at(-1)?.queue === 1) && news.at(-1).position === undefined, JSON.stringify(news.at(-1)));
+  for (const line of open) line.socket.destroy();
+  check('gone: it says so, and comes back after 2 s', await until(() => news.at(-1) === null) && await until(() => news.at(-1)?.queue === 1, 5000));
+  check('it only ever asks QUEUE and STATUS', [...new Set(words)].sort().join() === 'QUEUE,STATUS');
+  watch.close(); web.close();
+  const plain = createServer(s => { s.on('error', () => {}); s.write('you are 1.2.3.4, not sending\nOK\n'); s.on('data', () => s.write('ERR unknown command, try HELP\n')); }); // as the port is today
+  let tries = 0; plain.on('connection', () => tries++);
+  await new Promise(done => plain.listen(0, '127.0.0.1', done));
+  const quiet = [], other = watchQueue(m => quiet.push(m), { url: `ws://127.0.0.1:${plain.address().port}`, make: real });
+  await wait(1500); check('plain text over TCP, as today: quiet, and not again and again', !quiet.length && tries === 1 && STATUS === 'wss://voxelbox.coderdojo.red:5006', `${tries} try`);
+  other.close(); plain.close();
 }
 console.log(failed ? `${failed} FAILED` : 'all passed', `${(performance.now() / 1000).toFixed(1)} s`);
 process.exit(failed ? 1 : 0);
