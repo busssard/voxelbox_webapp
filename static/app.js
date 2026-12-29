@@ -11,6 +11,7 @@ import { createMic } from './mic.js';
 import { createMotion } from './motion.js';
 import { createSandbox } from './sandbox-bar.js';
 import { createDraw } from './draw-bar.js';
+import { createTouch } from './touch.js';
 
 const $ = id => document.getElementById(id);
 const FPS = 30;
@@ -117,8 +118,9 @@ function stand(p) { // the camera
   if (seenFrom !== (seenFrom = place) && p.id !== 'pong') view?.lookFrom(place); // Pong does this itself
 }
 function choose(restart) {
-  const p = current(), pours = p.id === 'sandbox';
+  const p = current(), pours = p.id === 'sandbox', touches = Boolean(p.code) && !p.lang && /\bfunction touch\(/.test(codeOf(p));
   if (!pours) sandbox.sync(false);
+  if (!touches) finger.show(false);
   pong.sync(p.id === 'pong');
   stand(p);
   const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
@@ -166,6 +168,7 @@ function choose(restart) {
   motion.choose(p.id === 'rocks');
   if (live) pong.sends(true); // the new program does not know yet
   if (pours) sandbox.sync(true);
+  if (touches) finger.show(true);
 }
 
 // games
@@ -175,6 +178,9 @@ function showPad() {
   $('pour').hidden = !pours;
   $('boost').hidden = $('laser').hidden = current().id !== 'rocks';
   $('again').hidden = current().id !== 'dodge';
+  $('act').hidden = !current().act;
+  $('act').textContent = current().act ?? '';
+  document.body.classList.toggle('acts', Boolean(current().act));
   document.body.classList.toggle('game', pad);
 }
 let game = false, paused = false, said = '', scriptError = '';
@@ -186,6 +192,7 @@ let game = false, paused = false, said = '', scriptError = '';
 //   input(1, 'boost', true)     the boost of Spaceship until it is let go, and 'laser' for one shot. Other games do not get these two
 // Player 2 counts only while two people play on this device. Games without paddles ignore positions, games without release only see the press.
 function input(player, what, down = true) {
+  if (what === 'laser' && current().act) what = 'space'; // the one extra button of other devices
   if (!game || (player !== 1 && !pong.local) || (EXTRA.includes(what) && current().id !== 'rocks')) return;
   if (what === 'start' && (current().id !== 'dodge' || (down && camera.go()))) return; // the first press turns the camera on
   board.touch();
@@ -204,7 +211,7 @@ function letGo(key) {
 }
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
 const EXTRA = ['boost', 'laser'];
-const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || (current().id === 'dodge' && e.key === ' ' && 'start') || KEYS[e.key?.toLowerCase()]);
+const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || (current().id === 'dodge' && e.key === ' ' && 'start') || (current().act && e.key === ' ' && 'space') || KEYS[e.key?.toLowerCase()]);
 const ownsSpace = e => sandbox.ownsSpace(e.target) || e.target.dataset.id === settings.pattern; // on the tile of the running game it would only start again
 function setPause(on) {
   paused = on;
@@ -281,6 +288,9 @@ const camera = createCamera($, store, {
     engine.postMessage({ type: 'hear', data: { figure: relief, glide } });
   },
 });
+
+// a finger or the mouse on the box, for presets that define touch()
+const finger = createTouch({ canvas: $('view'), view: () => view, send: m => engine.postMessage({ type: 'touch', ...m }) });
 
 // microphone
 const mic = createMic($, {

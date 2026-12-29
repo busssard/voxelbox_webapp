@@ -48,7 +48,7 @@
   input[type=checkbox]:checked { border-color: var(--line); }
   input[type=color] { border: 1.5px solid var(--line); background: #fff; }
   #handle { background: #ffd84a; box-shadow: 0 0 0 3px #0b0c0e, 0 0 0 4.5px #ffd84a; } /* the text calls it the yellow handle */
-  #pad :is(#pause, #pour, #laser, #boost, #again) { background: #34373a; }
+  #pad :is(#pause, #pour, #act, #laser, #boost, #again) { background: #34373a; }
 
   #padRoom, #drawKept { --field: #0b0c0e; --hall: #0b0c0e; --truss: #ffd56b; --line: #dcae48; color: #f4f5f2; } /* the painter draws with light, so on black */
   #palette svg { padding: 2px; border-radius: 3px; background: var(--chip); }

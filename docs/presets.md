@@ -10,6 +10,8 @@ Every design goes into `static/patterns.js`: one entry with `id`, `name` and `co
 
 Keys: `key(name)` is called for left, right, up and down, again and again while the key is held, `release(name)` when it is let go. Code that mentions `'space'` also gets the Space bar. `aim({ x, y })` gets positions from 0 to 1. All three are optional.
 
+`touch({ from, to, on, tap })` gets a finger or the mouse on the box itself. `from` and `to` are the places `[x, y, z]` where the line of sight goes into the box and out of it. `on` is true with the press and with every movement, and false when it lets go. `tap` is true at the end of a short press that stayed in its place. A preset with `touch` keeps the presses on the box for itself, so the view is turned beside the box or with two fingers. `act: 'Food'` in the entry adds a big key with this name below the picture, it sends `key('space')`, also from the laser button of a MIDI controller.
+
 A MIDI controller works in every preset that has `key(name)`, without anything to add. Knobs and faders also send places: a preset that defines `aim({ x, y }, player)` gets them, from 0 left to 1 right and from 0 top to 1 bottom, one of the two may be missing.
 
 A preset can have its own settings in `options`. The code reads for example `options.wrap` whenever it needs it, so a change works at once and nothing restarts. The page remembers it, and shows a setting only while the code uses it.

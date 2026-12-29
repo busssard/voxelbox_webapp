@@ -227,14 +227,14 @@ body.coding #patterns { grid-template-columns: repeat(auto-fill, minmax(150px, 1
 #pad [data-key=down] { grid-area: down; rotate: 180deg; background: #00bfcc; color: #13112a; }
 #pad [data-key=left] { grid-area: left; rotate: -90deg; background: #990000; }
 #pad [data-key=right] { grid-area: right; rotate: 90deg; background: #008000; }
-.pong #pad [data-key], .flight #pad [data-key], .sandbox #pad [data-key]:not([id]) { background: var(--keys); color: var(--text); touch-action: none; } /* held down, so no scrolling from here */
+.pong #pad [data-key], .flight #pad [data-key], .sandbox #pad [data-key]:not([id]), .acts #pad [data-key]:not([id]) { background: var(--keys); color: var(--text); touch-action: none; } /* held down, so no scrolling from here */
 
-#pad #pour { grid-area: pour; }
+#pad :is(#pour, #act) { grid-area: pour; }
 #pad #pause { grid-area: pause; }
 #pad #laser { grid-area: laser; }
 #pad #boost { grid-area: boost; }
 #pad #again { grid-area: again; }
-#pad :is(#pause, #pour, #laser, #boost, #again) { background: var(--raised); font: 600 15px var(--font); }
+#pad :is(#pause, #pour, #act, #laser, #boost, #again) { background: var(--raised); font: 600 15px var(--font); }
 .flight { --more: calc(1.7 * var(--key) + 12px); } /* the two more keys, wide and a little apart, for the other thumb */
 .flight #pad { grid-template: 'pause up . . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) calc(.2 * var(--key)) calc(1.5 * var(--key)); }
 /* Block dodge is played from 2 or 3 metres away: one row with two buttons, and text that can be read from there */
