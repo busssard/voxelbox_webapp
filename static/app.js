@@ -1,6 +1,7 @@
 import { PATTERNS } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
+import { ownPlace } from './online.js';
 import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
 import { createPong } from './pong.js';
@@ -72,7 +73,7 @@ function onEngine({ data: m }) {
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
   else if (m.type === 'print') codeStatus({ said: m.text });
   else if (m.type === 'codeError') codeStatus({ fault: m });
-  else if (m.type === 'sent') { if (live && !told) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
+  else if (m.type === 'sent') { if (live && !told && !direct) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
   else if (m.type === 'queue') { if (live) hear(told = m.status); }
   else if (m.type === 'again') { if (live) status(`The connection to the box broke${m.text ? `, it says "${m.text}"` : ''}. Connecting again.`, true); }
@@ -456,11 +457,45 @@ function turn() { // in plain words, once the box has us in its list
 }
 // a halo around the picture: big while the box shows us, thin while we wait, calm if the box does not say
 let title = document.title;
+// The box does not tell a page that sends to it directly whether it is its turn. If server.py runs on the same device, it knows:
+// both have the same address. Asked only while sending, and never without the visitor: a press on the button, or the browser's permission.
+let near = false;
+async function askNear(pressed) {
+  if (near || !direct || !live) return;
+  if (!pressed && !store.get('near', false) && !await nearAllowed()) return;
+  near = true;
+  for (let fails = 0; live && direct && !told && fails < 3;) {
+    try {
+      const news = await (await fetch(SERVER + '/info')).json();
+      fails = 0;
+      store.set('near', true);
+      if (live && direct && !told) hear(news.status ?? null);
+    } catch { fails++; }
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  near = false;
+  if (live && direct && !told) { store.set('near', false); hear(null); if (pressed) $('note').textContent = 'No server.py answers on this device.'; }
+}
+async function nearAllowed() {
+  for (const name of ['loopback-network', 'local-network-access']) try { if ((await navigator.permissions.query({ name })).state === 'granted') return true; } catch { /* this browser does not know it */ }
+  return false;
+}
+// Everybody else hears the queue from the messenger, and finds the own place by the time when it appeared.
+let fromMessenger = false, began = [], ownSince;
+setInterval(() => {
+  if (told || near || (live && !direct) || (says && !fromMessenger)) return;
+  const news = board.news();
+  if (!news) { if (fromMessenger) { fromMessenger = false; hear(null); } return; }
+  const found = ownPlace(news, live ? began : [], live ? ownSince : undefined);
+  ownSince = found.known;
+  fromMessenger = true;
+  hear(found.says);
+}, 1000);
 let renewed = -1e4; // when the connection was made new
 let listed = false, missed = 0, tries = 0; // listed: the box had us in its queue. missed: since when it does not any more. tries to come back
 function lost() { // the box answers, but we are not in its queue any more. True once that is certain
   if (!live || !says || says.position) { if (live && says?.position) { listed = true; tries = 0; } missed = 0; return false; }
-  if (!listed || starting) return false; // never seen there: in mobile networks that can happen although the picture arrives
+  if (!listed || starting || (performance.now() - renewed < 4000 && fromMessenger)) return false; // never seen there: in mobile networks that can happen although the picture arrives
   const now = performance.now();
   missed ||= now;
   if (now - missed > 2000 + tries * 5000) {
@@ -471,16 +506,30 @@ function lost() { // the box answers, but we are not in its queue any more. True
 }
 async function again() { // a new connection, so that the box takes us as somebody new
   renewed = performance.now();
+  began.push(Date.now() / 1000);
   if (direct) return engine.postMessage({ type: 'box', on: true });
   const r = await post('/start').catch(() => null);
   if (r?.ok && live) { ({ run } = await r.json()); pushSettings(); }
 }
+let turnTimer = 0;
+function turned(before, air) { // a big sign when we come onto the box or have to leave it
+  const text = air === 'active' ? 'You are on the box!' : before === 'active' && air === 'waiting' ? 'Your turn is over' : air === 'lost' ? 'Thrown out of the queue' : '';
+  if (!text) return;
+  $('turn').textContent = text;
+  $('turn').dataset.kind = air;
+  $('turn').hidden = false;
+  navigator.vibrate?.(air === 'active' ? 120 : [200, 100, 200]);
+  clearTimeout(turnTimer);
+  turnTimer = setTimeout(() => { $('turn').hidden = true; }, 4000);
+}
 function onAir() {
   const gone = lost(), air = !live ? '' : gone ? 'lost' : says?.position && !says.text ? says.state : 'sending', time = says?.seconds;
-  if (document.body.dataset.air !== air) document.body.dataset.air = air;
-  const text = air === 'active' ? `On the box now${time === undefined ? '' : `, ${time} s left`}` : air === 'waiting' ? `Number ${says.position} in the queue${time === undefined ? '' : `, your turn in ${time} s`}` : gone ? 'Not on the box any more, trying to come back' : '';
+  const before = document.body.dataset.air ?? '';
+  if (before !== air) { document.body.dataset.air = air; turned(before, air); }
+  const text = air === 'active' ? `On the box now${time === undefined ? '' : `, ${time} s left`}` : air === 'waiting' ? `Number ${says.position} in the queue${time === undefined ? '' : `, your turn in ${time} s`}` : gone ? 'Not on the box any more, trying to come back' : air && direct ? 'Sending. The box does not say if it is your turn' : '';
   if ($('air').textContent !== text) $('air').textContent = text;
   $('air').hidden = !text;
+  $('askNear').hidden = !(air === 'sending' && direct && !near && !says);
   document.title = text ? `${text} | ${title}` : title;
 }
 function status(text, bad = false) { $('status').textContent = text; $('status').classList.toggle('bad', bad); }
@@ -523,12 +572,14 @@ async function start() {
     told = null;
     onAir();
     listed = false; missed = tries = 0;
+    began = [Date.now() / 1000]; ownSince = undefined;
     startedAt = counted = performance.now();
     onBox = 0;
     $('send').textContent = 'Stop sending';
     $('send').classList.add('live');
     pushSettings();
     pong.sends(true);
+    askNear(false);
   } catch (e) {
     clearTimeout(asking);
     pong.release();
@@ -576,6 +627,7 @@ $('copy').onclick = async () => {
   setTimeout(() => { $('copy').textContent = 'Copy the line'; }, 2000);
 };
 $('send').onclick = () => (live ? stop() : start());
+$('askNear').onclick = () => askNear(true).then(onAir);
 
 showSettings();
 startEngine();
