@@ -1,6 +1,7 @@
 import { EXAMPLES } from './examples.js';
 import { ROCKS } from './rocks.js';
 import { DODGE } from './dodge.js';
+import { FIREFLIES } from './fireflies.js';
 
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
@@ -111,6 +112,14 @@ function voxel(x, y, z) {
   const l = light[x + y * 20 + z * 400];
   return l && colour.map(c => c * l);
 }` },
+  { id: 'fireflies', name: 'Fireflies', options: [
+    { id: 'count', type: 'slider', label: 'Fireflies', min: 20, max: 600, step: 20, default: 400 },
+    { id: 'coupling', type: 'slider', label: 'Coupling strength', min: 0, max: 3, step: 0.05, default: 1 },
+    { id: 'range', type: 'slider', label: 'Range', min: 0.5, max: 10, step: 0.5, unit: 'LEDs', default: 4 },
+    { id: 'delay', type: 'slider', label: 'Time delay for each LED of distance', min: 0, max: 0.5, step: 0.01, unit: 's', default: 0.02 },
+    { id: 'inertia', type: 'slider', label: 'Inertia', min: 0.05, max: 2, step: 0.05, default: 0.3 },
+    { id: 'diffusion', type: 'slider', label: 'Diffusion', min: 0, max: 5, step: 0.05, default: 0.05 },
+  ], code: FIREFLIES },
   { id: 'life', name: 'Game of life', thumb: { options: { start: 'cloud' } }, options: [
     { id: 'rule', type: 'choice', label: 'Rule', choices: [['sparks', 'Sparks, short and wild'], ['blocks', 'Blocks, closest to the original'], ['embers', 'Embers, glow for longer'], ['coral', 'Coral, leaves shapes behind']], default: 'embers' },
     { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All four in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders'], ['layer', 'Only the first layer'], ['mine', 'My drawing']], default: 'turns' },

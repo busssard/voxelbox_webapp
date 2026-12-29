@@ -96,6 +96,10 @@ let running = true, seenFrom; // seenFrom: where the camera of the current prese
 function drawThumb({ id, flat }) {
   document.querySelector(`[data-id="${id}"] canvas`).getContext('2d').putImageData(new ImageData(flat, 20, 20), 0, 0);
 }
+function reveal() { // the sliders of a pattern are below the list. If the sidebar hides them, it scrolls just far enough to show them
+  const side = $('options').closest('aside'), box = $('options').parentElement.getBoundingClientRect(), frame = side.getBoundingClientRect();
+  if (box.bottom > frame.bottom) side.scrollTop += Math.min(box.bottom - frame.bottom + 20, box.top - frame.top);
+}
 for (const p of PATTERNS) {
   const b = document.createElement('button');
   b.dataset.id = p.id;
@@ -103,7 +107,7 @@ for (const p of PATTERNS) {
   const c = document.createElement('canvas');
   c.width = c.height = 20;
   b.append(c, p.name);
-  b.onclick = () => { settings.pattern = p.id; choose(true); };
+  b.onclick = () => { settings.pattern = p.id; choose(true); reveal(); };
   $('patterns').append(b);
 }
 const forLife = p => p.id === 'life' && optionsOf(p).start === 'mine' && codeOf(p).includes("'mine'"); // the visitor draws the first cells
