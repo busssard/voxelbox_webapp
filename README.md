@@ -21,6 +21,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
 * **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors, five gliders or only the first layer. Or you draw the first cells yourself, see [below](#draw-your-own-world). When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
+* **Fireflies**: up to 600 lights wander through the box. Each one blinks once a second by itself, sees the others within its range and tries to blink when they do. After a while the whole swarm blinks together, or not: that depends on the sliders. **Coupling strength** is how hard they pull each other. **Range** is how far a firefly sees, in LEDs. **Time delay** is how long the light needs for each LED of the way, so far neighbours are seen later than near ones, and a long delay takes a swarm apart again. **Inertia** makes them slow to change their rhythm. **Diffusion** is how fast they wander: with a short range, a swarm that moves finds a common rhythm where one that sits still cannot. The line below the picture says how much they blink together. A dark firefly keeps a faint glow, so black always means empty. With very many fireflies and a long range the swarm gets slower instead of the picture. The model is a swarm of Kuramoto oscillators with inertia, see the head of `static/fireflies.js`.
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
 * **Pong** in 3D for two players on two computers or phones, for four, one on each side of the box, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away. The ball starts slowly, with 8 LEDs per second, and gets faster evenly with time, by 0.5 every second up to 28. After a point it starts slowly again. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
@@ -249,7 +250,7 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Fader 5, 6 | size and turns per minute of a 3D model |
 | Knob 5, 6, 7 | turn, tilt, roll a 3D model, in steps of 5 degrees |
 | Track ◀ ▶ | the pattern before, the next one |
-| S 1 to 8, then M 1 to 6, then R 1 to 5, then Marker set | the patterns in the order of the page |
+| S 1 to 8, then M 1 to 6, then R 1 to 5, then Marker set and Marker ▶ | the patterns in the order of the page |
 
 **Every other device**
 
@@ -420,6 +421,7 @@ node tests/pose.mjs    # from a body to the figure in the box, and Block dodge: 
 node tests/mic.mjs     # from sounds to LEDs: pitches, shapes, silence, loud rooms, no flashes
 node tests/draw.mjs    # strokes to LEDs, the bodies they become, undo, links
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
+node tests/fireflies.mjs # Fireflies: every step as in the Python program it comes from, who sees whom, the delay, the walk, colours, time per picture
 node tests/rocks.mjs   # Rock belt: always a way through, hits, rings, boost, laser, no flicker, colours
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
