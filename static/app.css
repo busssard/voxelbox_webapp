@@ -258,10 +258,15 @@ body.coding #patterns [role=group] { grid-template-columns: repeat(auto-fill, mi
 #pad #pause { grid-area: pause; }
 #pad #laser { grid-area: laser; }
 #pad #boost { grid-area: boost; }
+#pad #turnIt { grid-area: turn; }
+#pad #tipIt { grid-area: tip; }
 #pad #again { grid-area: again; }
-#pad :is(#pause, #pour, #act, #laser, #boost, #again) { background: var(--raised); font: 600 15px var(--font); }
+#pad :is(#pause, #pour, #act, #laser, #boost, #again, #turnIt, #tipIt) { background: var(--raised); font: 600 15px var(--font); }
 .flight { --more: calc(1.7 * var(--key) + 12px); } /* the two more keys, wide and a little apart, for the other thumb */
 .flight #pad { grid-template: 'pause up . . laser' var(--key) 'left down right . boost' var(--key) / var(--key) var(--key) var(--key) calc(.2 * var(--key)) calc(1.5 * var(--key)); }
+/* Block stacker: turn and tip it with the other hand, and drop it with the widest key */
+.turns { --more: calc(2.4 * var(--key) + 18px); }
+.turns #pad { grid-template: 'pause up . . turn tip' var(--key) 'left down right . pour pour' var(--key) / var(--key) var(--key) var(--key) calc(.2 * var(--key)) calc(1.1 * var(--key)) calc(1.1 * var(--key)); }
 /* Block dodge is played from 2 or 3 metres away: one row with two buttons, and text that can be read from there */
 .dodge { --row: calc(var(--key) + 30px); }
 .dodge #pad { grid-template: 'pause again' var(--key) / calc(1.6 * var(--key)) calc(2.4 * var(--key)); }
@@ -290,7 +295,7 @@ body.coding #patterns [role=group] { grid-template-columns: repeat(auto-fill, mi
   .game main { grid-template-rows: calc(58dvh + var(--row)) auto auto; }
   .pong main { grid-template-rows: calc(52dvh + var(--row)) auto auto; }
   .both main { grid-template-rows: 80dvh auto auto; }
-  .pong .send, .flight .send, .dodge .send { position: static; } /* or it would cover the button to look for an opponent, and the lower keys on a small phone */
+  .pong .send, .flight .send, .turns .send, .dodge .send { position: static; } /* or it would cover the button to look for an opponent, and the lower keys on a small phone */
   .game canvas#view, .game #labels { inset: 0 0 var(--row); height: calc(100% - var(--row)); }
   .pong canvas#view, .pong #labels { top: 56px; height: calc(100% - var(--row) - 56px); } /* room for the text */
   .both canvas#view { top: 0; height: 100%; }

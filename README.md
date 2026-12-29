@@ -12,7 +12,7 @@ The [VoxelBox](https://codeberg.org/VoxelBox/voxelbox) is a real cube with 20 x 
 
 ## What you can do
 
-* **Play**: Snake, Pong for one, two or four people, Brick breaker, Spaceship, which you steer on a phone by moving the phone itself, and Block dodge, where your body is the controller.
+* **Play**: Snake, Pong for one, two or four people, Brick breaker, Block stacker, Spaceship, which you steer on a phone by moving the phone itself, and Block dodge, where your body is the controller.
 * **Bring yourself in**: your face or your whole body through the camera, your voice through the microphone, a drawing with your finger, a sandbox with water and lava, or the first cells of a Game of life.
 * **Look**: a tesseract, waves, rain, a swarm of fireflies, or your own 3D model or scan.
 * **Write**: a text in big letters, or a clock that turns to every side.

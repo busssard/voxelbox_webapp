@@ -15,9 +15,9 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Control | What it does |
 |---|---|
 | Marker ◀, Stop, Play, Record | player 1 up, left, down, right. They lie like the arrow keys of a computer |
-| Knob 1, fader 1 | position of player 1, left and right, up and down: the paddle in Pong and Brick breaker, the ship in Spaceship |
-| Forward, Rewind | boost and laser in Spaceship |
-| M 7, R 6, R 7, R 8 | player 2 up, left, down, right |
+| Knob 1, fader 1 | position of player 1, left and right, up and down: the paddle in Pong and Brick breaker, the piece in Block stacker, the ship in Spaceship |
+| Forward, Rewind | boost and laser in Spaceship, turn and drop in Block stacker |
+| M 7, R 6, R 7, R 8 | player 2 up, left, down, right. In Block stacker they tip, turn and drop the piece |
 | Knob 8, fader 8 | position of player 2 |
 | Cycle | pause |
 | Fader 2, 3, 4 | speed (not in the games, they have their own), brightness, colour |
@@ -40,7 +40,7 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 
 **Assign a control.** Choose in the list what it should do, then move a knob or press a key. In brackets the list shows which controls do it already. "Switch a control off" is at the end of the list. This is saved in the browser for this device, "Back to the default layout" undoes all of it.
 
-**Two players.** With one device each player has one half of it. As soon as a second one is used, the first belongs to player 1 and the second to player 2. The list next to the name of the device changes that. Whoever plays alone can use both halves.
+**Two players.** With one device each player has one half of it. As soon as a second one is used, the first belongs to player 1 and the second to player 2. The list next to the name of the device changes that. Whoever plays alone can use both halves. In Block stacker the first half moves the piece and the second one turns it.
 
 **Good to know**
 

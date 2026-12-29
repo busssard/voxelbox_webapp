@@ -13,6 +13,7 @@ export const BOARDS = {
   rocks: { about: 'voxelbox-rocks', most: 9999 }, // more does not fit into the box as a number
   dodge: { about: 'voxelbox-dodge', most: 9999 },
   bricks: { about: 'voxelbox-bricks', most: 9999 },
+  stack: { about: 'voxelbox-stack', most: 9999 },
 };
 const LOOK = 'voxelbox-pong', FOUR = 'voxelbox-pong-four', CALL = 'voxelbox-pong-call'; // someone looks for an opponent, or for a game of four, and a sealed message from one player to another
 // What the box says about its queue, passed on all the time by scripts/messenger.mjs. Only entries signed with this key count.

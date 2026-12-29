@@ -32,7 +32,7 @@ export function createReader() {
 }
 
 // What a control can do. "1 left" is a key of player 1, "1 across" the place of a paddle or a ship, "show snake" a preset.
-const KEYS = { left: 'Left', right: 'Right', up: 'Up', down: 'Down', boost: 'Boost', laser: 'Laser' }, PLACES = { across: 'Position left and right', height: 'Position up and down' };
+const KEYS = { left: 'Left', right: 'Right', up: 'Up', down: 'Down', boost: 'Boost', laser: 'Laser', turn: 'Turn a piece', tip: 'Tip it over' }, PLACES = { across: 'Position left and right', height: 'Position up and down' };
 const SETTINGS = { speed: 'Speed', brightness: 'Brightness', colour: 'Colour' };
 const MODEL = { size: 'Size', spin: 'Turns per minute', turn: 'Turn', tilt: 'Tilt', roll: 'Roll' };
 const isPlace = action => /^(\d (across|height)|speed|brightness|colour|size|spin|turn|tilt|roll)$/.test(action); // needs a knob or a fader
@@ -156,7 +156,7 @@ export function createDesk({ presets, input, set, at, turn, show, step, changed 
     if (action === 'pause') input(1, 'pause');
     else if (action === 'next' || action === 'previous') step(action === 'next' ? 1 : -1);
     else if (action.startsWith('show ')) show(action.slice(5));
-    else if (/^\d (left|right|up|down|boost|laser)$/.test(action)) { input(+action[0], action.slice(2), true); if (c.kind === 'program') input(+action[0], action.slice(2), false); }
+    else if (/^\d (left|right|up|down|boost|laser|turn|tip)$/.test(action)) { input(+action[0], action.slice(2), true); if (c.kind === 'program') input(+action[0], action.slice(2), false); }
   }
   function release(d, key) {
     const action = d.down.get(key);

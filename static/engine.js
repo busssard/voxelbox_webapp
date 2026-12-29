@@ -234,7 +234,7 @@ onmessage = ({ data: m }) => {
   } else if (m.type === 'aim') {
     program?.aim?.({ x: m.x, y: m.y }, m.player);
   } else if (m.type === 'touch') {
-    if (!state.paused || !m.on) program?.touch?.({ from: m.from, to: m.to, on: m.on, tap: m.tap });
+    if (!state.paused || !m.on) program?.touch?.({ from: m.from, to: m.to, on: m.on, tap: m.tap, swipe: m.swipe });
   } else if (m.type === 'hear') {
     program?.hear?.(m.data);
   } else if (m.type === 'box') {
