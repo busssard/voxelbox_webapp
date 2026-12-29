@@ -26,6 +26,7 @@ export function createBoard($, store) {
     const counted = link?.queue(since), real = told?.queue ?? link?.news()?.rows.length ?? link?.boxQueue(), ready = told || link?.state === 'ready'; // real: from the box, or counted among the visitors of this page
     put('queueCount', !ready || real === undefined ? '?' : String(Math.max(0, real - 1)));
     put('queuePlace', !ready ? 'waiting, connecting' : real === undefined ? 'waiting, no news' : real ? 'waiting, 1 on the box' : 'waiting, the box is free');
+    put('queueOurs', link?.state === 'ready' ? `${counted.sending} via this page` : ''); // everyone who sends from this page, also from other devices, oneself included
     if (!link) return;
     const state = link.state, top = link.top(shown), { playing, onBox } = link.others(), looking = link.looking(), four = link.lookingFour();
     put('boardPong', state !== 'ready' || !looking ? '' : `${looking === 1 ? '1 person is' : `${looking} people are`} looking for an opponent in Pong`);

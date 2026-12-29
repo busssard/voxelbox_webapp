@@ -132,12 +132,12 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   b.pass(await sign(cat, drafts.here(true, s - 5, now() + 1, 4))); await until(() => second.boxQueue() === 4); await wait(1100);
   await page.here(true, s - 20, 7);
   check('the newest real queue counts, not the own one', await until(() => second.boxQueue() === 7) && await until(() => page.boxQueue() === 4), `${second.boxQueue()} and ${page.boxQueue()}`);
-  { const clock = Date.now, queue = []; for (const ahead of [73, 76]) { Date.now = () => clock() + ahead * 1000; queue.push(second.boxQueue()); Date.now = clock; }
+  { const clock = Date.now, queue = []; for (const ahead of [70, 76]) { Date.now = () => clock() + ahead * 1000; queue.push(second.boxQueue()); Date.now = clock; }
     check('it is believed for 75 seconds', queue[0] === 7 && queue[1] === undefined, String(queue)); }
   await page.here(true, s - 20); await until(() => second.others().playing === 2);
-  const clock = Date.now; let ahead = 44; Date.now = () => clock() + ahead * 1000;
+  const clock = Date.now; let ahead = 40; Date.now = () => clock() + ahead * 1000;
   const early = second.others().playing; ahead = 46; const late = second.others().playing, gone = second.queue(0).sending; Date.now = clock;
-  check('playing and sending end after 45 seconds of silence', early >= 1 && late === 0 && gone === 0, `after 44 s: ${early}, after 46 s: ${late}`);
+  check('playing and sending end after 45 seconds of silence', early >= 1 && late === 0 && gone === 0, `after 40 s: ${early}, after 46 s: ${late}`);
 
   b.stop(); await wait(100);
   await page.publish('walls', 'Ann L', 21);

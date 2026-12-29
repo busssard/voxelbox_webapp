@@ -75,12 +75,13 @@ export function shrink(depth, rgb, weight = () => 1) {
 // Shows the newest relief in the box and glides between two of them. Same interface as a 3D model.
 export function makeRelief() {
   let goal = null, glide = 0.03, gone = true;
-  const level = new Float32Array(N * N), depth = new Float32Array(N * N), rgb = new Float32Array(N * N * 3);
+  const level = new Float32Array(N * N), depth = new Float32Array(N * N), rgb = new Float32Array(N * N * 3), front = new Uint8Array(N * N), rear = new Uint8Array(N * N);
   return {
     get far() { return goal?.far; }, // the depth that counts as far for the colours
     shade(r, g, b) { const t = goal?.texture ?? 1; return 1 - t + t * Math.min(1, 1.7 * Math.max(r, g, b)); }, // in one colour, eyes and mouth still have to show
     take(relief, seconds) { gone = !relief; if (relief) { goal = relief; glide = seconds; } }, // nothing: fades out
-    draw(_, dt, paint) {
+    // turn: degrees around the upright axis, 90 looks to the right side of the box. tilt: around z, from front to back, 90 lies on its right side
+    draw({ turn = 0, tilt = 0 }, dt, paint) {
       if (!goal) return;
       const k = 1 - Math.exp(-dt / glide), fade = Math.exp(-dt / 0.5);
       for (let i = 0; i < N * N; i++) {
@@ -92,11 +93,21 @@ export function makeRelief() {
         }
       }
       for (let i = 0; i < N * N; i++) {
-        if (level[i] < 0.04) continue;
-        const x = i % N, y = Math.floor(i / N), near = Math.round(Math.min(N - 1, Math.max(0, depth[i])));
-        let back = near + 1; // a skin of two LEDs, thicker where it is steep, so that it has no holes from the side
-        for (const [ok, j] of [[x, i - 1], [x < N - 1, i + 1], [y, i - N], [y < N - 1, i + N]]) if (ok && level[j] > 0.3) back = Math.max(back, Math.min(near + 5, Math.round(depth[j]) - 1));
-        for (let z = near; z <= Math.min(N - 1, back); z++) paint(i + z * N * N, level[i] * (z === near ? 1 : 0.55), y, rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2]);
+        if (level[i] < 0.04) { front[i] = N; continue; }
+        const x = i % N, y = Math.floor(i / N);
+        front[i] = Math.round(clamp(depth[i], 0, N - 1));
+        rear[i] = front[i] + 1; // a skin of two LEDs, thicker where it is steep, so that it has no holes from the side
+        for (const [ok, j] of [[x, i - 1], [x < N - 1, i + 1], [y, i - N], [y < N - 1, i + N]]) if (ok && level[j] > 0.3) rear[i] = Math.max(rear[i], Math.min(front[i] + 5, Math.round(depth[j]) - 1));
+      }
+      // For each LED of the box: which part of the relief is there? Asked this way round, turning leaves no holes.
+      const [ct, st, cl, sl] = [turn, tilt].flatMap(d => [Math.cos(d * Math.PI / 180), Math.sin(d * Math.PI / 180)]), mid = (N - 1) / 2;
+      for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const a = (x - mid) * ct + (z - mid) * st, b = y - mid, at = (z - mid) * ct - (x - mid) * st + mid;
+        const u = Math.round(a * cl + b * sl + mid), v = Math.round(b * cl - a * sl + mid), i = v * N + u;
+        if (u < 0 || v < 0 || u >= N || v >= N || front[i] === N) continue;
+        const cover = 1 - Math.max(0, front[i] - at, at - Math.min(N - 1, rear[i])); // an LED at the edge is partly covered
+        if (cover < 0.01) continue;
+        paint(x + y * N + z * N * N, level[i] * cover * (at < front[i] + 0.5 ? 1 : 0.55), y, rgb[i * 3], rgb[i * 3 + 1], rgb[i * 3 + 2], at);
       }
     },
   };

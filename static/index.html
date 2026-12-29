@@ -25,7 +25,7 @@
     <button id="front" class="quiet">Front view</button>
     <p id="air" role="status" hidden></p>
     <p id="turn" role="alert" hidden></p>
-    <p id="queue" role="status" hidden><strong id="queueCount"></strong> <span id="queuePlace"></span></p>
+    <p id="queue" role="status" hidden><strong id="queueCount"></strong> <span id="queuePlace"></span> <small id="queueOurs"></small></p>
     <button id="handle" hidden aria-label="Turn the model. Drag it, or use the arrow keys, 5 degrees per step">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 4h-2v5h5V9l4 3-4 3v-2h-5v5h2l-3 4-3-4h2v-5H6v2l-4-3 4-3v2h5V6H9z"/></svg>
     </button>
@@ -110,11 +110,13 @@
   </div>
   <div id="modelBox" class="settings">
     <label id="reachRow">Depth of the room <output id="reachOut"></output><input id="reach" type="range" min="0.1" max="1" step="0.01"></label>
+    <label class="film">Turn left or right <output id="faceTurnOut"></output><input id="faceTurn" type="range" min="-180" max="180" step="5"></label>
+    <label class="film">Tilt around z <output id="faceTiltOut"></output><input id="faceTilt" type="range" min="-180" max="180" step="5"></label>
     <div class="file">
       <button id="open" class="quiet wide">Open a 3D file</button>
       <input id="file" type="file" accept=".stl,.obj,.ply,.glb" hidden>
       <p id="modelInfo" role="status"></p>
-      <p class="samples">Or try <button data-sample="heart">Heart</button> <button data-sample="rocket">Rocket</button> <button data-sample="fairydust">Fairydust</button></p>
+      <p class="samples">Or try <button data-sample="heart">Heart</button> <button data-sample="rocket">Rocket</button> <button data-sample="fairydust">Fairydust</button> <button data-sample="phoenix">Phoenix</button></p>
     </div>
     <label>Size <output id="sizeOut"></output><input id="size" type="range" min="0.4" max="2" step="0.05"></label>
     <label class="file">Turns per minute <output id="spinOut"></output><input id="spin" type="range" min="0" max="30" step="1"></label>

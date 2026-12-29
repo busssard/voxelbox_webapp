@@ -53,7 +53,7 @@ main > .bar ~ .bar { border-top: 0; background: #150631; }
 #status { font-weight: 600; }
 #status.bad { color: var(--stop); }
 #note { color: var(--soft); font-size: 15px; }
-#queue { position: absolute; left: 16px; top: 12px; display: flex; align-items: baseline; gap: 8px; padding: 3px 12px; border-radius: var(--round); --fill: var(--field); pointer-events: none; }
+#queue { position: absolute; left: 16px; top: 12px; display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 8px; padding: 3px 12px; border-radius: var(--round); --fill: var(--field); pointer-events: none; }
 /* the halo around the picture: on the box, waiting, or sending without news from the box */
 #halo { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; box-shadow: var(--halo); }
 [data-air=active] #halo { opacity: 1; animation: breathe 2.4s ease-in-out infinite alternate; }
@@ -61,7 +61,7 @@ main > .bar ~ .bar { border-top: 0; background: #150631; }
 [data-air=sending] #halo { opacity: 1; box-shadow: inset 0 0 0 3px var(--line), inset 0 0 50px 4px color-mix(in srgb, var(--line) 40%, transparent); }
 [data-air=lost] #halo { opacity: 1; box-shadow: inset 0 0 0 5px var(--stop); }
 [data-air=lost] #air { background: #2a0716; border: 1.5px solid var(--stop); color: var(--stop); font-size: 17px; }
-[data-air=waiting] #queue { display: none; } /* the line in the middle says it already */
+[data-air=waiting] #queue > :not(small), [data-air=waiting] #queue:has(small[hidden]) { display: none; } /* the line in the middle says it already */
 #turn { position: absolute; z-index: 2; inset: auto 0; top: 34%; padding: 22px 16px; text-align: center; font-size: clamp(30px, 5vw, 64px); font-weight: 700; line-height: 1.1; pointer-events: none; animation: arrive .35s ease-out; }
 #turn[data-kind=active] { background: var(--sunset); color: var(--ink); box-shadow: 0 0 60px rgb(255 79 139 / .8); }
 #turn[data-kind=waiting] { background: var(--field); color: var(--truss); border-block: 4px solid var(--truss); }
@@ -75,6 +75,7 @@ main > .bar ~ .bar { border-top: 0; background: #150631; }
 #air { position: absolute; z-index: 1; top: 14px; left: 50%; transform: translateX(-50%); padding: 7px 20px; border-radius: var(--round); white-space: nowrap; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
 [data-air=active] #air { background: var(--sunset); color: var(--ink); box-shadow: 0 0 34px rgb(255 79 139 / .9); }
 [data-air=waiting] #air { background: var(--field); border: 1.5px solid var(--truss); color: var(--truss); font-size: 17px; }
+#queueOurs { grid-column: 1 / -1; font-size: 13px; line-height: 1.3; opacity: .8; }
 #queueCount { font-size: 26px; line-height: 1.2; color: var(--truss); font-variant-numeric: tabular-nums; }
 #note.bad { color: var(--stop); }
 .send label { color: var(--soft); white-space: nowrap; }
@@ -133,7 +134,7 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 #cameraInfo { font-weight: 600; }
 #cameraInfo:empty { display: none; }
 #cameraInfo.bad { color: var(--stop); }
-.camera .file { display: none; }
+.camera .file, body:not(.camera) .film { display: none; }
 #say { position: absolute; left: 20px; right: 20px; bottom: 14px; text-align: center; font-size: 19px; font-weight: 600; pointer-events: none; text-shadow: 0 1px 6px var(--hall); text-wrap: balance; }
 .pong #labels span, .flight #labels span { display: none; }
 body.drop::after { content: 'Drop the 3D file'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 32px; font-weight: 700;

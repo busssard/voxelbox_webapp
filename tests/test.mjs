@@ -441,7 +441,7 @@ for (const [name, buf] of [['a.usdz', new ArrayBuffer(9)], ['cut.stl', stlBin.bu
 }
 
 // real models against an independent method: count how often a ray from each LED crosses the surface (as trimesh.contains does)
-for (const name of ['heart', 'rocket', 'fairydust']) {
+for (const name of ['heart', 'rocket', 'fairydust', 'phoenix']) {
   const b = readFileSync(`${dir}/samples/${name}.stl`), model = await parseModel(name + '.stl', b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
   const t0 = performance.now(), vol = voxelise(model), ms = performance.now() - t0, m = makeModel(vol), T = m.transform(1), level = new Float32Array(8000), pos = model.parts[0].pos;
   m.draw({ size: 1, spin: 0, look: 'solid' }, 0, (i, l) => { level[i] = l; });

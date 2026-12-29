@@ -91,10 +91,10 @@ function modelProgram(model, coloured) { // a 3D file or the camera
     const dt = 1 / state.fps;
     time += dt;
     const out = new Uint8Array(LEDS * 3);
-    model.draw(set, dt, (i, level, y, r, g, b) => {
+    model.draw(set, dt, (i, level, y, r, g, b, z = Math.floor(i / 400)) => { // z: how far behind the front of the model, also when it is turned
       if (model.shade && set.paint !== 'file') level *= model.shade(r, g, b);
       const c = set.paint === 'file' && coloured ? [r * level, g * level, b * level]
-        : set.paint === 'depth' ? ((near = 1 - Math.floor(i / 400) / (model.far ?? N - 1)) => neon(near).map(v => v * level * (0.65 + 0.35 * Math.max(0, near))))()
+        : set.paint === 'depth' ? ((near = 1 - z / (model.far ?? N - 1)) => neon(near).map(v => v * level * (0.65 + 0.35 * Math.max(0, near))))()
         : set.paint === 'one' ? colour.map(v => v * level) : hsv(y / 22 + time / 12, 1, level);
       for (let k = 0; k < 3; k++) out[i * 3 + k] = table[Math.min(1024, c[k] * 1024) | 0];
     });

@@ -114,6 +114,15 @@ for (const [name, colour] of [['light', LIGHT], ['dark', DARK]]) {
   let gaps = 0;
   for (const i of cells(r)) if (i % N < 19 && r.level[i + 1] > 0.3 && Math.abs(r.depth[i] - r.depth[i + 1]) < 5) { const [a, b] = [columns.get(i), columns.get(i + 1)], [near, far, k] = a < b ? [a, b, i] : [b, a, i + 1]; for (let z = near; z < far; z++) if (!full.has(k + z * 400)) gaps++; }
   check('no gaps from the side where it is steep', gaps === 0, `${gaps} missing`);
+  { // turned in the box: quarter turns move every LED to its exact new place, in between nothing gets lost
+    const turned = set => { const m = new Map(); relief.draw(set, 0, (i, l) => m.set(i, l)); return m; }, start = turned({}), M = N - 1, id = (x, y, z) => x + y * N + z * N * N;
+    const moved = to => { const m = new Map(); for (const [i, l] of start) m.set(id(...to(i % N, Math.floor(i / N) % N, Math.floor(i / N / N))), l); return m; };
+    const same = (a, b) => a.size === b.size && [...a].every(([i, l]) => Math.abs((b.get(i) ?? 9) - l) < 1e-5);
+    check('turned by 90 it looks to the right side, by -90 to the left, by 180 to the back', same(turned({ turn: 90 }), moved((x, y, z) => [M - z, y, x])) && same(turned({ turn: -90 }), moved((x, y, z) => [z, y, M - x])) && same(turned({ turn: 180 }), moved((x, y, z) => [M - x, y, M - z])));
+    check('tilted by 90 its top points to the right', same(turned({ tilt: 90 }), moved((x, y, z) => [M - y, x, z])));
+    const sum = m => [...m.values()].reduce((s, l) => s + l, 0), parts = [15, 30, 45, 60, 75].flatMap(d => [sum(turned({ turn: d })), sum(turned({ tilt: d })), sum(turned({ turn: d, tilt: d }))]).map(s => s / sum(start));
+    check('nothing gets lost in between', Math.min(...parts) > 0.75 && Math.max(...parts) < 1.2, `${Math.min(...parts).toFixed(2)} to ${Math.max(...parts).toFixed(2)} of the light`);
+  }
   relief.take(null);
   const after = Math.max(0, ...draw(15).values()); draw(60);
   check('fades out when the face is gone', after > 0.2 && after < 0.6 && lit.size === 0, `${after.toFixed(2)} after half a second, dark after 2.5`);

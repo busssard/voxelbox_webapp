@@ -19,7 +19,7 @@ const store = {
   get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
 };
-const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', reach: 0.6, options: {}, ...store.get('settings', {}) };
+const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', reach: 0.6, faceTurn: 0, faceTilt: 0, options: {}, ...store.get('settings', {}) };
 if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
 const SCRIPT = PATTERNS.find(p => p.lang);
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
@@ -59,7 +59,7 @@ function startEngine() {
 }
 function pushSettings() {
   engine.postMessage({ type: 'set', values: { fps: FPS, speed: pong.original ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
-    model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint }, run, server: SERVER } });
+    model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint, turn: settings.faceTurn, tilt: settings.faceTilt }, run, server: SERVER } });
   const p = current();
   board.sync({ game: p.id, edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
 }
@@ -399,6 +399,7 @@ function showSettings() {
   $('sizeOut').value = `${Math.round(settings.size * 100)} %`;
   $('spinOut').value = settings.spin || 'still';
   $('reachOut').value = `${Math.round(settings.reach * 100)} %`;
+  for (const key of ['faceTurn', 'faceTilt']) $(key + 'Out').value = `${settings[key]}°`;
   const p = current(), film = p.id === 'camera', coloured = film || vol?.colour, filePaint = settings.paint === 'file' && coloured;
   $('paint').options[0].disabled = !coloured;
   $('paint').options[0].textContent = `Colours from the ${film ? 'camera' : 'file'}`;
@@ -411,7 +412,7 @@ function take(...keys) { // from the fields into the settings
   showSettings();
   pushSettings();
 }
-for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint', 'reach']) {
+for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'paint', 'reach', 'faceTurn', 'faceTilt']) {
   $(key).value = settings[key];
   $(key).oninput = () => take(key);
 }
