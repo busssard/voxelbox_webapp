@@ -172,6 +172,7 @@ Both stop when another tile is chosen.
 | `patterns.js` | the list of all presets, most with their code |
 | `fireflies.js`, `rocks.js`, `dodge.js`, `fishtank.js`, `bathtub.js`, `cage.js` | the code of Fireflies, Spaceship (`rocks`), Block dodge, Fish tank, Rubber ducks, and Tiger and lion. `water.js` is the water surface that Fish tank and Rubber ducks share |
 | `examples.js` | Python examples and answers |
+| `javascript.js` | JavaScript examples, and mistakes in plain words. `slips.js` finds words that are nearly right, for both languages |
 | `view.js` | draws the box, turns and zooms, finds what a pointer meets (`ray()`) |
 | `landscape.js` | the world of the skin Eighties |
 | `skins.js`, `skins/` | list of the skins, their styles and worlds |

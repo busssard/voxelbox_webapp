@@ -1,5 +1,6 @@
 // Python in the browser: MicroPython runs the code of the code window, 8000 lamps for every picture.
 import { loadMicroPython } from './python/micropython.mjs';
+import { near } from './slips.js';
 
 const HELPERS = `from math import *
 from random import random, randint
@@ -37,12 +38,10 @@ def _picture(t):
 `;
 const OURS = ['_picture', 'distance', 'rainbow', 'input'];
 
-const without = (word, i) => word.slice(0, i) + word.slice(i + 1), sorted = word => [...word].sort().join('');
-const near = (a, b) => a !== b && a.length > 2 && b.length > 1 && (sorted(a) === sorted(b) || [...a].some((_, i) => without(a, i) === b || (a.length === b.length && without(a, i) === without(b, i))) || [...b].some((_, i) => without(b, i) === a)); // one slip apart
 const COMMON = 'return if else elif for while def import from range print distance rainbow sin cos sqrt random randint voxel frame append int abs min max'.split(' ');
 
 function lookAt(code, line) { // what is probably wrong where Python stopped reading
-  if (/^\s*function voxel\(/m.test(code)) return 'This looks like JavaScript. This window reads Python, the tile "Your own" reads JavaScript.';
+  if (/^\s*function voxel\(/m.test(code)) return 'This looks like JavaScript. This window reads Python, the tile "JavaScript" reads JavaScript.';
   const lines = code.split('\n').map(l => l.replace(/#.*$/, '').trimEnd()), here = lines[line - 1] ?? '';
   let n = line - 1;
   while (n > 0 && !lines[n - 1].trim()) n--;
@@ -150,7 +149,7 @@ export async function compilePython(code, print = () => {}) {
 
 // the same program as a file for normal Python 3
 export const asFile = code => `# Made with VoxelBox studio. Start it with:  python3 my_visual.py
-# It then shows up in the app, in "Live from a script" (server.py has to run).
+# It then shows up in the app, in the tile "Python" (server.py has to run).
 # Straight to the real box:  python3 my_visual.py voxelbox.coderdojo.red
 ${HELPERS}
 

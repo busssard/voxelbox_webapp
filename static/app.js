@@ -5,6 +5,7 @@ import { ownPlace } from './online.js';
 import { watchQueue, used, FAIR } from './box.js';
 import { codeWindow } from './editor.js';
 import { EXAMPLES } from './examples.js';
+import { JS_EXAMPLES, explain, lineOfMistake } from './javascript.js';
 import { createPong } from './pong.js';
 import { createCamera } from './camera.js';
 import { createMic } from './mic.js';
@@ -25,10 +26,13 @@ const store = {
 };
 const settings = { pattern: 'sphere', speed: 1, brightness: 0.8, colour: '#33aaff', size: 1, spin: 6, look: 'solid', paint: 'file', reach: 0.6, faceTurn: 0, faceTilt: 0, options: {}, ...store.get('settings', {}) };
 if (!PATTERNS.some(p => p.id === settings.pattern)) settings.pattern = 'sphere';
-const SCRIPT = PATTERNS.find(p => p.lang);
 const current = () => PATTERNS.find(p => p.id === settings.pattern);
-const mine = () => store.get('code:mine', []); // programs of the visitor, the newest first
-const originOf = p => (p.lang && [...EXAMPLES, ...mine()].find(e => e.id === settings.example)?.code) || p.code; // what "Undo my changes" goes back to
+// The two tiles to write programs in. mine: where the visitor's own programs are kept, the newest first. chosen: the setting that remembers the example
+const BENCHES = { script: { file: 'my_visual.py', examples: EXAMPLES, mine: 'code:mine', chosen: 'example', learn: 'learn.html', title: /^\s*#+ *(.+)/m },
+  own: { file: 'my_visual.js', examples: JS_EXAMPLES, mine: 'code:mine:js', chosen: 'exampleJs', learn: 'learn.html#javascript', title: /^\s*\/\/+ *(.+)/m } };
+const mine = id => store.get(BENCHES[id].mine, []);
+const programs = id => [...BENCHES[id].examples, ...mine(id)];
+const originOf = p => (p.bench && programs(p.id).find(e => e.id === settings[BENCHES[p.id].chosen])?.code) || p.code; // what "Undo my changes" goes back to
 const codeOf = p => store.get('code:' + p.id, originOf(p));
 const optionsOf = p => Object.fromEntries((p.options ?? []).map(o => [o.id, settings.options[p.id]?.[o.id] ?? o.default]));
 const board = createBoard($, store); // leaderboard, players and queue
@@ -92,7 +96,7 @@ function onEngine({ data: m }) {
   else if (m.type === 'say') { said = plain(motion.words(m.text)); if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
   else if (m.type === 'print') codeStatus({ said: m.text });
-  else if (m.type === 'codeError') codeStatus({ fault: m });
+  else if (m.type === 'codeError') mistake(m);
   else if (m.type === 'sent') { if (live && !told && !direct && !port) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
   else if (m.type === 'queue') { if (live) hear(told = m.status); }
@@ -167,7 +171,7 @@ function arrange() {
   placeEditor();
 }
 function placeEditor() { // somebody who writes a program wants the window near the top
-  const next = $(current().lang ? 'cameraBox' : PHONE.matches ? 'midi' : 'foot');
+  const next = $(current().bench ? 'cameraBox' : PHONE.matches ? 'midi' : 'foot');
   if ($('editor').nextElementSibling !== next) next.before($('editor'));
 }
 arrange();
@@ -191,12 +195,14 @@ function choose(restart) {
   mark(p.id);
   clearTimeout(typing);
   editor.set(code, p.lang ?? 'js');
-  if (restart) codeStatus({ fault: null, slow: false, said: '' }); else if (p.lang) codeStatus({ said: '' });
-  $('pythonTools').hidden = $('pythonMore').hidden = !p.lang;
-  $('editor').classList.toggle('plain', Boolean(p.lang));
-  if (p.lang) $('editor').open = true;
+  if (restart) codeStatus({ fault: null, slow: false, said: '' }); else if (p.bench) codeStatus({ said: '' });
+  $('codeTools').hidden = !p.bench;
+  $('pythonMore').hidden = !p.lang;
+  $('jsMore').hidden = !p.bench || Boolean(p.lang);
+  $('editor').classList.toggle('plain', Boolean(p.bench));
+  if (p.bench) { $('editor').open = true; $('codeName').textContent = BENCHES[p.id].file; $('learn').href = BENCHES[p.id].learn; if (shown !== p.id) listExamples(); }
   placeEditor();
-  document.body.classList.toggle('coding', Boolean(p.lang));
+  document.body.classList.toggle('coding', Boolean(p.bench));
   $('handle').hidden = p.id !== 'model';
   $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint
   document.body.classList.toggle('camera', p.id === 'camera');
@@ -420,31 +426,34 @@ window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.
 window.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); openFile(e.dataTransfer.files[0]); });
 let typing, listen = !PUBLIC; // a public page asks before it talks to the visitor's computer
 const editor = codeWindow($('code'), $('codeKeys'));
-function keep(code) { // own work is never lost: before other code comes into the window, it goes on the list
-  const list = mine();
-  if (!code.trim() || [...PATTERNS, ...EXAMPLES, ...list].some(e => e.code === code)) return;
+function keep(id, code) { // own work is never lost: before other code comes into the window, it goes on the list
+  const list = mine(id);
+  if (!code.trim() || [...PATTERNS, ...programs(id)].some(e => e.code === code)) return;
   list.unshift({ id: 'mine' + Date.now(), code });
-  while (list.length) try { return store.set('code:mine', list); } catch { list.pop(); } // the browser's storage is full
+  while (list.length) try { return store.set(BENCHES[id].mine, list); } catch { list.pop(); } // the browser's storage is full
 }
-function useExample(id) {
-  const to = [...EXAMPLES, ...mine()].find(e => e.id === id);
+function useExample(id, example) {
+  const to = programs(id).find(e => e.id === example);
   if (!to) return;
-  keep(codeOf(SCRIPT));
-  if (settings.pattern === 'script') editor.replace(to.code);
-  store.set('code:script', to.code);
-  Object.assign(settings, { pattern: 'script', example: id });
+  keep(id, codeOf(PATTERNS.find(p => p.id === id)));
+  if (settings.pattern === id) editor.replace(to.code);
+  store.set('code:' + id, to.code);
+  Object.assign(settings, { pattern: id, [BENCHES[id].chosen]: example });
   choose(true);
 }
+let shown = ''; // whose examples are in the list
 function listExamples() {
-  const group = (label, list) => { const g = document.createElement('optgroup'); g.label = label; g.append(...list); return g; };
-  const own = mine().map(({ id, code }) => {
+  const { id, bench } = current();
+  if (!bench) return;
+  const { examples, title } = BENCHES[shown = id], group = (label, list) => { const g = document.createElement('optgroup'); g.label = label; g.append(...list); return g; };
+  const own = mine(id).map(({ id, code }) => {
     const when = new Date(+id.slice(4)).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-    return new Option(`${when}, ${(/^\s*#+ *(.+)/m.exec(code)?.[1] ?? 'without a comment').slice(0, 30)}`, id);
+    return new Option(`${when}, ${(title.exec(code)?.[1] ?? 'without a comment').slice(0, 30)}`, id);
   });
-  $('example').replaceChildren(new Option('Examples', ''), ...(own.length ? [group('My own programs', own), group('Examples', EXAMPLES.map(e => new Option(e.name, e.id)))] : EXAMPLES.map(e => new Option(e.name, e.id))));
+  const others = examples.map(e => new Option(e.name, e.id));
+  $('example').replaceChildren(new Option('Examples', ''), ...(own.length ? [group('My own programs', own), group('Examples', others)] : others));
 }
-listExamples();
-$('example').onchange = e => { const { value } = e.target; if (value) useExample(value); listExamples(); };
+$('example').onchange = e => { const { value } = e.target; if (value) useExample(current().id, value); listExamples(); };
 $('save').onclick = async () => {
   const { asFile } = await import('./python.js'), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([asFile($('code').value)], { type: 'text/x-python' }));
@@ -462,7 +471,7 @@ $('code').oninput = () => {
 };
 $('reset').onclick = () => {
   const p = current();
-  if (p.lang) keep(codeOf(p));
+  if (p.bench) keep(p.id, codeOf(p));
   editor.replace(originOf(p));
   localStorage.removeItem('code:' + p.id);
   choose(true);
@@ -481,6 +490,12 @@ function codeStatus(news) {
   $('codeStatus').classList.toggle('bad', Boolean(fault));
   $('codeStatus').classList.toggle('slow', slow && !fault);
   if (fault) $('editor').open = true;
+}
+function mistake(m) { // Python explains itself, in python.js
+  if (current().lang) return codeStatus({ fault: m });
+  const code = $('code').value, show = line => codeStatus({ fault: { text: explain(m.text, code, line), line } });
+  show(m.line);
+  if (m.unread) lineOfMistake(code).then(line => { if (line && about.fault && $('code').value === code) show(line); });
 }
 function watchPace(ms) {
   pace += (ms - pace) * 0.15;
@@ -778,7 +793,8 @@ if (wanted !== null) { link.searchParams.delete('example'); history.replaceState
 drawer.showTile();
 const openLink = () => { if (/^#draw=/.test(location.hash)) { settings.pattern = 'draw'; choose(true); drawer.fromLink(); } }; // a drawing somebody shared
 window.addEventListener('hashchange', openLink);
-if (EXAMPLES.some(e => e.id === wanted)) useExample(wanted); else choose(true);
+const home = Object.keys(BENCHES).find(id => BENCHES[id].examples.some(e => e.id === wanted));
+if (home) useExample(home, wanted); else choose(true);
 openLink();
 idle();
 let version;

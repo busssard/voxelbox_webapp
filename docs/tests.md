@@ -5,6 +5,7 @@ They run on this computer only: no real box, no public server, no camera.
 ```shell
 node tests/test.mjs    # patterns, Snake, Game of life, text, 3D files
 node tests/python.mjs  # every Python example against normal Python, error messages, learning page
+node tests/javascript.mjs # every JavaScript example against its Python twin, mistakes in plain words with their line
 node tests/camera.mjs  # from a face or a depth map to the LEDs
 node tests/pose.mjs    # from a body to the figure in the box, and Block dodge: hits, punches, always a way out, no flicker, colours
 node tests/mic.mjs     # from sounds to LEDs: pitches, shapes, silence, loud rooms, no flashes

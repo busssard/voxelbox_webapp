@@ -210,8 +210,12 @@ summary { cursor: pointer; font-weight: 600; }
 #codeStatus.slow { color: var(--truss); }
 .codebar button { flex: none; }
 #editor.plain > summary { display: none; }
-#pythonTools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-#pythonTools a { color: var(--truss); margin-right: auto; }
+#codeTools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+#codeTools a { color: var(--truss); margin-right: auto; }
+#jsMore dl { margin: 10px 0; font-size: 15px; }
+#jsMore dt { font-weight: 600; }
+#jsMore dd { margin: 0 0 8px; color: var(--soft); }
+#jsMore a { color: var(--truss); }
 #pythonMore { margin-top: 12px; }
 #pythonMore code { font: 13px ui-monospace, 'DejaVu Sans Mono', monospace; color: var(--text); }
 .row { display: flex; gap: 8px; margin-top: 10px; }

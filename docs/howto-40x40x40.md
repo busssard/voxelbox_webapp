@@ -33,7 +33,7 @@ Three trials, up to 115 pictures of each preset. "Only N": 40 in `engine.js`, no
 | Fireflies | torn | right | runs, 8 times emptier | 5.7 → 10 | more of them, `range` up to 20, `way()` and `DEEP` have half the box (10) in them |
 | Rain | torn | right | lower part empty | 0.2 → 2 | drops, speed, `d.y > 25` |
 | Waves | thin, upper half | right | right place, too flat | 0.9 → 12 | height and wave length |
-| Pulsing sphere, Your own | small, front corner | right | in the middle, half as big | 1.5 → 6 to 20 | radius |
+| Pulsing sphere, JavaScript | small, front corner | right | in the middle, half as big | 1.5 → 6 to 20 | radius |
 | Colour balls | small, front corner | right | front corner | 1.7 → 30 | walls (4.5, 14.5), radius, speed |
 | Pipes | torn | right | front corner | 0.1 → 0.7 | `PLACES` 10, `FULL`, `SPEED` |
 | Fish tank, Rubber ducks | torn | right | not tried | 1.3 → 3 | sizes and speeds of the animals, `water.js` (one height for each of 400 columns) |

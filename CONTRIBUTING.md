@@ -6,8 +6,8 @@ Nice that you are here. This page explains how your idea gets into the cube. Que
 
 You need nothing but a browser.
 
-1. Open https://busssard.github.io/voxelbox_webapp/ and choose the tile **Your own**.
-2. Open **Edit the code** below the settings and replace the code with this:
+1. Open https://busssard.github.io/voxelbox_webapp/ and choose the tile **JavaScript** in the group Dev.
+2. Replace the code in the window with this, or load an example from the list above it:
 
    ```js
    // A floor of light that goes up and down.

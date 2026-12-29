@@ -1,10 +1,22 @@
 # The tools
 
-Python, camera, microphone, drawing and the sandbox in detail.
+JavaScript, Python, camera, microphone, drawing and the sandbox in detail.
+
+## JavaScript in the page
+
+The tile "JavaScript" is for your own ideas in the language of the page. Its window is the same as the one for Python: large, always open, with colours, line numbers and a list of examples.
+
+* The program defines `voxel(x, y, z, t)` and returns `[red, green, blue]` from 0 to 1, or nothing for off. "What you can use" below the window shows the most important helpers, [presets.md](presets.md) all of them. Such a program can become a preset of the page, see [CONTRIBUTING](../CONTRIBUTING.md).
+* **Examples**: the ones of Python in JavaScript, with the same pictures, so that one can compare the two languages. And some that only work here: a rainbow, a ball to steer with the arrow keys, and light where one touches the box. `./?example=js-sea` opens the app with one of them.
+* **Mistakes** are explained in plain words, and the line is marked, also in the code of all other tiles. The last version that worked keeps running. `static/javascript.js` turns what Chrome, Firefox and Safari say into the same sentences. Where the code cannot be read at all, the browser tells the line only for a whole script, so the page lets it read the code once more in a worker, without running it. Tested in Chromium. The sentences of Firefox and Safari come from their documentation, and Safari may not tell the line.
+* `console.log(text)` shows up below the window.
+* **Nothing gets lost.** Before an example replaces a program of your own, it goes on the list "My own programs". JavaScript and Python have a list each.
+
+**Add an example:** one entry in `JS_EXAMPLES` in `static/javascript.js`. Its id starts with `js-`. If there is a Python example with the same name, `tests/javascript.mjs` compares every light.
 
 ## Python in the page
 
-The tile "Live from a script" has a code window with Python, made for people from 13 on. The page [Code the cube](https://busssard.github.io/voxelbox_webapp/learn.html) (`static/learn.html`) teaches it step by step, from one lamp to snow. It is linked in the tile and can be printed.
+The tile "Python" has a code window with Python, made for people from 13 on. The page [Code the cube](https://busssard.github.io/voxelbox_webapp/learn.html) (`static/learn.html`) teaches it step by step, from one lamp to snow. It is linked in the tile and can be printed.
 
 * The program defines `voxel(x, y, z, t)` and returns three numbers from 0 to 255, or nothing for off. `frame(t)` is optional and runs once before each picture. `distance(x, y, z, a, b, c)`, `rainbow(h, light)`, everything from `math`, and `random` and `randint` are already there.
 * **Mistakes** are explained in plain words, and the line is marked. The last version that worked keeps running. A program that never ends is stopped after 3 seconds, one that needs more than 100 MB of memory gets an error, and one that is too slow for the box (100 ms per picture) is told so.

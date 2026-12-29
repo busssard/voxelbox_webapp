@@ -1,4 +1,5 @@
 import { EXAMPLES } from './examples.js';
+import { JS_EXAMPLES } from './javascript.js';
 import { ROCKS } from './rocks.js';
 import { DODGE } from './dodge.js';
 import { FIREFLIES } from './fireflies.js';
@@ -19,6 +20,7 @@ import { CAGE } from './cage.js';
 // person makes the figure of the camera from the directions of its limbs, see pose.js: build(directions), stand(joints, scale, x), fill(joints, scale, put).
 // touch({ from, to, on, tap }) is optional and gets a finger or the mouse on the box: where its line of sight goes in and out, see touch.js. act: 'Food' gives the preset a big key with this name, it sends key('space').
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
+// bench: true is for the two tiles to write programs in: the code window is large, always open, and has examples.
 // group is the heading above its tile, one of GROUPS. The page shows the groups in this order, and the tiles of a group in the order of this list.
 export const GROUPS = ['Games', 'Interactive', 'Geometry', 'Text', 'Dev'];
 export const groupOf = p => (GROUPS.includes(p.group) ? p.group : p.game ? 'Games' : 'Geometry'); // a forgotten group must not hide a tile
@@ -843,14 +845,8 @@ function voxel(x, y, z) { // turns the place of the LED back to where the clock 
   const light = level * (at(left) * (1 - rest) + at(left + 1) * rest);
   return light > 0.01 && tint.map(v => v * light);
 }` },
-  { id: 'own', name: 'Your own', group: 'Dev', code: `// Write your own. Useful: hsv(h, s, v), dist(x, y, z, a, b, c), colour, Math.
-function voxel(x, y, z, t) {
-  const a = Math.atan2(z - 9.5, x - 9.5) + y * 0.3 + t * 2;
-  const d = Math.hypot(x - 9.5, z - 9.5);
-  if (d > 9.6) return;
-  return hsv(y / 20 + t / 10, 1, Math.cos(a * 2) * 3 - 1.4);
-}` },
-  { id: 'script', name: 'Live from a script', group: 'Dev', lang: 'python', code: EXAMPLES.find(e => e.id === 'breathe').code },
+  { id: 'own', name: 'JavaScript', group: 'Dev', bench: true, code: JS_EXAMPLES.find(e => e.id === 'js-helix').code },
+  { id: 'script', name: 'Python', group: 'Dev', bench: true, lang: 'python', code: EXAMPLES.find(e => e.id === 'breathe').code },
   { id: 'check', name: 'Direction check', group: 'Dev', code: `// Red edge: x, green edge: y, blue edge: z, all starting at 0, 0, 0.
 // The white layer walks from front (z = 0) to back (z = 19), one step per second.
 // Count the steps you can see to learn how many layers the box really has.

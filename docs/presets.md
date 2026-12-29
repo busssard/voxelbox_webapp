@@ -42,7 +42,8 @@ A checkbox with the id `rainbow` hides the colour picker while it is ticked. `th
 | `game: true` | no speed slider, the game sets its own speed. A game with a leaderboard also needs [two more places](howto-applet.md#c-a-game-with-keys-score-and-leaderboard) |
 | `act: 'Food'` | a big key with this name below the picture. It sends `key('space')`, and so do the Space bar and the laser button of a MIDI device |
 | `fixed: true` | no speed slider either, for a clock |
-| `lang: 'python'` | only for "Live from a script" |
+| `bench: true` | only for "JavaScript" and "Python": the code window is large, always open and has examples |
+| `lang: 'python'` | only for "Python" |
 
 ## All functions
 

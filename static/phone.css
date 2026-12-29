@@ -33,7 +33,7 @@
   #skinRow, #foot { margin: 0; }
   #foot a { padding-block: 11px; }
   #skin, #playerName { min-height: 44px; }
-  #pythonTools a { padding-block: 11px; }
+  #codeTools a { padding-block: 11px; }
 
   /* large enough for a finger, 44 px */
   .settings { gap: 6px; }

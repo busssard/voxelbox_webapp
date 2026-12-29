@@ -65,7 +65,7 @@
 
 <section id="program">
   <h2>Your program</h2>
-  <p>Open <a href="./?example=lamp" target="voxelbox">the app</a> next to this page. The tile "Live from a script" has a window for your code, and the cube above or beside it changes while you type. You cannot break anything there. Try things out.</p>
+  <p>Open <a href="./?example=lamp" target="voxelbox">the app</a> next to this page. The tile "Python" has a window for your code, and the cube above or beside it changes while you type. You cannot break anything there. Try things out.</p>
   <p>Your program is a function called <code>voxel</code>. A function is a piece of code with a name that gives an answer. About 30 times a second, the app goes through all 8000 lamps and asks your function the same question for each one: which colour do you want here, right now?</p>
   <p>Your function gives back a colour. If it gives back nothing, the lamp stays dark.</p>
   <p class="careful">Python looks at the spaces at the start of a line. Lines that belong to the line above start 4 spaces further in. The app adds these spaces when you press Enter after a colon, and the Tab key adds them too.</p>
@@ -281,7 +281,7 @@
     <li>Save <a href="https://busssard.github.io/voxelbox_webapp/server.py" download>server.py</a> in the same folder. This small program connects your computer and the app.</li>
     <li>Open a terminal in this folder. That is a window where you type commands instead of clicking. Type <code>python3 server.py</code> and leave it open. The app opens in your browser.</li>
     <li>Open a second terminal in the same folder and type <code>python3 my_visual.py</code></li>
-    <li>In the app, go to the tile "Live from a script". If there is a button "Watch for my script" next to "Save as a file", press it. Now the cube in the app shows what your file does.</li>
+    <li>In the app, go to the tile "Python". If there is a button "Watch for my script" next to "Save as a file", press it. Now the cube in the app shows what your file does.</li>
   </ol>
   <p>On Windows, type <code>py</code> instead of <code>python3</code>. To stop a program in the terminal, press Ctrl+C.</p>
 </section>
@@ -314,8 +314,8 @@
     <li>Fireworks: a ball that starts somewhere, grows and fades away. Then five of them.</li>
     <li>Your initial as a solid letter that turns around itself.</li>
   </ul>
-  <h3>And JavaScript?</h3>
-  <p>The other tiles of the app are written in JavaScript, the language of web pages. Choose one, open "Edit the code" and change a number. The tile "Your own" is there for your ideas. Three things are different: colours go from 0 to 1 instead of 255, <code>distance</code> is called <code>dist</code>, and <code>{ }</code> show what belongs together, not the spaces. Even the game Snake is made like this. <a href="https://github.com/busssard/voxelbox_webapp/blob/main/docs/presets.md">Here is how such a pattern works</a>.</p>
+  <h3 id="javascript">And JavaScript?</h3>
+  <p>The other tiles of the app are written in JavaScript, the language of web pages. Choose one, open "Edit the code" and change a number. The tile "JavaScript" is there for your ideas, with the same examples as here: load "The sea" in both tiles and compare them. Four things are different: colours stand in square brackets and go from 0 to 1 instead of 255, <code>sin</code> is called <code>Math.sin</code>, <code>distance</code> is called <code>dist</code>, and <code>{ }</code> show what belongs together, not the spaces. Even the game Snake is made like this. <a href="https://github.com/busssard/voxelbox_webapp/blob/main/docs/presets.md">Here is how such a pattern works</a>.</p>
   <h3>For mentors</h3>
   <p>For the steps from "One lamp" to "Snow" a browser is enough, nothing has to be installed. This page can be printed. The answers stay folded in on paper.</p>
   <a class="open" href="./" target="voxelbox">Open the app</a>

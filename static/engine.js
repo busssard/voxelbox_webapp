@@ -70,17 +70,27 @@ function openWorld(materials, reactions, start) {
   return world;
 }
 
+// The line of the visitor's code where an error happened, from the list of calls that comes with it. 0 if the browser does not tell
+const lineIn = e => +(/(?:<anonymous>|> Function):(\d+):\d+/.exec(e?.stack)?.[1] ?? 0);
+const FIRST = (() => { try { new Function('a', 'return function (b) { throw new Error(); }')()(); } catch (e) { return lineIn(e); } })(); // what the first line of the code counts as
+const lineOf = e => (FIRST && lineIn(e) ? Math.max(0, lineIn(e) - FIRST + 1) : 0);
+let printed = -1000;
+const print = (...what) => { // console.log() of the visitor's code shows up below the code window too
+  console.log(...what);
+  if (performance.now() - printed > 250) { printed = performance.now(); postMessage({ type: 'print', text: what.map(w => (typeof w === 'object' ? JSON.stringify(w) : String(w))).join(' ').slice(0, 200) }); }
+};
+
 function compile(code, quiet, set = options) {
   const game = gameReport();
   const tell = data => { if (game.live) postMessage({ type: 'tell', data }); }; // to the other player
   const sandbox = quiet ? (materials, reactions, start) => createWorld({ materials, reactions, start }) : openWorld;
   // score, digits, letters, pages, tell, sandbox and person are handed in one level further out, so that code with its own variables of these names still runs
-  const make = new Function('score', 'digits', 'letters', 'pages', 'tell', 'sandbox', 'person', `return function (hsv, dist, colour, say, options) { ${code}
+  const make = new Function('score', 'digits', 'letters', 'pages', 'tell', 'sandbox', 'person', 'console', `return function (hsv, dist, colour, say, options) { ${code}
 ;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null,
-  release: typeof release === 'function' ? release : null, touch: typeof touch === 'function' ? touch : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, pages, tell, sandbox, { build, stand, fill, AT });
+  release: typeof release === 'function' ? release : null, touch: typeof touch === 'function' ? touch : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, pages, tell, sandbox, { build, stand, fill, AT }, quiet ? console : { ...console, log: print });
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, set);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
-  render(p, 0, 1 / 30); // fails here rather than while it is live
+  render(p, 0, 1 / 30, !quiet); // fails here rather than while it is live
   const { key } = p;
   if (key) p.key = (name, player) => { game.key(); key(name, player); };
   return Object.assign(p, { game });
@@ -155,7 +165,7 @@ function fromScript() {
 }
 function pythonOff() { editing++; script.ear++; script.on = script.shown = false; script.frame = null; }
 
-function render(p, time, dt) {
+function render(p, time, dt, first) {
   if (p.render) return p.render(time, dt);
   const out = new Uint8Array(LEDS * 3);
   p.frame?.(time, dt);
@@ -163,6 +173,7 @@ function render(p, time, dt) {
   for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, o += 3) {
     const c = p.voxel(x, y, z, time);
     if (!c) continue;
+    if (first && typeof c[0] !== 'number') throw new Error('voxel() has to give back three numbers in square brackets, like [1, 0.5, 0], or nothing for a dark lamp.');
     for (let k = 0; k < 3; k++) out[o + k] = table[Math.min(1024, Math.max(0, c[k] * 1024)) | 0];
   }
   return out;
@@ -202,7 +213,7 @@ function tick() {
       postMessage({ type: 'frame', data, ms: performance.now() - now }, [data.buffer]);
     } catch (e) {
       program = DARK;
-      postMessage({ type: 'codeError', text: e.message, line: e.line });
+      postMessage({ type: 'codeError', text: e.message, line: e.line ?? lineOf(e) });
     }
   }
   next = now - next > 250 ? now + step : next + step;
@@ -276,7 +287,7 @@ onmessage = ({ data: m }) => {
       if (m.restart) t = 0;
       postMessage({ type: 'codeOk' });
     } catch (e) {
-      postMessage({ type: 'codeError', text: e.message }); // the last good version keeps running
+      postMessage({ type: 'codeError', text: e.message, line: lineOf(e), unread: e instanceof SyntaxError }); // the last good version keeps running
     }
   } else if (m.type === 'thumbs') {
     const draw = ({ id, code, options, still }) => {
