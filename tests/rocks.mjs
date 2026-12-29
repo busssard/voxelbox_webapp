@@ -83,7 +83,7 @@ function survey(seed, last, react, move) {
 // 2. Hits, rings and lives
 const calm = (game, seed = 5) => { game.start(true, seed); game.set('things', []); game.set('end', 1e9); return game; }; // empty space
 {
-  // Things that come past the ship at top speed with the slider at 3x, 0.1 seconds between two pictures, against a look every hundredth of an LED
+  // Things that come past the ship at three times the speed of the game, 0.1 seconds between two pictures, against a look every hundredth of an LED
   let missed = 0, wrong = 0, hits = 0;
   const blind = ROCKS.replace('  draw(dt, t);\n', ''); // the picture is not needed here
   for (let n = 0; n < 600; n++) {
@@ -194,7 +194,7 @@ const LINEAR = 2.2, BRIGHT = 0.8; // as in engine.js
   for (let n = 1; n <= 4; n++) {
     const game = make(), low = new Float32Array(400).fill(9), high = new Float32Array(400).fill(-9), way = new Int8Array(400), turns = Array.from({ length: 400 }, () => []);
     game.start(n % 2 === 1, n); // half of them without anybody steering, so they crash
-    if (n > 2) { game.set('things', []); game.set('wave', 11); game.launch(0); } // half of them at top speed
+    if (n > 2) { game.set('things', []); game.set('wave', 11); game.launch(0); } // half of them in a late wave, with more and denser things
     for (let t = 0; t < 30; t += DT) {
       if (game.now.phase === 'over' && n === 1 && t > 25) game.key('up');
       const t0 = performance.now(); game.frame(t, DT); times.push(performance.now() - t0);

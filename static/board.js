@@ -8,7 +8,7 @@ const BEAT = 20000, CALM = 5000, AWAY = 60000, AGAIN = 30000; // ms: between sig
 
 export function createBoard($, store) {
   const best = store.get('online:best', {}); // per board: score is the own best, published what the others know
-  let on = store.get('online', true) !== false, now = { game: '', edited: false, wrap: false, slow: false, live: false };
+  let on = store.get('online', true) !== false, now = { game: '', edited: false, wrap: false, live: false };
   let link = null, timer = 0, soon = 0, checked = 0, game = null, shown = 'walls', since = 0, sent = { playing: false, since: 0, queue: undefined, at: 0 }; // since: when sending to the box began
   let told = null; // the queue as the box itself tells it, if server.py can ask it
   let late = false, touched = 0, publishing = false, retry = 0, result = '', rows = ''; // late: reports may still come from the preset before this one
@@ -45,8 +45,7 @@ export function createBoard($, store) {
     }));
     put('boardBest', best[shown] ? `Your best${TITLES[shown]}: ${best[shown].score} ${UNITS[shown]}` : '');
     put('boardResult', open(shown) || result ? result || 'Your score is sent as soon as a server can be reached.' : '');
-    put('boardRule', now.edited ? `You changed the ${GAMES[now.game]} code, so your games do not count here. Press "Undo my changes" below to take part again.`
-      : now.slow || game?.slow ? 'Games below normal speed (1.00x) do not count here.' : '');
+    put('boardRule', now.edited ? `You changed the ${GAMES[now.game]} code, so your games do not count here. Press "Undo my changes" below to take part again.` : '');
   }
 
   function pulse() { // tells the others when playing or sending starts or ends, and now and then in between
@@ -131,7 +130,7 @@ export function createBoard($, store) {
       if (!m) late = false; else if (late) return;
       game = m;
       if (m && now.game) shown = boardOf(m.used.wrap);
-      const counts = m?.over && now.game && !now.edited && !m.slow && Number.isInteger(m.points) && m.points <= BOARDS[shown].most;
+      const counts = m?.over && now.game && !now.edited && Number.isInteger(m.points) && m.points <= BOARDS[shown].most;
       if (counts && m.points > (best[shown]?.score ?? 0)) {
         best[shown] = { ...best[shown], score: m.points };
         store.set('online:best', best);

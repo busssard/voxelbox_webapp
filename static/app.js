@@ -58,10 +58,10 @@ function startEngine() {
   if (live && direct) engine.postMessage({ type: 'box', on: true }); // the old one took its connection along
 }
 function pushSettings() {
-  engine.postMessage({ type: 'set', values: { fps: FPS, speed: pong.original ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
+  engine.postMessage({ type: 'set', values: { fps: FPS, speed: current().game ? 1 : settings.speed, paused, brightness: settings.brightness, colour: rgb(settings.colour), options: optionsOf(current()), sending: live && !pong.silent,
     model: { size: settings.size, spin: settings.spin, look: settings.look, paint: settings.paint, turn: settings.faceTurn, tilt: settings.faceTilt }, run, server: SERVER } });
   const p = current();
-  board.sync({ game: p.id, edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), slow: settings.speed > 0 && settings.speed < 1, live });
+  board.sync({ game: p.id, edited: codeOf(p) !== p.code, wrap: Boolean(optionsOf(p).wrap), live });
 }
 function onEngine({ data: m }) {
   awake = true;
@@ -124,7 +124,8 @@ function choose(restart) {
   $('handle').hidden = p.id !== 'model';
   $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint
   document.body.classList.toggle('camera', p.id === 'camera');
-  $('speedRow').hidden = $('editor').hidden = !p.code || pong.original;
+  $('speedRow').hidden = !p.code || p.game; // the games set their own speed
+  $('editor').hidden = !p.code || pong.original;
   $('pause').hidden = pong.playing;
   for (const b of $('pad').children) if (!b.id) b.setAttribute('aria-label', p.id === 'life' ? 'New world' : `${pours || /\bfunction release\(/.test(code) ? 'Move' : 'Turn'} ${b.dataset.key}`);
   $('reset').hidden = code === originOf(p);
@@ -422,7 +423,11 @@ let midi = null, midiComing;
 function loadMidi() {
   const pick = at => { if (!pong.original) $('patterns').children[at]?.click(); }; // nobody ends a game of two by accident
   midiComing ??= import('./midi.js').then(m => {
-    midi = m.createMidi($, store, { presets: PATTERNS, take, show: id => pick(PATTERNS.findIndex(p => p.id === id)), step: by => pick((PATTERNS.indexOf(current()) + by + PATTERNS.length) % PATTERNS.length),
+    const takeIt = (...keys) => { // no fader changes the speed of a game
+      if (current().game) { $('speed').value = settings.speed; keys = keys.filter(k => k !== 'speed'); }
+      if (keys.length) take(...keys);
+    };
+    midi = m.createMidi($, store, { presets: PATTERNS, take: takeIt, show: id => pick(PATTERNS.findIndex(p => p.id === id)), step: by => pick((PATTERNS.indexOf(current()) + by + PATTERNS.length) % PATTERNS.length),
       input: (player, what, down) => input(pong.local ? player : 1, what, down), // alone, both halves of a controller are yours
       turn: (axis, degrees) => ({ turn: sideways, tilt: forwards, roll: d => turnModel([0, 0, 1], -d) })[axis](degrees) });
   });

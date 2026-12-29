@@ -5,7 +5,7 @@ export const ROCKS = `// Rock belt: you sit behind the front and fly into the de
 // tests/rocks.mjs flies thousands of waves and checks that there is always a way through.
 const SHIP = 2, MOVE = 18; // how deep in the box the ship is, LEDs per second it moves
 const SHAPE = [[0, 0, 0], [0, 0, 1], [0, 0, 2], [-1, 0, 0], [1, 0, 0], [-2, 0, -1], [-1, 0, -1], [1, 0, -1], [2, 0, -1], [0, -1, -1]]; // its LEDs: body, nose, wings and fin
-const SLOW = 6.5, FAST = 12, QUICKER = 0.6; // LEDs per second in the first wave, at most, and more in every wave
+const FAST = 12; // LEDs per second, from the first wave on
 const SHIELD = 3, SAFE = 2, REPAIR = 5, MOST = 9999; // hits, seconds without another one, rings that repair one, points that fit into the box
 const FAR = [0.22, 0.2, 0.85], MIDDLE = [0.8, 0.04, 0.42], NEAR = [1, 0.5, 0], RING = [0, 0.85, 1], STAR = [0.5, 0.65, 1]; // tests/rocks.mjs checks that colour blind people can tell them apart
 const clamp = (v, low = 0, high = 1) => Math.max(low, Math.min(high, v));
@@ -21,7 +21,7 @@ function rnd(n = 1) { seed = seed * 16807 % 2147483647; return seed / 2147483647
 const whole = n => Math.floor(rnd(n)), pick = list => list[whole(list.length)];
 const KINDS = [rocks, ring, wall, tunnel, bar, giant]; // every wave brings a new one
 function launch(from) { // the next wave
-  wave++; speed = Math.min(FAST, SLOW + QUICKER * (wave - 1));
+  wave++; speed = FAST;
   let at = from + 18;
   for (let i = 0; i < 6 + Math.min(wave, 8); i++) {
     const kind = !i && phase === 'fly' ? KINDS[wave] ?? pick(KINDS) : rnd() < 0.4 ? rocks : pick(KINDS.slice(0, wave + 1));

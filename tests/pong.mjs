@@ -23,7 +23,7 @@ const random = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483
 const { code } = PATTERNS.find(p => p.id === 'pong'), DT = 1 / 30, clock = { now: 0 }, spoken = [];
 const maths = Object.create(Math, { random: { value: random } });
 const digits = text => [...String(text)].flatMap((c, i) => [i * 7, i * 7 + 1].map(x => [x, 5 + c.charCodeAt(0) % 10])); // a stand in, the real ones are checked in test.mjs
-const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, aim, hear, pads, FAST, MOVE, LIVES, enter, fly: dt => fly(balls[0], dt), get ball() { return balls[0]; },
+const build = new Function('dist', 'say', 'digits', 'tell', 'performance', 'Math', code + `;return { frame, key, release, aim, hear, pads, SLOW, FAST, FASTER, MOVE, LIVES, enter, fly: dt => fly(balls[0], dt), get ball() { return balls[0]; },
   get: () => ({ points: [count[0], count[2]], count, balls, last, four, by, phase, lit, side, role, off: balls[0].off, auto, lead }) };`);
 const make = (tell = () => {}) => build((x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c), text => spoken.push(text), digits, tell, { now: () => clock.now }, maths);
 const put = (g, p, v) => { g.enter('play'); g.ball.p.splice(0, 3, ...p); g.ball.v.splice(0, 3, ...v); };
@@ -46,11 +46,24 @@ const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-9), speed = g =
 
   Object.assign(g.pads[2], { x: 9.5, y: 9.5 });
   put(g, [9.5, 9.5, 17], [0, 0, 10]); const missed = g.fly(0.1);
-  check('a paddle in the way sends it back, a little faster', missed === -1 && near(g.ball.v, [0, 0, -10.7]), show(g.ball.v));
+  check('a paddle in the way sends it back, just as fast', missed === -1 && near(g.ball.v, [0, 0, -10]), show(g.ball.v));
   put(g, [12, 7.5, 17], [0, 0, 10]); g.fly(0.1);
   check('where it hits decides where it goes', g.ball.v[0] > 2 && g.ball.v[1] < -1 && g.ball.v[2] < -7, show(g.ball.v));
   put(g, [14, 9.5, 17], [0, 0, 10]);
   check('beside the paddle it is a miss', g.fly(0.1) === 2 && g.ball.v[2] > 0);
+
+  { // the ball starts slowly and gets faster evenly with time, whatever it hits. After a miss it starts slowly again
+    const h = make(), seen = []; h.enter('play'); let off = 0, hits = 0, way = h.ball.v[2] > 0;
+    for (let n = 0; n <= 50 * 30; n++) {
+      const want = Math.min(h.FAST, h.SLOW + h.FASTER * n * DT); off = Math.max(off, Math.abs(speed(h) - want));
+      if (n % 300 === 0) seen.push(speed(h).toFixed(1));
+      for (const at of [0, 2]) Object.assign(h.pads[at], { x: Math.max(2.5, Math.min(16.5, h.ball.p[0])), y: Math.max(2.5, Math.min(16.5, h.ball.p[1])) });
+      h.frame(n * DT, DT); if (way !== h.ball.v[2] > 0) { way = !way; hits++; }
+    }
+    check('the ball gets faster evenly with time', off < 1e-6 && hits > 20 && h.get().phase === 'play', `${seen.join(', ')} LEDs per second after 0 to 50 s, ${hits} hits`);
+    Object.assign(h.pads[2], { x: 2.5, y: 2.5 }); put(h, [16, 16, 17], [0, 0, 20]); h.frame(0, 0.05); const lost = h.get().phase; for (let n = 0; n < 30 * 9 && h.get().phase !== 'play'; n++) h.frame(0, DT);
+    check('after a point it starts slowly again', lost === 'point' && h.get().phase === 'play' && speed(h) < h.SLOW + 0.1, `${speed(h).toFixed(1)} LEDs per second`);
+  }
 
   // the paddle stands somewhere behind the place where the ball will arrive, at top speed and with long steps
   let through = 0, hits = 0, fastest = 0, flat = 0;

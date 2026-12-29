@@ -28,7 +28,7 @@ function hsv(h, s, v) {
 }
 const dist = (x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c);
 
-// What a game tells the page: its points, whether it is over, and which options or slow motion were on at any moment of it.
+// What a game tells the page: its points, whether it is over, and which options were on at any moment of it.
 // Nothing is told before the program is live, and a game counts as started with its first report after that or the first key.
 function gameReport() {
   let game = null, told = false;
@@ -36,7 +36,7 @@ function gameReport() {
   const report = {
     live: false,
     score(points, over = false) {
-      if (!game || (!points && !over)) game = { used: {}, slow: false }; // score(0) starts a new game
+      if (!game || (!points && !over)) game = { used: {} }; // score(0) starts a new game
       game.points = Number(points); game.over = Boolean(over);
       report.watch();
       if (report.live) tell();
@@ -44,7 +44,6 @@ function gameReport() {
     watch() {
       if (!game || game.over) return;
       for (const id in options) if (options[id]) game.used[id] = true;
-      if (state.speed > 0 && state.speed < 1) game.slow = true;
     },
     key() { if (game && !told) tell(); },
   };
