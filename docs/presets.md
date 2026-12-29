@@ -2,7 +2,9 @@
 
 Every design on the page is a preset. New here? Start with [CONTRIBUTING](../CONTRIBUTING.md), it takes five minutes. This page has all the details.
 
-Every design goes into `static/patterns.js`: one entry with `id`, `name` and `code`. The code defines `voxel(x, y, z, t)` and returns `[red, green, blue]` from 0 to 1, or nothing for off. x runs left to right, y top to bottom, z front to back. `sandbox(materials, reactions, start)` returns the world of the Sandbox. `digits(text)` returns the LEDs of a filled number as a list of `[x, y]`, centred on the front, for up to four digits or ':'.
+Every design goes into `static/patterns.js`: one entry with `id`, `name`, `group` and `code`. The code defines `voxel(x, y, z, t)` and returns `[red, green, blue]` from 0 to 1, or nothing for off. x runs left to right, y top to bottom, z front to back. `sandbox(materials, reactions, start)` returns the world of the Sandbox. `digits(text)` returns the LEDs of a filled number as a list of `[x, y]`, centred on the front, for up to four digits or ':'.
+
+`group` is the heading on the page: `'Games'`, `'Interactive'` (something you do with your hands, your body or your voice), `'Geometry'` (shapes and movements to look at), `'Text'` or `'Dev'` (for people who build or program). Inside its group a tile stands where its entry stands in the list, and MIDI controllers and "the next one" follow the same order. Without a group, or with a misspelled one, a preset with `game: true` lands in Games and every other one in Geometry, and `node tests/test.mjs` says which line to add. A new group is one more name in `GROUPS`, on a phone about six short names fit next to each other.
 
 `letters(text, high, broad)` draws any text, `high` LEDs high (20 if left out). It returns `wide` (how many columns), `at(column, y, colour)` (the colour of one LED of it, or nothing, and emoji keep their own colours) and `signs` (a list of `{ from, wide }`, where each letter is). Instead of a colour, `at` also takes a function that gets the number of the letter and returns its colour. Up to 12 LEDs it uses the small capitals in `static/letters.js`, there `broad` is the width of a letter, 3 or 4 LEDs (2 stands for 3 LEDs, also for M, N, W and Q). Larger letters come from BabelSans Bold. A text is drawn once and kept, so it can be called in every frame.
 
@@ -25,3 +27,48 @@ A preset can have its own settings in `options`. The code reads for example `opt
 | `'slider'` | slider with its value | `min`, `max`, `step` (1 if left out), `unit`, `names` for special values | `{ id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, unit: 'LEDs', names: { 6: 'automatic' }, default: 6 }` |
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
+
+## All fields of an entry
+
+| Field | Meaning |
+|---|---|
+| `id` | short, never changed again: settings, own code and MIDI layouts of visitors hang on it |
+| `name` | the text on the tile |
+| `group` | the heading the tile belongs to: `'Games'`, `'Interactive'`, `'Geometry'`, `'Text'` or `'Dev'` |
+| `code` | the program as text. Without it the engine needs a program of its own, as for Camera, Microphone, Draw and 3D models |
+| `options` | own settings, see above |
+| `thumb` | how the small picture is made: `options` for it, `still: true` for the first frame, `code` for a version of the code only for the picture |
+| `view` | where one looks from: `{ yaw, pitch, dist }`, the first two in radians. Left out it is `{ yaw: 0.32, pitch: 0.16, dist: 45 }` |
+| `game: true` | no speed slider, the game sets its own speed. A game with a leaderboard also needs [two more places](howto-applet.md#c-a-game-with-keys-score-and-leaderboard) |
+| `act: 'Food'` | a big key with this name below the picture. It sends `key('space')`, and so do the Space bar and the laser button of a MIDI device |
+| `fixed: true` | no speed slider either, for a clock |
+| `lang: 'python'` | only for "Live from a script" |
+
+## All functions
+
+Your code **may define** these, only `voxel` is needed:
+
+| Function | Called |
+|---|---|
+| `voxel(x, y, z, t)` | 8000 times for every picture |
+| `frame(t, dt)` | once before each picture. Work out here what is the same for many LEDs. `dt` is the time since the last picture, at most 0.1 s at full speed, and **0 during a pause** |
+| `key(name, player)`, `release(name, player)` | a key goes down, or up |
+| `aim({ x, y }, player)` | a position from a finger, a knob or a fader |
+| `touch({ from, to, on, tap })` | a finger or the mouse on the box, see above |
+| `hear(data)` | a message from a panel of the page or from the other player |
+
+Your code **can use** these:
+
+| Name | What it is |
+|---|---|
+| `hsv(h, s, v)` | a colour from hue, saturation and value, each from 0 to 1. The hue may go on beyond 1 |
+| `dist(x, y, z, a, b, c)` | distance of two places |
+| `colour` | the colour the visitor picked, as `[red, green, blue]`. Mention it in the code and the colour picker appears |
+| `options` | the visitor's settings |
+| `say(text)` | a line below the picture |
+| `score(points, over)` | tells the points: `score(0)` starts a game, `score(12)` while it runs, `score(12, true)` at the end. Whole numbers |
+| `digits(text)`, `letters(...)`, `pages(...)` | numbers and text, see above |
+| `person` | the figure of Block dodge: `build(directions)`, `stand(joints, scale, x)`, `fill(joints, scale, put)` and the list of joints `AT`, see `static/pose.js` |
+| `sandbox(materials, reactions, start)` | the world of the Sandbox |
+| `tell(data)` | sends something to the other player, for Pong |
+| `Math`, `Date`, `performance` | as everywhere in a worker. There is no page (`document`) in there |

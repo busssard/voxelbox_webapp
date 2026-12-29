@@ -1,4 +1,4 @@
-import { PATTERNS } from './patterns.js';
+import { PATTERNS, TILES } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
 import { ownPlace } from './online.js';
@@ -99,19 +99,67 @@ function drawThumb({ id, flat }) {
   document.querySelector(`[data-id="${id}"] canvas`).getContext('2d').putImageData(new ImageData(flat, 20, 20), 0, 0);
 }
 function reveal() { // the sliders of a pattern are below the list. If the sidebar hides them, it scrolls just far enough to show them
+  if (PHONE.matches) return scrollTo({ top: 0, behavior: CALM.matches ? 'instant' : 'smooth' }); // there the tiles are at the end, and the picture and its controls at the top
   const side = $('options').closest('aside'), box = $('options').parentElement.getBoundingClientRect(), frame = side.getBoundingClientRect();
   if (box.bottom > frame.bottom) side.scrollTop += Math.min(box.bottom - frame.bottom + 20, box.top - frame.top);
 }
-for (const p of PATTERNS) {
-  const b = document.createElement('button');
-  b.dataset.id = p.id;
-  b.setAttribute('role', 'radio');
-  const c = document.createElement('canvas');
-  c.width = c.height = 20;
-  b.append(c, p.name);
-  b.onclick = () => { settings.pattern = p.id; choose(true); reveal(); };
-  $('patterns').append(b);
+const tiles = new Map(), shelves = new Map(); // the button of each preset, and the group it stands in
+for (const [name, list] of TILES) { // folded, because there are so many. Opening one closes the others
+  const shelf = document.createElement('details'), head = document.createElement('summary'), title = document.createElement('h2'), group = document.createElement('div');
+  shelf.name = 'applets';
+  title.textContent = name;
+  title.id = 'group' + name;
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-labelledby', title.id);
+  head.append(title, document.createElement('span')); // the span: how many there are, or which of them runs
+  group.append(...list.map(p => {
+    const b = document.createElement('button');
+    b.dataset.id = p.id;
+    b.setAttribute('role', 'radio');
+    const c = document.createElement('canvas');
+    c.width = c.height = 20;
+    b.append(c, p.name);
+    b.onclick = () => { settings.pattern = p.id; choose(true); fold(); reveal(); };
+    tiles.set(p.id, b); shelves.set(p.id, shelf);
+    return b;
+  }));
+  shelf.append(head, group);
+  $('patterns').append(shelf);
 }
+const headOf = id => shelves.get(id).querySelector('summary');
+function mark(id) {
+  for (const [own, b] of tiles) b.setAttribute('aria-checked', own === id);
+  for (const shelf of $('patterns').children) {
+    const here = shelf === shelves.get(id);
+    shelf.classList.toggle('now', here);
+    shelf.querySelector('summary span').textContent = here ? PATTERNS.find(p => p.id === id).name : shelf.querySelectorAll('button').length;
+  }
+}
+function fold() { // after a choice. The keyboard goes on at the heading of the group
+  const inside = $('patterns').contains(document.activeElement);
+  for (const shelf of $('patterns').children) shelf.open = false;
+  if (inside) headOf(settings.pattern).focus({ preventScroll: true });
+}
+
+// A computer shows the tiles first and the controls below them, a phone the controls first and the tiles at the end.
+// The elements themselves move, so that keyboards and screen readers go through them as the eye does.
+const PHONE = matchMedia('(max-width: 600px), (max-height: 520px) and (orientation: landscape)'), CALM = matchMedia('(prefers-reduced-motion: reduce)'); // PHONE as in phone.css
+function arrange() {
+  const side = document.querySelector('aside'), logo = side.querySelector('h1');
+  if (PHONE.matches) side.append($('patterns'), $('midi'), $('skinRow'), $('privacy'), logo);
+  else { side.prepend(logo, $('skinRow'), $('patterns')); $('board').before($('midi')); side.append($('privacy')); }
+  placeEditor();
+}
+function placeEditor() { // somebody who writes a program wants the window near the top
+  const next = $(current().lang ? 'cameraBox' : PHONE.matches ? 'midi' : 'privacy');
+  if ($('editor').nextElementSibling !== next) next.before($('editor'));
+}
+arrange();
+PHONE.addEventListener('change', arrange);
+$('toApplets').onclick = () => {
+  $('patterns').scrollIntoView({ behavior: CALM.matches ? 'instant' : 'smooth' });
+  headOf(settings.pattern).focus({ preventScroll: true });
+};
 const forLife = p => p.id === 'life' && optionsOf(p).start === 'mine' && codeOf(p).includes("'mine'"); // the visitor draws the first cells
 function stand(p) { // the camera
   const place = forLife(p) ? PATTERNS.find(o => o.id === 'draw').view : p.view;
@@ -124,15 +172,14 @@ function choose(restart) {
   pong.sync(p.id === 'pong');
   stand(p);
   const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
-  for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
+  mark(p.id);
   clearTimeout(typing);
   editor.set(code, p.lang ?? 'js');
   if (restart) codeStatus({ fault: null, slow: false, said: '' }); else if (p.lang) codeStatus({ said: '' });
   $('pythonTools').hidden = $('pythonMore').hidden = !p.lang;
   $('editor').classList.toggle('plain', Boolean(p.lang));
   if (p.lang) $('editor').open = true;
-  const place = p.lang ? $('patterns') : $('board'); // someone who writes a program wants the window near the top
-  if ($('editor').previousElementSibling !== place) place.after($('editor'));
+  placeEditor();
   document.body.classList.toggle('coding', Boolean(p.lang));
   $('handle').hidden = p.id !== 'model';
   $('modelBox').hidden = p.id !== 'model' && p.id !== 'camera'; // both use Size and Paint
@@ -145,6 +192,7 @@ function choose(restart) {
   game = /\bfunction key\(/.test(code);
   document.body.classList.toggle('sandbox', pours);
   showPad();
+  document.body.classList.toggle('play', Boolean(p.game));
   document.body.classList.toggle('pong', p.id === 'pong');
   document.body.classList.toggle('both', pong.local);
   document.body.classList.toggle('flight', p.id === 'rocks');
@@ -212,7 +260,7 @@ function letGo(key) {
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
 const EXTRA = ['boost', 'laser'];
 const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || (current().id === 'dodge' && e.key === ' ' && 'start') || (current().act && e.key === ' ' && 'space') || KEYS[e.key?.toLowerCase()]);
-const ownsSpace = e => sandbox.ownsSpace(e.target) || e.target.dataset.id === settings.pattern; // on the tile of the running game it would only start again
+const ownsSpace = e => sandbox.ownsSpace(e.target) || e.target.dataset.id === settings.pattern || e.target.matches('#patterns summary'); // on the tile of the running game it would only start again, on its heading only open the group
 function setPause(on) {
   paused = on;
   document.body.classList.toggle('paused', on);
@@ -270,7 +318,7 @@ async function openFile(file) {
   if (!file) return;
   settings.pattern = 'model';
   loadModel(file.name, await file.arrayBuffer());
-  for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === 'model');
+  mark('model');
   $('modelBox').hidden = false;
 }
 async function openSample(name) { loadModel(name + '.stl', await (await fetch(`samples/${name}.stl`)).arrayBuffer()); }
@@ -470,13 +518,13 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 // MIDI controllers: loaded for people who open the panel or have connected one before
 let midi = null, midiComing;
 function loadMidi() {
-  const pick = at => { if (!pong.original) $('patterns').children[at]?.click(); }; // nobody ends a game of two by accident
+  const pick = id => { if (!pong.original) tiles.get(id)?.click(); }; // nobody ends a game of two by accident
   midiComing ??= import('./midi.js').then(m => {
     const takeIt = (...keys) => { // no fader changes the speed of a game
       if (current().game) { $('speed').value = settings.speed; keys = keys.filter(k => k !== 'speed'); }
       if (keys.length) take(...keys);
     };
-    midi = m.createMidi($, store, { presets: PATTERNS, take: takeIt, show: id => pick(PATTERNS.findIndex(p => p.id === id)), step: by => pick((PATTERNS.indexOf(current()) + by + PATTERNS.length) % PATTERNS.length),
+    midi = m.createMidi($, store, { presets: PATTERNS, take: takeIt, show: pick, step: by => pick(PATTERNS.at((PATTERNS.indexOf(current()) + by) % PATTERNS.length).id),
       input: (player, what, down) => input(pong.local ? player : 1, what, down), // alone, both halves of a controller are yours
       turn: (axis, degrees) => ({ turn: sideways, tilt: forwards, roll: d => turnModel([0, 0, 1], -d) })[axis](degrees) });
   });
