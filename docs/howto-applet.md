@@ -24,6 +24,7 @@ Always the simplest kind that is enough. Most ideas are a or b.
 As a), plus `options`. The code reads `options.<id>` whenever it needs it, usually in `frame()`, so a change works at once.
 
 * **A field appears only if the code contains `options.` and its id as text.** `const { count } = options` hides it.
+* Another pattern for One line is a function in `static/line.js` that returns a list of places `[x, y, z]`, each one right beside the last (`through(points)` makes that from any curve). Add it to `WAYS` there and to the choices of `line` in `static/patterns.js`.
 * Give the tile a good small picture with `thumb: { options: { ... } }` if the default looks poor.
 * A setting that needs a fresh start (another number of fireflies) compares the old value with the new one in `frame()`.
 * Things that react to a finger on the box need no panel: define `touch({ from, to, on, tap })`, and `act: 'Food'` in the entry gives a big key. `fishtank`, `bathtub` and `cage` are the examples, `tests/animals.mjs` is their test.
