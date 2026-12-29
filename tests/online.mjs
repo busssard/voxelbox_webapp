@@ -99,7 +99,7 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   check('starts as connecting', page.state === 'connecting');
   check('two relays are merged, best score per player, the forged one is ignored', await until(() => list() === 'Bob9 Cat7'), list());
   check('the board without walls is separate', await until(() => list(page, 'open') === 'Cat30'), list(page, 'open'));
-  check('and so is the one of Rock belt', await until(() => list(page, 'rocks') === 'Cat3120'), list(page, 'rocks'));
+  check('and so is the one of Spaceship', await until(() => list(page, 'rocks') === 'Cat3120'), list(page, 'rocks'));
   check('ready although one relay is dead', page.state === 'ready');
   check('someone who played a moment ago shows at once, someone silent for 50 s does not', await until(() => page.others().playing === 1) && page.others().onBox === 1, JSON.stringify(page.others()));
 
@@ -193,11 +193,11 @@ const good = await sign(ann, drafts.score('walls', 'Ann', 12, t));
   run('let score = 0; const f = () => { score++; };\nfunction voxel() { f(); return [1, 0, 0]; } // the end'); await wait(50);
   check('saved code with its own variable called score still runs', !inbox.some(m => m.type === 'codeError') && inbox.some(m => m.type === 'frame' && m.data[0]));
 }
-{ // Rock belt in the real engine: only a flight that somebody began counts
+{ // Spaceship in the real engine: only a flight that somebody began counts
   const inbox = []; globalThis.postMessage = m => inbox.push(m);
   const { code } = (await import(dir + '/patterns.js')).PATTERNS.find(p => p.id === 'rocks'), tell = m => globalThis.onmessage({ data: m }), reports = () => inbox.filter(m => m.type === 'score');
   tell({ type: 'set', values: { speed: 3 } }); tell({ type: 'code', code, restart: true }); await wait(400);
-  check('the demo of Rock belt reports nothing', !reports().length && inbox.some(m => m.type === 'codeOk') && inbox.some(m => m.type === 'say' && /Press an arrow key/.test(m.text)));
+  check('the demo of Spaceship reports nothing', !reports().length && inbox.some(m => m.type === 'codeOk') && inbox.some(m => m.type === 'say' && /Press an arrow key/.test(m.text)));
   tell({ type: 'key', name: 'up' }); await until(() => reports().at(-1)?.points > 2);
   check('a key begins with 0 points, then they go up', reports()[0]?.points === 0 && !reports()[0].over && reports().at(-1).points > 2, reports().map(m => m.points).join(', '));
   tell({ type: 'aim', player: 1, x: 0.5, y: 0.5 }); await until(() => reports().at(-1).over, 40000); // stays in the middle until it is hit three times

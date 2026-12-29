@@ -1,5 +1,5 @@
 // Straight from the page to the box: a WebSocket, every message is one frame of 24000 bytes and nothing else.
-export const BOX = 'wss://voxelbox.coderdojo.red:5007'; // the only place with this address
+export const BOX = 'wss://voxelbox.coderdojo.red:5007'; // all places with addresses are listed in docs/howto-box-and-ports.md
 export const STATUS = 'wss://voxelbox.coderdojo.red:5006'; // what the box says about its queue
 
 const FRAME = 24000, PATIENCE = 5000; // bytes, and ms for one try to connect

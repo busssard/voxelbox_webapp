@@ -40,11 +40,11 @@ All other tiles show their code as well. Changing one of them is a good way to l
    }` },
    ```
 
-   The tile with its small picture appears by itself. Sliders, lists, text fields, keys, sounds and scores are possible too, see [docs/presets.md](docs/presets.md).
+   The tile with its small picture appears by itself. Sliders, lists, text fields, colours, keys and scores are possible too, see [docs/presets.md](docs/presets.md).
 4. Run the main test, it checks that every animation works and is fast enough: `node tests/test.mjs` (Node 22 or newer).
 5. Commit, push, and open a **pull request**. A sentence about what it shows is enough, a picture is even better.
 
-Long code gets its own file, as in `static/rocks.js` or `static/fireflies.js`.
+Long code gets its own file, as in `static/rocks.js` or `static/fireflies.js`. A game with a leaderboard, a tool with its own buttons, or something with a camera: [docs/howto-applet.md](docs/howto-applet.md) goes through every kind step by step.
 
 ## What helps to get it in quickly
 

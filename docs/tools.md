@@ -85,6 +85,37 @@ The idea comes from [voxelbox-draw](https://frauzufall.github.io/voxelbox-draw/)
 
 `static/draw.js` turns strokes into LEDs and links, `static/draw-body.js` makes the bodies in the worker, `static/draw-bar.js` is the drawing area. The [Game of life](games.md#draw-your-own-world) uses it too.
 
+## Fish tank
+
+The cube is an aquarium with sand, plants that sway, stones, bubbles and a surface that makes rings. It runs by itself, with day and night in turn, and about once a minute some food falls in.
+
+| What you do | What happens |
+|---|---|
+| Tap on the box | food falls into the water there, and whoever is near comes and eats it |
+| Hold a finger or the mouse still | after a moment they gather around it and look at it |
+| Knock three times quickly | they dash away and hide for a few seconds. After that they are brave for six seconds, so hammering does not frighten them all the time |
+
+Beside the box you turn the view, with two fingers too. The arrow keys, W A S D or a knob of a MIDI controller move the finger as a small light on the front, and Space or the key "Food" feeds.
+
+**The fish.** The clownfish swims slowly and with its whole body, the angelfish glides, the ray beats its wings close to the ground and picks up what lies there, and the small ones follow the first of them. "How many fish" goes from 3 to 20, the first ones are always a clownfish and small ones. Each fish turns to where it wants to go, not faster than its kind can, and its tail beats as fast as it swims. That is why nothing jumps. At night they swim slower, the sand gets blue, and the small ones and tiny things in the water glow.
+
+**Your own fish.** Open "Edit the code": each kind is one entry with how high and how wide it is along its body, its colours, its speed and the depth it likes. `static/fishtank.js` has the code, `static/water.js` the water.
+
+## Rubber ducks
+
+A bathtub on golden feet, with a tap, foam, soap bubbles and one to five rubber ducks. The first one is big, the others are small.
+
+| What you do | What happens |
+|---|---|
+| Tap on the water | a dent, and the waves run through the whole tub |
+| Drag over the water | it piles up in front of the finger and takes ducks and foam along |
+| Press on a duck and hold it | it goes under and follows the finger. Let go, and it jumps out and rights itself |
+| Tap on the water tap | it runs for seven seconds, another tap closes it |
+| Arrow keys, W A S D, or two knobs of a MIDI controller | tilt the tub. A knob keeps it tilted, a key only while it is held |
+| Space, or the key "Splash" | a big wave from one of the four sides |
+
+**How it works.** The water is one height for each of the 20 x 20 columns, and each column is pulled to the middle of its four neighbours. That alone makes waves that run and come back from the walls. What goes down in one place comes up around it, so the amount of water stays the same. The ducks know nothing but the water: it lifts them, its slopes push and tilt them, and a duck that bobs makes waves itself. `static/bathtub.js` has the code, `static/water.js` the water, the fish tank uses it for its surface.
+
 ## Sandbox
 
 **Pouring.** Choose a material and hold the mouse or a finger on the box. What falls comes down from the top onto the place you point at, on the floor or on whatever lies there. Fire, steam and smoke start right at that place, because they rise. The coloured patch on top and the white light below show where it goes. As long as you hold still, the place stays the same, also when the pile grows. To turn the view, drag beside the box, or use two fingers. The box itself shows the same picture.

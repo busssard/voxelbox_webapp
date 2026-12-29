@@ -272,8 +272,9 @@ const drop = (game, x, y, w = 4, v = 6, red = true, z = 8, d = 4) => { const b =
   const game = empty(0), hearts = () => [0, 1, 2].map(i => { let n = 0; for (let y = 0; y < 4; y++) for (let x = 0; x < 6; x++) if (game.light[(2 + i * 6 + x + y * 20) * 3 + 2] > 0.8) n++; return n; }).map(n => n > 10).filter(Boolean).length, seen = [hearts()];
   for (let n = 0; n < 2; n++) { drop(game, 8, 2); run(game, 1.5, 0); seen.push(hearts()); run(game, 2.5, 0); }
   check('the lives are hearts at the top of the front', String(seen) === '3,2,1', `rows 0 to 3, ${seen.join(', ')}`);
-  let marked = 0; const early = empty(0); early.set('next', 0); run(early, 0.1, 0); const b = early.now.blocks[0], shown = (x, z) => early.light[(x + 19 * 20 + z * 400) * 3] > 0.4; for (let x = b.x; x < b.x + b.w; x++) marked += shown(x, b.z) && shown(x, b.z + b.d - 1);
-  check('the mark on the floor is there before the block, in its full width and depth', b.y + b.h < 0 && marked === b.w, `${((-b.y - b.h) / b.v + 0.1).toFixed(1)} seconds before`);
+  const early = empty(0); early.set('next', 0); run(early, 0.1, 0); const [first] = early.now.blocks, wait = (-first.y - first.h) / first.v + 0.1, lone = empty(0), b = drop(lone, 14, -6, 5, 6, true, 13, 4); run(lone, 0.05, 0);
+  const marks = []; for (let i = 0; i < 400; i++) if (lone.light[(i % 20 + 380 + Math.floor(i / 20) * 400) * 3] > 0.45 && i % 20 > 12) marks.push([i % 20, Math.floor(i / 20)]);
+  check('the mark on the floor is there before the block, as wide and as deep as it is', wait > 0.7 && marks.length === 14 && marks.every(([x, z]) => x >= b.x && x < b.x + 5 && z >= b.z && z < b.z + 4), `${wait.toFixed(1)} seconds before, its outline has ${marks.length} LEDs`);
   const ring = red => { const g = empty(0); if (red) drop(g, 8, -3); run(g, 0.1, 0); let white = 0; for (let i = 7; i < 13; i++) for (const z of [7, 8, 11, 12]) white += Math.min(...g.light.subarray((i + 380 + z * 400) * 3, (i + 380 + z * 400) * 3 + 3)) > 0.95; return white; };
   check('the ring around the feet turns white when something comes down there', ring(true) > 6 && ring(false) === 0, `${ring(true)} white LEDs`);
 

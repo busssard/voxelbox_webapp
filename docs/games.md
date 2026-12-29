@@ -10,9 +10,19 @@ The front of the cube is your window. Rocks, walls with a gap, tunnels that bend
 
 **Laser.** Space, or the button Laser, shoots straight ahead from the nose. The first rock in the way breaks, also if the beam passes one LED beside it. The slow giant only gets smaller. Rings let the beam through, walls, tunnels and the turning bar stop it. After every shot, also one that hits nothing, it loads for 5 seconds. The yellow green bar on the right side of the box shows how far it is, and blinks once per second when the laser is ready.
 
+**Steering by moving the phone.** On a phone or tablet with motion sensors, press "Steer by moving the phone" below the keys, hold it the way you like and tap the picture. Turned like a steering wheel it goes left and right, tipped towards you the ship climbs, away from you it dives. "Swap up and down" is for everybody who wants it the other way round. How you hold the phone when the flight begins is the middle, another tap on the picture sets it again. The keys still work and win while they are held, Boost and Laser stay under the thumbs.
+
+* **25 degrees to each side reach the edge.** The angle is the place of the ship, not its speed: a hand that is still means a ship that is still, and you know without looking where it is. The ship gets there with 18 LEDs per second, as with the keys. In [a study](https://www.yorku.ca/mack/gi2014.html) 16 people pointed at targets by tilting a tablet, and were about twice as fast this way.
+* Only gravity counts, so nothing drifts, and you can walk around the cube. But a phone that lies flat cannot feel the steering wheel: hold it up a little, from 40 degrees on 30 degrees of turning are enough, or let its left or right side sink.
+* Trembling by a degree does not move the ship. The calculation takes at most about 35 ms. The ship arrives 0.06 to 0.15 seconds later than with a key, because hands need time to turn.
+* It works upright and sideways. If the page turns because somebody steers too far, the ship stays where it is. The screen stays on.
+* iPhones ask for permission once you press the button, Android phones do not ask. What the sensors say stays in the page and is not kept. Tested only with simulated sensors.
+
+The calculation is `static/tilt.js`, the browser part `static/motion.js`.
+
 **How to read the depth.** Things are dark blue far away, then red, and orange in front of you. A beam from the nose shows where you are heading, up to the first thing in the way. 0.8 seconds before something arrives, its outline appears around the ship. The colours stay apart for colour blind people, and `tests/rocks.mjs` measures that.
 
-**Always a way through**, at the normal speed and without the laser. The way depends only on a random number at the start, not on the boost. The test flies 2000 waves, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.25 seconds, can still get past it. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more. The boost is your own risk: whoever holds it can be too late for a gap. Whoever lets go of it within 0.25 seconds when something comes into sight still gets through in all but about 1 of 250 waves.
+**Always a way through**, at the normal speed and without the laser. The way depends only on a random number at the start, not on the boost. The test flies 2000 waves, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.45 seconds, can still get past it. That is a quarter of a second to see it, and time for hands that move a phone. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more. The boost is your own risk: whoever holds it can be too late for a gap. Whoever lets go of it within 0.25 seconds when something comes into sight still gets through in all but about 1 of 250 waves.
 
 The code is `static/rocks.js`. A preset can also take positions instead of keys, from a knob for example: `aim({ x, y })` with values from 0 to 1. `view: { yaw, pitch, dist }` next to its `code` is the place of the camera.
 

@@ -16,10 +16,10 @@ function hsv(h, s, v) { // as in engine.js
 }
 const preset = PATTERNS.find(p => p.id === 'fireflies'), sliders = Object.fromEntries(preset.options.map(o => [o.id, o]));
 const DEFAULT = Object.fromEntries(preset.options.map(o => [o.id, o.default]));
-function make(options = { ...DEFAULT }) { // the preset with a view inside
+function make(options = { ...DEFAULT }, clock = { now: () => 0 }) { // the preset with a view inside. Its clock stands still, so that a busy computer cannot make it leave out a step
   const said = [];
-  const p = new Function('hsv', 'say', 'options', FIREFLIES + `
-;return { Swarm, frame, voxel, way, DT, STEPS, DEEP, EMBER, MOST, get swarm() { return swarm; }, put: s => { swarm = s; } };`)(hsv, text => said.push(text), options);
+  const p = new Function('hsv', 'say', 'options', 'performance', FIREFLIES + `
+;return { Swarm, frame, voxel, way, DT, STEPS, DEEP, EMBER, MOST, get swarm() { return swarm; }, put: s => { swarm = s; } };`)(hsv, text => said.push(text), options, clock);
   return Object.assign(p, { said, options });
 }
 const worst = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
@@ -99,6 +99,9 @@ for (const run of JSON.parse(readFileSync(new URL('./fireflies.json', import.met
   const flash = p.voxel(3, 4, 5), ember = p.voxel(19, 0, 19), onBox = v => Math.round(255 * (v * 0.8) ** 2.2); // what engine.js makes of it at the usual brightness
   check('a flash is bright and a little white', Math.max(...flash) === 1 && Math.min(...flash) > 0.2, flash.map(v => v.toFixed(2)).join(' '));
   check('a dark firefly still glows on the box, so black means empty', Math.max(...ember) === Math.fround(EMBER) && onBox(EMBER) >= 1, `${onBox(EMBER)} of 255`);
+  p.options.tint = '#0030a0'; p.frame(0, 0);
+  const blue = p.voxel(3, 4, 5);
+  check('another colour: a dark blue becomes a bright one', blue[2] === 1 && blue[0] < 0.3 && blue[1] > blue[0] && blue[1] < 0.6, blue.map(v => v.toFixed(2)).join(' '));
   check('green more than red, no blue to speak of', flash[1] > flash[0] && flash[0] > flash[2] && ember[1] > ember[0] && ember[0] > ember[2]);
 }
 
@@ -121,7 +124,7 @@ for (const run of JSON.parse(readFileSync(new URL('./fireflies.json', import.met
 
 // 6. fast enough, also with every slider at its worst
 {
-  const p = make({ ...DEFAULT, count: sliders.count.max, range: sliders.range.max, delay: sliders.delay.max }), times = [];
+  const p = make({ ...DEFAULT, count: sliders.count.max, range: sliders.range.max, delay: sliders.delay.max }, performance), times = [];
   for (let i = 0; i < 60; i++) {
     const start = performance.now();
     p.frame(i / 30, 3 / 30); // the speed slider at 3

@@ -77,7 +77,7 @@ function compile(code, quiet, set = options) {
   // score, digits, letters, pages, tell, sandbox and person are handed in one level further out, so that code with its own variables of these names still runs
   const make = new Function('score', 'digits', 'letters', 'pages', 'tell', 'sandbox', 'person', `return function (hsv, dist, colour, say, options) { ${code}
 ;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null,
-  release: typeof release === 'function' ? release : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, pages, tell, sandbox, { build, stand, fill, AT });
+  release: typeof release === 'function' ? release : null, touch: typeof touch === 'function' ? touch : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, pages, tell, sandbox, { build, stand, fill, AT });
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, set);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live
@@ -222,6 +222,8 @@ onmessage = ({ data: m }) => {
     program?.release?.(m.name, m.player);
   } else if (m.type === 'aim') {
     program?.aim?.({ x: m.x, y: m.y }, m.player);
+  } else if (m.type === 'touch') {
+    if (!state.paused || !m.on) program?.touch?.({ from: m.from, to: m.to, on: m.on, tap: m.tap });
   } else if (m.type === 'hear') {
     program?.hear?.(m.data);
   } else if (m.type === 'box') {

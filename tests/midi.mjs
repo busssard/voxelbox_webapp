@@ -40,11 +40,13 @@ const keys = (player, name) => [['input', player, name, true], ['input', player,
   same('player 1 like the arrow keys', [61, 42, 41, 45].map(n => press(n)), ['up', 'left', 'down', 'right'].map(k => keys(1, k)));
   same('player 2 on the right', [54, 69, 70, 71].map(n => press(n)), ['up', 'left', 'down', 'right'].map(k => keys(2, k)));
   same('the numbers of the VoxelBox script too', [115, 116, 118].map(n => press(n)), ['left', 'down', 'right'].map(k => keys(1, k)));
-  same('Forward is the boost of Rock belt, Rewind the laser', [44, 43, 113].map(n => press(n)), ['boost', 'laser', 'laser'].map(k => keys(1, k)));
+  same('Forward is the boost of Spaceship, Rewind the laser', [44, 43, 113].map(n => press(n)), ['boost', 'laser', 'laser'].map(k => keys(1, k)));
   same('Cycle pauses once per press', press(46), [['input', 1, 'pause']]);
   same('S 1 and S 2 show the first two patterns', [press(32), press(33)], [[['show', PATTERNS[0].id]], [['show', PATTERNS[1].id]]]);
   same('Track goes back and forth', [press(58), press(59)], [[['step', -1]], [['step', 1]]]);
-  same('every pattern has a button', PATTERNS.filter(p => !desk.controls(desk.devices[0])['show ' + p.id]).map(p => p.id), []);
+  const without = PATTERNS.filter(p => !desk.controls(desk.devices[0])['show ' + p.id]);
+  same('the first 22 patterns have a button each', without.filter(p => PATTERNS.indexOf(p) < 22).map(p => p.id), []);
+  same('every game and everything to play with has one, only the last of the list are reached with Track', without.filter(p => p.game || p.act).map(p => p.id), []);
   same('knob 1 and fader 1 place the paddle, up is the top', did(() => { send(0xb0, 16, 127); send(0xb0, 0, 127); desk.frame(); }), [['input', 1, { x: 1, y: 0 }]]);
   same('knob 8 and fader 8 are player 2', did(() => { send(0xb0, 23, 0); send(0xb0, 7, 0); desk.frame(); }), [['input', 2, { x: 0, y: 1 }]]);
 }
