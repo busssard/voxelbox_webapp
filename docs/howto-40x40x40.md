@@ -112,7 +112,7 @@ Sorted by what has to happen. Constants and functions are named, because line nu
 
 ### Can stay
 
-`editor.js`, `loader.js`, `camera.js`, `camera-load.js`, `camera-files.js`, the three camera workers, `mic.js`, `mic-worklet.js`, `midi.js`, `pair.js`, `group.js`, `four.js`, `pong.js`, `board.js`, `touch.js`, `motion.js`, `tilt.js` (keys, positions from 0 to 1 and texts only), `landscape.js`, `skins/win98.js`, `skins/matrix.js` and all style sheets, as long as the box stays as large on the screen as it is.
+`editor.js`, `loader.js`, `camera.js`, `camera-load.js`, `camera-files.js`, the three camera workers, `mic.js`, `mic-worklet.js`, `midi.js`, `pair.js`, `room.js`, `relayed.js`, `four.js`, `pong.js`, `board.js`, `touch.js`, `motion.js`, `tilt.js` (keys, positions from 0 to 1 and texts only), `landscape.js`, `skins/win98.js`, `skins/matrix.js` and all style sheets, as long as the box stays as large on the screen as it is.
 
 ### The tests
 

@@ -50,6 +50,8 @@ The first version connected only after a press. Since commit 4149917 the page co
 ### Pong runs directly between the players
 Each side sends 30 messages per second over WebRTC, the relays only bring the players together. Two STUN servers tell a browser its own address. There is no server that passes on the game itself (TURN), somebody would have to run and pay for it. Until December 2026 the search simply ended in networks without direct connections. Since then such a game goes over the relays with 8 messages per second (`docs/games.md`).
 
+A game of four was gathered over direct connections until then: groups grew and melted into each other, and whoever could not be reached fell back from "3 of 4" to "1 of 4". Now waiting needs no connection at all, only a common list by the time of arrival.
+
 ### A new key for every search
 Looking for an opponent uses a fresh key each time, so it does not lead to the name on the leaderboard (`meet()` in `online.js`).
 

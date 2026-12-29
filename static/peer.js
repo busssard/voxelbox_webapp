@@ -43,10 +43,7 @@ export function readSay(text) { // exactly one thing at a time
   const side = v => [0, 1, 2, 3].includes(v), nobody = v => side(v) || v === -1; // for a game of four, see four.js
   if ('go' in m) return side(m.go) && side(m.host) && nobody(m.holder) ? { go: m.go, host: m.host, holder: m.holder } : null;
   if (nobody(m.holder)) return { holder: m.holder };
-  if (nobody(m.wish)) return { wish: m.wish };
-  if (side(m.group - 1)) return { group: m.group };
-  if (typeof m.sends === 'boolean') return { sends: m.sends };
-  for (const word of ['again', 'bye', 'now']) if (m[word] === true) return { [word]: true };
+  for (const word of ['again', 'bye']) if (m[word] === true) return { [word]: true };
   return null;
 }
 // Who sends the game to the box at its start, if somebody was sending a game against the computer: that goes on, but never from both.

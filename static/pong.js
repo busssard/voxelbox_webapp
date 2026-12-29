@@ -37,7 +37,7 @@ export function createPong($, { board, engine, restart, changed, sending, view, 
   function update() {
     const gone = Math.floor(clock() - since), others = board.link?.looking() ?? 0, fours = board.link?.lookingFour() ?? 0;
     $('duel').hidden = !active;
-    $('duelGo').textContent = { looking: 'Stop looking', opening: 'Stop looking', playing: over ? 'Look for someone else' : 'Leave the game', local: 'Stop this game', four: four?.playing ? 'Leave the game' : 'Stop looking' }[stage] ?? (news ? 'Look for an opponent again' : 'Look for an opponent');
+    $('duelGo').textContent = { looking: 'Stop looking', opening: 'Stop looking', playing: over ? 'Look for someone else' : 'Leave the game', local: 'Stop this game', four: four?.playing ? 'Leave the game' : 'Leave the waiting room' }[stage] ?? (news ? 'Look for an opponent again' : 'Look for an opponent');
     $('duelGo').classList.toggle('quiet', stage !== 'idle');
     $('duelAgain').hidden = !(stage === 'four' ? four.over && !four.pressed : over && (stage === 'local' || (stage === 'playing' && !again[0])));
     $('duelLocal').hidden = stage !== 'idle';
@@ -282,7 +282,7 @@ export function createPong($, { board, engine, restart, changed, sending, view, 
     if (stage === 'idle' || (stage === 'playing' && over)) { look(); if (ended) practise(); }
     else if (stage === 'playing') finish('You have left the game.');
     else if (stage === 'four' && four.playing) finish('You have left the game.');
-    else if (stage === 'local') { finish(''); practise(); } else finish('');
+    else if (stage === 'local') { finish(''); practise(); } else { four?.forget(); finish(''); }
   };
   $('duelLocal').onclick = together;
   $('duelFour').onclick = gather;

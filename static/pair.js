@@ -20,7 +20,7 @@ export const isSdp = v => typeof v === 'string' && v.length <= MAX_SDP && /^v=0\
   && (v.match(/^a=candidate:/gm)?.length ?? 0) <= ADDRESSES;
 export function readCall(m) { // null if anything about it is wrong
   if (!m || !isGame(m.game)) return null;
-  if (m.type === 'invite') return { type: m.type, game: m.game, found: [1, 2, 3].includes(m.found) ? m.found : 0 }; // found: how many are in the group already, see group.js
+  if (m.type === 'invite') return { type: m.type, game: m.game };
   if (['yes', 'no'].includes(m.type)) return { type: m.type, game: m.game };
   return ['offer', 'answer'].includes(m.type) && isSdp(m.sdp) ? { type: m.type, game: m.game, sdp: m.sdp } : null;
 }

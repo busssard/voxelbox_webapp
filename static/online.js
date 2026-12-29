@@ -64,9 +64,9 @@ export const drafts = { // the only things this page ever sends, and the messeng
   here: (playing, sending, at, box) => ({ created_at: at, kind: HERE, tags: [['d', APP]], // sending: when it started, in seconds, or 0. box: length of the real queue, if known
     content: JSON.stringify({ playing, sending: sending && Math.min(at, Math.max(sending, at - LONGEST)), ...(isCount(box) ? { box } : {}) }) }),
   look: (looking, at) => ({ created_at: at, kind: HERE, tags: [['d', LOOK]], content: JSON.stringify({ looking }) }),
-  lookFour: (found, at) => ({ created_at: at, kind: HERE, tags: [['d', FOUR]], content: JSON.stringify({ looking: found >= 0, found: Math.max(0, found) }) }), // found: how many are with this player already
+  lookFour: (since, at) => ({ created_at: at, kind: HERE, tags: [['d', FOUR]], content: JSON.stringify({ looking: since > 0, found: 0, since }) }), // since: when the waiting began, or 0. found: only for pages from before December 2026
   box: (rows, missing, at, now = Date.now() / 1000) => ({ created_at: at, kind: HERE, tags: [['d', NEWS]], content: JSON.stringify({ now, rows, missing }) }), // rows: [since, active, seconds] for each place
-  call: (to, sealed, at) => ({ created_at: at, kind: HERE, tags: [['d', CALL], ['p', to]], content: sealed }),
+  call: (to, sealed, at) => ({ created_at: at, kind: HERE, tags: [['d', CALL], ...[to].flat().map(p => ['p', p])], content: sealed }), // to: one player, or a list
 };
 
 // A message only two people can read: a common key from the own secret and the other one's public key, then AES-GCM.
@@ -82,17 +82,20 @@ async function makeKey(secret, player) {
   const raw = await crypto.subtle.digest('SHA-256', new Uint8Array([...use, ...point.slice(1)]));
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
-export async function seal(secret, to, message) {
+async function lock(key, message) {
   const iv = crypto.getRandomValues(new Uint8Array(12)), text = new TextEncoder().encode(JSON.stringify(message));
-  const hidden = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await commonKey(secret, to), text));
+  const hidden = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key, text));
   return btoa(String.fromCharCode(...iv, ...hidden));
 }
-export async function unseal(secret, from, sealed) { // null if it was not meant for this key or was changed on the way
+async function unlock(key, sealed) { // null if it was not meant for this key or was changed on the way
   try {
     const all = Uint8Array.from(atob(sealed), c => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await commonKey(secret, from), all.slice(12))));
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await key, all.slice(12))));
   } catch { return null; }
 }
+export const seal = (secret, to, message) => lock(commonKey(secret, to), message), unseal = (secret, from, sealed) => unlock(commonKey(secret, from), sealed);
+// The same for a whole table: a key that the host has given to each one, sealed. The star tells the two kinds apart.
+const tableKey = hex => crypto.subtle.importKey('raw', Uint8Array.from(hex.match(/../g), b => parseInt(b, 16)), 'AES-GCM', false, ['encrypt', 'decrypt']);
 
 // The meaning of an event, or null if anything about it is wrong.
 export async function readEvent(e, now = seconds(), messenger = MESSENGER) {
@@ -122,7 +125,8 @@ export async function readEvent(e, now = seconds(), messenger = MESSENGER) {
     got = { player: e.pubkey, looking: c.looking, at: e.created_at };
   } else if (e.kind === HERE && about === FOUR) {
     if (Math.abs(now - e.created_at) > STALE || typeof c?.looking !== 'boolean' || ![0, 1, 2, 3].includes(c.found)) return null;
-    got = { player: e.pubkey, looking: c.looking, found: c.found, at: e.created_at };
+    if (c.since !== undefined && !(Number.isInteger(c.since) && c.since <= e.created_at + 5 && c.since >= (c.looking ? e.created_at - 7200 : 0))) return null;
+    got = { player: e.pubkey, looking: c.looking, found: c.found, since: c.since, at: e.created_at };
   } else if (e.kind === HERE && about === CALL) {
     const to = e.tags.find(t => t[0] === 'p')?.[1];
     if (Math.abs(now - e.created_at) > STALE || !isHex(to, 64)) return null;
@@ -188,7 +192,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {}, messenger
   }
   function afford(link) { // a relay may send a lot at first and little after that
     const now = Date.now();
-    link.left = Math.min(BURST, link.left + (now - link.at) / 1000 * (meeting?.partner ? IN_GAME : PER_SECOND)); link.at = now;
+    link.left = Math.min(BURST, link.left + (now - link.at) / 1000 * (meeting?.partners.size ? IN_GAME : PER_SECOND)); link.at = now;
     return link.left >= 1 && link.left--;
   }
 
@@ -196,11 +200,11 @@ export function connect({ relays = RELAYS, secret, changed = () => {}, messenger
     const [type, about, body] = JSON.parse(data);
     if (type === 'EVENT') {
       if (seen.has(body?.id)) return;
-      if (meeting?.partner && body?.pubkey === meeting.partner && typeof body.content === 'string') { // from the opponent: only this one can have sealed it, so the signature needs no check, that would be slow
+      if (meeting?.partners.has(body?.pubkey) && typeof body.content === 'string' && body.content[0] !== '*') { // from an opponent: only this one can have sealed it, so the signature needs no check, that would be slow
         if (seen.size > 5000) seen.clear();
         seen.add(body.id);
-        const to = meeting, message = await unseal(to.secret, to.partner, body.content);
-        if (message && to === meeting) to.heard(to.partner, message);
+        const to = meeting, message = await unseal(to.secret, body.pubkey, body.content);
+        if (message && to === meeting) to.heard(body.pubkey, message);
         return;
       }
       const live = link.ready, got = await readEvent(body, seconds(), messenger);
@@ -218,8 +222,8 @@ export function connect({ relays = RELAYS, secret, changed = () => {}, messenger
   }
   function keep(got, live) {
     if (got.sealed) {
-      const to = meeting;
-      if (got.to === to?.me) unseal(to.secret, got.player, got.sealed).then(message => { if (message && to === meeting) to.heard(got.player, message); });
+      const to = meeting, all = got.sealed[0] === '*'; // for the whole table, by somebody who sits there. Everybody there has the key, so here the signature counts
+      if (all ? to?.key && to.partners.has(got.player) : got.to === to?.me) (all ? unlock(to.key, got.sealed.slice(1)) : unseal(to.secret, got.player, got.sealed)).then(message => { if (message && to === meeting) to.heard(got.player, message, all); });
       return false;
     }
     if ('looking' in got) {
@@ -228,7 +232,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {}, messenger
       const until = got.looking ? (live ? seconds() : got.at) + LOOKING : 0;
       lookers.set(got.player, { at: got.at, until, found: got.found });
       const same = Boolean(meeting?.four) === (got.found !== undefined); // the other one looks for the same kind of game
-      if (same && !searches.has(got.player) && (!got.looking || until > seconds())) meeting?.looks(got.player, got.looking, got.found);
+      if (same && !searches.has(got.player) && (!got.looking || until > seconds())) meeting?.looks(got.player, got.looking, got.since);
       return true;
     }
     if (got.news) {
@@ -277,20 +281,21 @@ export function connect({ relays = RELAYS, secret, changed = () => {}, messenger
     looking: () => onLookout(p => p.found === undefined).length,
     lookingFour: () => onLookout(p => p.found !== undefined).reduce((sum, p) => sum + 1 + p.found, 0), // with those who are in a group already
     // Looking for an opponent, with a new key every time: it does not lead to the name on the leaderboard, and an old invitation reaches nobody.
-    // looks(player, looking) is called when someone else starts, goes on or stops looking, heard(player, message) for a message to oneself.
-    // With four: true for a game of four, look(found) tells how many are there already, look(-1) that the search is over.
-    async meet({ looks, heard, four = false }) {
-      const { etc, schnorr } = await lib(), fresh = newSecret(), me = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(fresh)));
-      const mine = meeting = { me, secret: fresh, stamp: 0, looks, heard, four };
+    // looks(player, looking, since) is called when someone else starts, goes on or stops looking, heard(player, message, all) for a message to oneself, or to all at the table.
+    // With four: true for a game of four, look(since) tells since when I have been waiting, look(0) that I do not wait any more.
+    // secret: the key of the search before, for somebody who has started the page again and wants the old place.
+    async meet({ looks, heard, four = false, secret: fresh = newSecret() }) {
+      const { etc, schnorr } = await lib(), me = etc.bytesToHex(schnorr.getPublicKey(etc.hexToBytes(fresh)));
+      const mine = meeting = { me, secret: fresh, stamp: 0, looks, heard, four, partners: new Set(), key: null };
       searches.add(me);
       links.forEach(listen);
       return {
-        me,
+        me, secret: fresh,
         look: async on => (await send(at => (four ? drafts.lookFour : drafts.look)(on, at), mine)).go(),
         call: async (to, message) => { const sealed = await seal(fresh, to, message); (await send(at => drafts.call(to, sealed, at), mine, false)).go(); }, // several in a second, so the time stays right
-        play(partner) { mine.partner = partner; }, // from now on messages from this one are read quickly
-        async pass(message, sure) { // for a game over the relays: to two of them in turn, or to all if it must arrive
-          const sealed = await seal(fresh, mine.partner, message), { e, to } = await send(at => drafts.call(mine.partner, sealed, at), mine, false);
+        play(partners, key) { mine.partners = new Set([partners].flat()); mine.key = key ? tableKey(key) : null; }, // from now on messages from these are read quickly. key: for messages to the whole table
+        async pass(message, sure, player = [...mine.partners][0]) { // for a game over the relays: to two of them in turn, or to all if it must arrive. player: one, or a list, then sealed for the table
+          const sealed = Array.isArray(player) ? '*' + await lock(mine.key, message) : await seal(fresh, player, message), { e, to } = await send(at => drafts.call(player, sealed, at), mine, false);
           for (const l of sure || to.length < 3 ? to : [to[turn % to.length], to[(turn + 1) % to.length]]) l.ws?.send(JSON.stringify(['EVENT', e]));
           turn += 2;
         },

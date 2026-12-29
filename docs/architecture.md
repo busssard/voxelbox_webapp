@@ -133,7 +133,7 @@ The models of the camera are in the cache storage `voxelbox-camera`, named by th
 | 27078 | `voxelbox-pong-call` | sealed for one receiver (ECDH, then AES-GCM) | the two who are about to connect |
 | 27078 | `voxelbox-box` | `now`, `rows`, `missing` | only the messenger, its key is `MESSENGER` |
 
-`readEvent()` checks shape, length, kind, time, values, id and signature, and returns `null` if anything is wrong. Per relay only a limited number of messages is read (`afford()`). Pong runs over WebRTC (`peer.js`), and over the relays only if no direct connection is possible (`relayed.js`), `pair.js` and `group.js` decide who plays with whom.
+`readEvent()` checks shape, length, kind, time, values, id and signature, and returns `null` if anything is wrong. Per relay only a limited number of messages is read (`afford()`). Pong runs over WebRTC (`peer.js`), and over the relays only if no direct connection is possible (`relayed.js`), `pair.js` and `room.js` decide who plays with whom.
 
 ## How a page hears about the queue
 
@@ -180,7 +180,7 @@ Both stop when another tile is chosen.
 | `board.js`, `online.js` | panel of players and leaderboards, and the relays below it |
 | `secp256k1.js` | signatures, a library, unchanged |
 | `pong.js`, `four.js` | Pong for two and for four: bar, connections, who sends |
-| `pair.js`, `group.js`, `peer.js`, `relayed.js` | finding one opponent, gathering four, the direct connection and the check of its messages, the way over the relays without one |
+| `pair.js`, `room.js`, `four.js`, `peer.js`, `relayed.js` | finding one opponent, the waiting room and the game of four, the direct connection and the check of its messages, the way over the relays without one |
 | `camera.js`, `camera-load.js`, `camera-files.js` | camera panel, loading and checking the models, list of the files with checksums |
 | `face-worker.js`, `face.js` | my face: model, and from points to a relief |
 | `pose-worker.js`, `pose.js` | my body: model, joints, the figure in the box |
