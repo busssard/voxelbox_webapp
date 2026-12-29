@@ -66,7 +66,7 @@
   #midiLast { background: linear-gradient(var(--rose) 0 0) left bottom / calc(var(--at) * 100%) 5px no-repeat, #000; box-shadow: inset 0 0 0 1px var(--line); }
 
   /* the groups are a numbered menu, with dots up to what stands at the right edge */
-  #patterns { counter-reset: line; gap: 0; }
+  #patterns { counter-reset: line; gap: 0; grid-template-columns: minmax(0, 1fr); } /* a long name on the card does not push the row out of the column */
   #patterns details { counter-increment: line; }
   #patterns summary { gap: 9px; height: 34px; padding: 0; background: none; white-space: nowrap; }
   #patterns summary::before, #patterns [open] > summary::before { content: counter(line); content: counter(line) / ''; width: auto; height: auto; border: 0; transform: none; color: var(--white); }
@@ -77,7 +77,7 @@
   #patterns summary:hover { background: var(--dim); }
   #patterns summary:hover h2 { color: #fff; }
   #patterns summary span { margin: 0; font-size: 16px; }
-  #patterns .now > summary span { min-width: 0; padding: 2px 46px 2px 12px; overflow: hidden; text-overflow: ellipsis; color: var(--inked); background: var(--punched, none) right 6px center / auto 20px no-repeat, linear-gradient(135deg, transparent 6px, var(--card) 6.5px); }
+  #patterns .now > summary span { min-width: 0; padding: 2px 20px 2px 12px; overflow: hidden; text-overflow: ellipsis; color: var(--inked); background: var(--punched, none) right 6px center / auto 20px no-repeat, linear-gradient(135deg, transparent 6px, var(--card) 6.5px); }
 
   /* the tiles, and the punched card of the chosen one. --holes and --punched come from mainframe.js: the name in the code of the cards */
   #patterns button { padding: 4px 6px; gap: 8px; border: 0; line-height: 18px; }
