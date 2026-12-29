@@ -8,6 +8,7 @@ A skin is the look of the page and of the world behind the box. It is chosen bel
 | `matrix` | green terminal | columns of signs fall all around the box |
 | `win98` | grey windows on a teal desktop, a taskbar with a clock. Drawn by ourselves, it does not come from Microsoft | pipes that grow through the dark |
 | `circuit` | a white circuit board: black print, gold pads, a chip for whatever is chosen | the board that drives the box. The box is its only lamp, so every part throws a shadow. 20 chips, 20 lines and 400 pads, as in the real one |
+| `mainframe` | a colour terminal around 1980, on black glass. Only what counts right now is on paper: the chosen tile is a punched card, the big signs come out of a printer | a machine hall with red cabinets, lamps, tape drives and a printer. One tile of the raised floor is up, because the box is just being connected |
 
 **Add one:** a line in `static/skins.js` and a file `static/skins/<id>.css`.
 
