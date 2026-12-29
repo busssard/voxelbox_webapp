@@ -2,6 +2,7 @@
 const FOR_FINGERS = [
   ['Shift is the boost, Space fires the laser.', 'Boost and Laser are next to the arrows.'],
   [': arrow keys, W A S D or the coloured keys', ' with the coloured arrows'],
+  ['The arrow keys move the paddle, Space starts the ball.', 'Drag on the picture to move the paddle, a tap starts the ball.'],
   ['Press Space or a game key', 'Press an arrow'],
   ['Space starts your drawing again.', ''],
   ['Press P or "Go on"', 'Press "Go on"'],
