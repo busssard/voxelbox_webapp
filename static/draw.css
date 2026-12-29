@@ -56,12 +56,3 @@
   #drawShelf { flex-wrap: wrap; }
   #drawKept { flex-basis: 100%; }
 }
-/* a phone held sideways: picture and drawing area side by side on the whole screen, everything else below */
-@media (max-height: 500px) and (orientation: landscape) {
-  body.drawing { display: block; height: auto; }
-  .drawing main { display: grid; grid-template: 100dvh auto auto / 1fr 1fr; }
-  .drawing .stage { height: auto; }
-  #drawer { overflow-y: auto; padding: 6px 8px; gap: 6px; border-top: 0; }
-  #padRoom { flex: none; min-height: 0; height: min(50vw - 20px, 100dvh - 54px); }
-  .inspace #padRoom { height: min(50vw - 20px, 100dvh - 98px); }
-}
