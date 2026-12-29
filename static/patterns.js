@@ -643,7 +643,7 @@ function hear(message) { world.hear(message); }
 function key(name) { world.key(name); }
 function release(name) { world.release(name); }` },
   { id: 'rocks', name: 'Rock belt', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
-  { id: 'dodge', name: 'Block dodge', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: DODGE },
+  { id: 'dodge', name: 'Block dodge', game: true, view: { yaw: 0.08, pitch: 0.42, dist: 43 }, options: [{ id: 'flat', label: 'Only to the left and right, for small rooms', default: false }], code: DODGE },
   { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'all', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
     { id: 'way', type: 'choice', label: 'Show it', choices: [['all', 'All at once'], ['around', 'Around the box'], ['across', 'Across the front'], ['letters', 'Letter by letter']], default: 'all' },

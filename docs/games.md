@@ -18,19 +18,26 @@ The code is `static/rocks.js`. A preset can also take positions instead of keys,
 
 ## Block dodge
 
-Press Start, allow the camera and step back until it sees you, 2 to 3 metres are good. Hold both hands above your head for a second and the game begins, and so does the next one, so nobody has to walk to the computer in between. Start, Space and the arrow keys work too.
+**Punch the yellow ones, dodge the red ones.** Press Start, allow the camera and step back until it sees you, 2 to 3 metres are good. Hold both hands above your head for a second and the game begins, and so does the next one, so nobody has to walk to the computer in between. Start, Space and the arrow keys work too.
 
-* **Step to the side** and the figure does it too. About 1.5 m bring it from one end to the other, less if you stand close to the camera. How near you are to the camera makes no difference: from the front one can hardly see how deep a block is, so the blocks are deeper than an arm is long.
-* **Punch** a block with a green hand and it breaks, that is 5 points. The hand has to move, with at least 1 metre per second, and is whiter while it is quick enough. Hands that are held still above the head are no roof.
-* **Three lives**, the three hearts at the top. A block that hits head, body or legs costs one, then nothing can hit you for 2 seconds and the figure pulses. Arms cannot be hit. A second is 1 point.
-* A red line on the floor shows where a block comes down, half a second before it appears at the top. The blocks fall with 5 LEDs per second at first and never faster than 9.5.
+* **Step** to the side, to the front or to the back, and the figure does it too, like in a mirror: nearer to the camera is nearer to the front of the cube. The place where you begin is the middle. About 1.5 m to the side and 1.2 m from front to back bring the figure from one end to the other. Who goes further takes the middle along.
+* **Yellow blocks** break when a green hand punches them, that is 5 points. The hand has to move, with at least 1 metre per second, and is whiter while it is quick enough. Hands that are held still above the head are no roof.
+* **Red blocks** do not break. The hand bounces off and is grey for a moment. They are frames that one can look into, yellow ones are full.
+* **Three lives**, the three hearts at the top. A block that hits head, body or legs costs one, whatever its colour, then nothing can hit you for 2 seconds and the figure pulses. Arms cannot be hit. A second is 1 point.
+* **How to see the depth.** 0.8 seconds before a block comes in at the top, its mark appears on the floor, in its colour, and fills up until the block is there. The ring on the floor is around your own feet. It turns white as soon as something comes down there.
+* The blocks fall with 4 LEDs per second at first and never faster than 7.
 * If you leave the picture, the game waits for 15 seconds.
+* "Only to the left and right, for small rooms" switches front and back off. The blocks are deeper than any step then. These games count on the same leaderboard.
 
-**Always a way out.** Before the game drops a block, it works out from which places one can still get past everything in the air. If the block would close the last way of anybody who has one now, with half an LED to spare, it drops another one or none. It counts with 0.6 seconds until the first step and 6 LEDs per second, which is 0.6 metres per second in the room. `tests/pose.mjs` measures the same again with the real figure and finer steps, in 12 minutes of play at all levels, and lets a player who only steps aside go on for two minutes. `node tests/pose.mjs 60` plays longer.
+**Always a way out.** Before the game drops something, it works out from which places one can still get past everything in the air, with steps alone or with steps and one punch at a yellow block that comes down on the body. If the new blocks would close the last way for anybody who has one, with half an LED to spare, it drops others or none. It counts with 0.6 seconds until the first step, 6 LEDs per second to the side and the front, 4.5 to the back, and 0.7 seconds from one punch to the next. In the room these are 0.6, 0.5 and 0.4 metres per second. Red blocks never cover more than a third of the floor at once.
+
+`tests/pose.mjs` measures the same again with the real figure, twice as fine in place and time, in 4 minutes of play at all levels. `node tests/pose.mjs 24` plays longer: about 1900 blocks, and not once was the last way closed. The test also lets somebody play who steps and punches with human delays, for two minutes. Such a player also gets through with 0.8 seconds of delay or with punches that come 0.2 seconds too early or too late. With 1 second, or half as fast on their feet, one of three games ended early, and without any punch it is over after about 45 seconds.
+
+**How the distance is measured.** The camera tells it from the size of the person: the page looks for the place in the room from which head, shoulders, hips and legs all fall on their spots in the picture. Of eleven ways that were compared on a drawn person this was the best, 3.5 cm off on average and 11 cm at worst. The width of the shoulders is useless for somebody who turns, the height of the feet for somebody who crouches or stands behind a desk. In the game the figure was off by less than one layer on average and by up to 1.7 during a step, because it follows a little later. It trembles by less than 0.2 layers. This was not measured with a real person.
 
 **The delay** from a picture of the camera to the picture at the box is about 100 ms on a laptop (Core i7-12700H) and 160 ms with only two of its slow cores, as a stand-in for a weaker device. The camera itself adds some time, which was not measured.
 
-Red and green are hard to tell apart for about one man in twelve. So the hands are also much lighter than the blocks, and round, and the test measures the colours as colour blind people see them. No part of the picture that is large enough to be a danger flashes more than three times per second, also in the test. The code is `static/dodge.js`. The page gives the preset the figure with `hear({ figure, glide })`.
+Red, yellow and green are hard to tell apart for about one man in twelve. So yellow is much lighter than red, the green has a little blue in it, the hands are round, and the test measures all colours as colour blind people see them. No part of the picture that is large enough to be a danger flashes more than three times per second, also in the test. The code is `static/dodge.js`. The page gives the preset the figure with `hear({ figure, glide })`: its joints, its place to the side and its distance from the camera.
 
 ## Two players on one device
 
