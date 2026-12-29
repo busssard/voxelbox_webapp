@@ -1,6 +1,6 @@
 // Other people: the queue for the box in the corner of the picture, the players and the leaderboards of the games, and who looks for an opponent in Pong. online.js talks to the servers.
 // It connects when the page opens, unless the visitor switched it off.
-import { connect, cleanName, newSecret, BOARDS } from './online.js';
+import { connect, cleanName, newSecret, seconds, BOARDS } from './online.js';
 
 const GAMES = { snake: 'Snake', rocks: 'Spaceship', dodge: 'Block dodge' }; // presets with a leaderboard. Snake has two, the others one that is named like the preset
 const TITLES = { walls: ' with walls', open: ' without walls', rocks: '', dodge: '' }, UNITS = { walls: 'eaten', open: 'eaten', rocks: 'points', dodge: 'points' };
@@ -116,7 +116,7 @@ export function createBoard($, store) {
       now = { ...values, game: values.game in GAMES ? values.game : '' };
       if (now.game !== old.game) late = true;
       if (now.game && (late || now.wrap !== old.wrap)) shown = boardOf(now.wrap || (game && !game.over && game.used.wrap));
-      since = now.live ? since || Math.floor(Date.now() / 1000) : 0;
+      since = now.live ? since || seconds() : 0;
       follow();
     },
     box(says) { // null without an answer from the box

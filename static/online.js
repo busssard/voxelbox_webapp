@@ -21,14 +21,21 @@ const SCORE = 38512; // not in the official registry of kinds; a relay keeps one
 const HERE = 27078; // ephemeral, relays pass it on and forget it: whether someone plays, and since when they send to the box
 const SINCE = 1796083200; // December 2026, there was no leaderboard before
 const HEARD = 45, STALE = 60, AHEAD = 900, LONGEST = 86400; // seconds: shown without a sign of life, oldest such sign, clocks that run fast, longest time in the queue
-const PATIENCE = 10000, BURST = 1400, PER_SECOND = 5; // per relay: ms to answer, messages read at first (it is asked for up to 1100) and later
+const PATIENCE = 10000, BURST = 1400, PER_SECOND = 5, IN_GAME = 20; // per relay: ms to answer, messages read at first (it is asked for up to 1100), later, and while a game goes over the relays
 const TOLD = 75, isCount = n => Number.isInteger(n) && n >= 0 && n <= 200; // the real queue of the box as others tell it: seconds it is believed, and what it can be
 const PLAYERS = 500; // people kept per list
 export const LOOKING = 20; // seconds: how long someone counts as looking for an opponent without saying so again
 const SEALED = 4000; // characters of a sealed message, a connection offer with ten addresses has about 2000
 
 const lib = () => import('./secp256k1.js'); // loaded with the first connection, not with the page
-const seconds = () => Math.floor(Date.now() / 1000);
+let wrong = 0; // how many seconds the clock of this computer is ahead of the right time
+export const seconds = () => Math.floor(Date.now() / 1000 - wrong);
+// Relays and other pages refuse what is more than a minute old, so somebody with a wrong clock would be alone without knowing why. The server of this page tells the right time.
+export async function setClock(ask = () => fetch(new URL('words.js', import.meta.url), { cache: 'no-store', signal: AbortSignal.timeout(3000) })) {
+  const from = Date.now(), right = Date.parse((await ask()).headers.get('date')) + 500, off = ((from + Date.now()) / 2 - right) / 1000; // it tells whole seconds
+  if (Number.isFinite(off)) wrong = Math.abs(off) > 3 ? off : 0;
+  return wrong;
+}
 const isHex = (s, length) => typeof s === 'string' && s.length === length && /^[0-9a-f]*$/.test(s);
 
 // What the page sends is clean already, so a name that is not has another origin.
@@ -62,7 +69,13 @@ export const drafts = { // the only things this page ever sends, and the messeng
 };
 
 // A message only two people can read: a common key from the own secret and the other one's public key, then AES-GCM.
-async function commonKey(secret, player) {
+const keys = new Map(); // the last ones, a game over the relays needs the same one many times
+function commonKey(secret, player) {
+  const name = secret + player;
+  if (!keys.has(name)) { if (keys.size > 20) keys.clear(); keys.set(name, makeKey(secret, player)); }
+  return keys.get(name);
+}
+async function makeKey(secret, player) {
   const { etc, getSharedSecret } = await lib();
   const point = getSharedSecret(etc.hexToBytes(secret), etc.hexToBytes('02' + player)), use = new TextEncoder().encode(CALL); // the same for both, except for the first byte
   const raw = await crypto.subtle.digest('SHA-256', new Uint8Array([...use, ...point.slice(1)]));
@@ -174,7 +187,7 @@ export function connect({ relays = RELAYS, secret, changed = () => {}, messenger
   }
   function afford(link) { // a relay may send a lot at first and little after that
     const now = Date.now();
-    link.left = Math.min(BURST, link.left + (now - link.at) / 1000 * PER_SECOND); link.at = now;
+    link.left = Math.min(BURST, link.left + (now - link.at) / 1000 * (meeting?.partner ? IN_GAME : PER_SECOND)); link.at = now;
     return link.left >= 1 && link.left--;
   }
 
@@ -182,6 +195,13 @@ export function connect({ relays = RELAYS, secret, changed = () => {}, messenger
     const [type, about, body] = JSON.parse(data);
     if (type === 'EVENT') {
       if (seen.has(body?.id)) return;
+      if (meeting?.partner && body?.pubkey === meeting.partner && typeof body.content === 'string') { // from the opponent: only this one can have sealed it, so the signature needs no check, that would be slow
+        if (seen.size > 5000) seen.clear();
+        seen.add(body.id);
+        const to = meeting, message = await unseal(to.secret, to.partner, body.content);
+        if (message && to === meeting) to.heard(to.partner, message);
+        return;
+      }
       const live = link.ready, got = await readEvent(body, seconds(), messenger);
       if (!got) return;
       if (seen.size > 5000) seen.clear();
@@ -239,7 +259,9 @@ export function connect({ relays = RELAYS, secret, changed = () => {}, messenger
     return { e, to, go: () => to.forEach(l => l.ws?.send(JSON.stringify(['EVENT', e]))) };
   }
 
-  links.forEach(open);
+  const start = () => { if (!closed) links.forEach(open); };
+  if (globalThis.location && !wrong) setClock().catch(() => {}).then(start); else start(); // a test has no page
+  let turn = 0; // whose turn it is among the relays
   return {
     get state() { return links.some(l => l.ready) ? 'ready' : links.every(l => l.tried) ? 'unreachable' : 'connecting'; },
     top: (board, n = 10) => ranked(board).slice(0, n).map(({ player, name, score }) => ({ name, score, me: player === mine })),
@@ -265,6 +287,12 @@ export function connect({ relays = RELAYS, secret, changed = () => {}, messenger
         me,
         look: async on => (await send(at => (four ? drafts.lookFour : drafts.look)(on, at), mine)).go(),
         call: async (to, message) => { const sealed = await seal(fresh, to, message); (await send(at => drafts.call(to, sealed, at), mine, false)).go(); }, // several in a second, so the time stays right
+        play(partner) { mine.partner = partner; }, // from now on messages from this one are read quickly
+        async pass(message, sure) { // for a game over the relays: to two of them in turn, or to all if it must arrive
+          const sealed = await seal(fresh, mine.partner, message), { e, to } = await send(at => drafts.call(mine.partner, sealed, at), mine, false);
+          for (const l of sure || to.length < 3 ? to : [to[turn % to.length], to[(turn + 1) % to.length]]) l.ws?.send(JSON.stringify(['EVENT', e]));
+          turn += 2;
+        },
         leave() {
           if (meeting !== mine) return;
           meeting = null;
