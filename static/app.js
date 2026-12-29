@@ -281,11 +281,17 @@ window.addEventListener('keyup', e => {
 }, true);
 window.addEventListener('blur', () => [...held.keys()].forEach(letGo)); // the end of a key press goes to the other window
 for (const b of $('pad').children) {
-  const name = b.dataset.key;
-  let down = 0;
-  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; press(b, 1, name); b.setPointerCapture(e.pointerId); } }; // at once, not when let go
-  b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => letGo(b);
-  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { press(b, 1, name); setTimeout(() => letGo(b), 150); } }; // Enter, Space and screen readers
+  const way = '#pad [data-key]:not([id])'; // the four directions
+  let down = 0, now = null; // now: the key under this finger
+  const go = to => { stay(); now = to; now.classList.add('down'); press(b, 1, now.dataset.key); };
+  const stay = () => { now?.classList.remove('down'); now = null; letGo(b); };
+  b.onpointerdown = e => { if (!e.button) { down = e.timeStamp; go(b); b.setPointerCapture(e.pointerId); } }; // at once, not when let go
+  b.onpointermove = e => { // a thumb that slides from one direction to another one does not have to be lifted
+    const to = now && b.matches(way) && document.elementFromPoint(e.clientX, e.clientY)?.closest(way);
+    if (to && to !== now) go(to);
+  };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = stay;
+  b.onclick = e => { if (!e.detail && e.timeStamp - down > 50) { go(b); setTimeout(stay, 150); } }; // Enter, Space and screen readers
   b.oncontextmenu = e => e.preventDefault(); // a long touch
 }
 $('hold').onclick = () => input(1, 'pause');

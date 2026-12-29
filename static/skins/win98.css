@@ -41,7 +41,7 @@
   .quiet, select, #send, #duelGo:not(.quiet), #pad button, #handle, #queue { border: 0; box-shadow: var(--out); }
   .quiet, #send, #duelGo:not(.quiet) { padding: 7px 14px; background: #c0c0c0; color: #000; }
   #send, #duelGo:not(.quiet) { font-size: 16px; }
-  .quiet:active, #send:not(:disabled):active, #send.live, #duelGo:active, #pad button:active, #handle:active { box-shadow: var(--in); }
+  .quiet:active, #send:not(:disabled):active, #send.live, #duelGo:active, #pad button.down, #handle:active { box-shadow: var(--in); }
   #send:not(:disabled):hover, #duelGo:not(.quiet):hover { filter: none; }
   #send:disabled { color: #4a4a4a; text-shadow: 1px 1px #fff; }
   #palette button { color: var(--text); }
@@ -168,7 +168,6 @@
     aside > details:not(#privacy) > summary { padding: 12px 6px; }
     #patterns summary { padding-block: 13px; }
     .send > div { padding: 2px 8px; }
-    #pad button[id] { font-size: 14px; }
     #toApplets { padding: 0; }
     #toApplets svg { fill: #000080; }
     #send { padding: 0 4px; }
@@ -177,7 +176,6 @@
   @media (max-width: 600px) and (orientation: portrait) { /* room for the title of the window */
     body:not(.play, .coding, .drawing) main::before { display: block; position: sticky; top: 0; z-index: 2; align-self: stretch; margin: 0; }
     body:not(.play, .coding, .drawing) .stage { top: 26px; }
-    .game:not(.play) #pad button[id] { font-size: 11px; }
     body:not(.drawing) { --send: 104px; } /* these letters are wide, so the text has two lines */
   }
 }
