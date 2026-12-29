@@ -98,7 +98,7 @@ export async function readEvent(e, now = seconds(), messenger = MESSENGER) {
     if (c.box !== undefined && !isCount(c.box)) return null;
     got = { player: e.pubkey, playing: c.playing, sending: c.sending, box: c.box, at: e.created_at };
   } else if (e.kind === HERE && about === NEWS) {
-    const count = n => Number.isInteger(n) && n >= 0 && n < 1e5, row = r => Array.isArray(r) && r.length === 3 && Number.isFinite(r[0]) && [0, 1].includes(r[1]) && count(r[2]);
+    const count = n => Number.isInteger(n) && n >= 0 && n < 1e5, row = r => Array.isArray(r) && r.length === 3 && Number.isFinite(r[0]) && [0, 1].includes(r[1]) && (r[2] === null || count(r[2]));
     if (e.pubkey !== messenger || !Number.isFinite(c?.now) || Math.abs(c.now - e.created_at) > 5) return null;
     if (!Array.isArray(c.rows) || c.rows.length > 40 || !c.rows.every(row) || !Array.isArray(c.missing) || !c.missing.every(n => count(n) && n < 20)) return null;
     got = { news: true, now: c.now, rows: c.rows, missing: c.missing, at: e.created_at };
@@ -128,7 +128,7 @@ export function ownPlace({ rows, missing, age, ahead }, began, known) {
     if (near.length === 1 || (near.length && near[1][1] - near[0][1] > 1.5)) i = near[0][0];
   }
   const says = { queue: rows.length, missing };
-  if (i >= 0) Object.assign(says, { position: i + 1, state: rows[i][1] ? 'active' : 'waiting', seconds: Math.max(0, Math.round(rows[i][2] - age)) });
+  if (i >= 0) Object.assign(says, { position: i + 1, state: rows[i][1] ? 'active' : 'waiting', ...(rows[i][2] !== null && { seconds: Math.max(0, Math.round(rows[i][2] - age)) }) });
   return { says, known: i >= 0 ? rows[i][0] : known };
 }
 
