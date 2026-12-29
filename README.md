@@ -20,7 +20,7 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 ## What it does
 
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
-* **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors or five gliders. When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
+* **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors, five gliders or only the first layer. Or you draw the first cells yourself, see [below](#draw-your-own-world). When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
 * **Pong** in 3D for two players on two computers or phones, for four, one on each side of the box, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away. The ball starts slowly, with 8 LEDs per second, and gets faster evenly with time, by 0.5 every second up to 28. After a point it starts slowly again. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
@@ -61,16 +61,29 @@ A checkbox with the id `rainbow` hides the colour picker while it is ticked. `th
 
 The first numbers say with how many living neighbours a cell stays alive, the second with how many a new one is born. The flat original is 2,3/3. How long worlds live is measured in 200 random clouds each (the middle one, and the range of 8 out of 10), at 3 generations per second.
 
-| Name | Rule | A cloud lives for | Why it is here |
-|---|---|---|---|
-| Sparks | 4,5/5 | 40 generations (29 to 50) | Carter Bays, 1987 |
-| Blocks | 5,6,7/6 | 24 generations (19 to 31) | Carter Bays, 1987. Conway's glider, two layers thick, flies here too. Often leaves small blocks |
-| Embers | 4,5,10/5 | 80 generations (56 to 114) | Sparks, but crowded cells with 10 neighbours survive, so it lives twice as long |
-| Coral | 2,5,6,7/6,9 | 93 generations (74 to 129) | Blocks with two more numbers. Half of the worlds leave a shape that stands still |
+| Name | Rule | A cloud lives for | The first layer lives for | Why it is here |
+|---|---|---|---|---|
+| Sparks | 4,5/5 | 40 generations (29 to 50) | 20 (15 to 30) | Carter Bays, 1987 |
+| Blocks | 5,6,7/6 | 24 generations (19 to 31) | 26 (20 to 34) | Carter Bays, 1987. Conway's glider, two layers thick, flies here too. Often leaves small blocks |
+| Embers | 4,5,10/5 | 80 generations (56 to 114) | 26 (17 to 40) | Sparks, but crowded cells with 10 neighbours survive, so it lives twice as long |
+| Coral | 2,5,6,7/6,9 | 93 generations (74 to 129) | 58 (34 to 99) | Blocks with two more numbers. Half of the worlds leave a shape that stands still |
 
 Bays looked for rules that have a glider and do not grow forever ([Candidates for the Game of Life in Three Dimensions](https://wpmedia.wolfram.com/sites/13/2018/02/01-3-1.pdf), [later rules](https://content.wolfram.com/sites/13/2018/02/16-4-7.pdf)). The other two come from trying several hundred variations of his rules in this box and keep his gliders. In all four a glider of 10 cells moves by one LED along two axes every 4 generations, and is back where it started after 80.
 
+**Only the first layer.** The world starts flat, at the front, and has to grow into the depth by itself. The box is closed like a donut, so it always grows to the back side in the same way, and both halves meet in the middle. A layer filled at random soon dies out, however full it is. Tried from 10 % to 100 % of the cells, and with the best of them, measured in 200 worlds each, Sparks lives for 15 generations, Blocks for 11, Embers for 23 and Coral for 34. That is 4 to 11 seconds. So the layer has stripes with a gap of 2 LEDs, 3 wide, for Blocks 2 wide, and one cell in ten is missing. They live longer with every rule, and the Blocks get through 17 of the 20 layers instead of 5. The holes matter: without them Sparks and Embers are gone after 2 generations, and with the Blocks half of the box lights up at the same time.
+
 A world that is still busy after 600 generations also has to go. There are never more than 6 generations per second, whatever the speed slider says, so that nothing flashes more than 3 times per second. To try your own rule, change the numbers in `RULES` in the code.
+
+### Draw your own world
+
+Choose "My drawing" at "Start with". The drawing area is the one of [Draw](#draw), "Paint in space", with the same tools: brush, eraser, fill, two mirrors, undo and redo. It begins with the first layer, and the slider goes through the box from front to back, from top to bottom or from right to left. A frame in the box shows the layer in hand. You can also draw straight on the box in the picture.
+
+* A tap or a stroke makes cells, and if it begins on a living cell it takes them away. While you draw nothing moves.
+* "Let it live" starts the world, "Draw" goes back to the drawing, and so does the next stroke. After the end the same drawing starts again by itself.
+* The brush is 2 LEDs wide at the start, because a cell needs neighbours. Measured with rings, hearts and other shapes in the first layer: with 1 LED most drawings are gone after 1 to 5 generations, except in Coral, with 2 LEDs they live for 5 to 22.
+* The drawing stays in the browser's storage. It is not sent anywhere, except as light to the box.
+
+The page tells the preset with `hear({ cells, frame, lives })`: the numbers of the living cells, x + 20 y + 400 z, the LEDs of the frame, and whether the world lives.
 
 ## Rock belt
 
@@ -231,7 +244,7 @@ The idea comes from [voxelbox-draw](https://frauzufall.github.io/voxelbox-draw/)
 * **Links** hold the drawing itself, after the `#`, so it reaches no server. A normal drawing takes 100 to 300 characters, the example tree in space about 490. If the strokes do not fit into 1500, the link holds the finished picture. A link that is not exactly what the page would write is refused.
 * The last drawing and the shelf stay in the browser's storage. Ctrl+Z and Ctrl+Y undo and redo, also after "Clear" and after opening another drawing.
 
-`static/draw.js` turns strokes into LEDs and links, `static/draw-body.js` makes the bodies in the worker, `static/draw-bar.js` is the drawing area.
+`static/draw.js` turns strokes into LEDs and links, `static/draw-body.js` makes the bodies in the worker, `static/draw-bar.js` is the drawing area. The [Game of life](#draw-your-own-world) uses it too.
 
 ## Players, queue and leaderboard
 
