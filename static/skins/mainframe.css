@@ -139,7 +139,7 @@
   /* title line, function keys and status line, made by mainframe.js, for windows with room for them */
   #panel, #fkeys { display: none; }
   @media (min-width: 821px) and (min-height: 521px) {
-    .hint, .samples, #note, #modelInfo, #duelNote, #boardForm p:last-child, #boardState, #boardRule, #boardOn, #boardOff, #midiOff, #midiNews, .codebar, #skinRow, #privacy summary, .quiet, .samples button,
+    .hint, .samples, #note, #modelInfo, #duelNote, #boardForm p:last-child, #boardState, #boardRule, #boardOn, #boardOff, #midiOff, #midiNews, .codebar, #skinRow, #privacy summary, #foot a, .quiet, .samples button,
     #palette button, .choice button, #drawSheet label, #drawSettings, #pad :is(#pause, #pour, #act, #laser, #boost, #again) { font-size: 16px; }
     body { grid-template-rows: 27px minmax(0, 1fr) 57px; }
     main { grid-row: 2; container-type: inline-size; }
