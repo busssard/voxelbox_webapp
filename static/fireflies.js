@@ -8,7 +8,7 @@ const STEPS = 125, DT = 1 / STEPS; // steps in one second, which is one blink of
 const SPREAD = 0.05, SHARP = 3; // how different their own rhythms are, and how short a flash is
 const HUE = 0.22, PALE = 0.2, EMBER = 0.15; // the yellow green of firefly light, how much a flash turns to white, and the glow that stays in the dark, so that black always means empty
 const DEEP = Math.ceil(10 * 0.5 / DT) + 2; // steps of the past that are kept: enough for the longest range with the longest delay
-const SPEND = 10, MOST = 40; // ms and steps one picture may take, or the box would wait too long for it
+const SPEND = 7, MOST = 40; // ms and steps one picture may take, or the box would wait too long for it
 const TURN = 2 * Math.PI, cell = v => Math.min(19, Math.max(0, Math.floor(v)));
 const inside = v => v - 20 * Math.floor(v / 20), way = d => (d > 10 ? d - 20 : d < -10 ? d + 20 : d); // the box is closed like a donut: out on one side is in on the other, and the shortest way may lead through a wall
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(TURN * Math.random());

@@ -64,6 +64,8 @@ If a test fails and you do not know why, open the pull request anyway and say so
 
 You stay the author in the history of the repo, and new contributors are thanked in the [README](README.md).
 
+The page is under the [MIT licence](LICENSE). With a pull request you agree that your part is under the same licence. If you bring something made by others, a font or a model for example, say where it comes from and what its licence is.
+
 ## No code, but still useful
 
 * Try the page on your phone, above all on an iPhone, and tell us what is awkward.
