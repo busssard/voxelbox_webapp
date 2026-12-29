@@ -3,7 +3,7 @@
 import { makeTilt } from './tilt.js';
 
 const HOLD = 'Hold the phone the way you like, then tap the picture to fly.';
-const HELP = 'Turn the phone like a steering wheel for left and right, tip it towards you to climb. A tap on the picture sets the middle again.';
+const help = swap => `Turn the phone like a steering wheel for left and right, tip it ${swap ? 'away from' : 'towards'} you to climb. A tap on the picture sets the middle again.`;
 
 export function createMotion($, { store, input, steers, say }) { // steers: whether somebody holds a direction key down right now
   const tilt = makeTilt(), touch = matchMedia('(pointer: coarse)').matches, ask = window.DeviceOrientationEvent?.requestPermission; // iPhones ask, and only during a press
@@ -30,7 +30,6 @@ export function createMotion($, { store, input, steers, say }) { // steers: whet
     window.addEventListener('deviceorientation', hear);
     silent = setTimeout(() => stop('The sensors of this phone say nothing. The keys still steer.'), 1500);
     navigator.wakeLock?.request('screen').then(l => { if (on && mine === run) lock = l; else l.release(); }, () => {}); // or the phone goes dark, because nobody touches it
-    info(HELP);
     if (!flying) say(HOLD);
     $('view').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
@@ -49,6 +48,7 @@ export function createMotion($, { store, input, steers, say }) { // steers: whet
     $('motionGo').setAttribute('aria-pressed', on);
     $('motionSwap').setAttribute('aria-pressed', swap);
     $('motionSwap').hidden = !on;
+    if (on) info(help(swap));
   }
 
   $('motionGo').onclick = () => (on ? stop() : start());
