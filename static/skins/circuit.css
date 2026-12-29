@@ -50,6 +50,7 @@
   #handle { background: #ffd84a; box-shadow: 0 0 0 3px #0b0c0e, 0 0 0 4.5px #ffd84a; } /* the text calls it the yellow handle */
   #pad :is(#pause, #pour) { background: #34373a; }
 
+  #padRoom, #drawKept { --field: #0b0c0e; --hall: #0b0c0e; --truss: #ffd56b; --line: #dcae48; color: #f4f5f2; } /* the painter draws with light, so on black */
   #palette svg { padding: 2px; border-radius: 3px; background: var(--chip); }
   #board .me { background: #f3dc9c; box-shadow: inset 3px 0 var(--copper); }
   .codewindow .lines { background: #e8ebe8; color: var(--soft); }
