@@ -400,7 +400,7 @@ for (const p of PATTERNS.filter(p => p.code && !p.lang)) {
     const p = run({}, 48); p.frame(0, 0.01);
     check('settings from before the size existed still run', p.asked.includes('Hello') && rows(400, i => p.voxel(i % 20, Math.floor(i / 20), 0, 0)).some(Boolean), 'all at once, automatic size');
     check('every setting is used, or the page would hide it', PATTERNS.every(p => !p.code || (p.options ?? []).every(o => p.code.includes('options.' + o.id))));
-    check('defaults fit their own options', PATTERNS.flatMap(p => p.options ?? []).every(o => ({ choice: () => o.choices.some(([id]) => id === o.default), text: () => o.default.length <= o.max, slider: () => o.default >= o.min && o.default <= o.max })[o.type]?.() ?? o.default === Boolean(o.default)));
+    check('defaults fit their own options', PATTERNS.flatMap(p => p.options ?? []).every(o => ({ choice: () => o.choices.some(([id]) => id === o.default), text: () => o.default.length <= o.max, slider: () => o.default >= o.min && o.default <= o.max, colour: () => /^#[0-9a-f]{6}$/.test(o.default) })[o.type]?.() ?? o.default === Boolean(o.default)));
   }
 
   // in the running engine
@@ -518,6 +518,30 @@ for (const [name, buf] of [['a.usdz', new ArrayBuffer(9)], ['cut.stl', stlBin.bu
   const { thumb } = PATTERNS.find(p => p.id === 'clock'); check('the tile of the clock looks to the front', thumb.code !== code && thumb.code.includes('const angle = 0;'));
   let jump = 0; for (const [h, m] of [[12, 34], [12, 59], [23, 59]]) { let old; for (let s = 57; s < 63; s += 1 / 30) { const [d] = [look(h, m, s)], turn = [...d.keys()].reduce((a, i) => a + (i % 20 - 9.5) * (Math.floor(i / 400) - 9.5), 0); if (old !== undefined && (s < 59.9 || s > 60.9)) jump = Math.max(jump, Math.abs(turn - old)); old = turn; } }
   check('clock stands still between the turns, also over the hour and midnight', jump < 1e-6, String(jump));
+}
+
+// Pipes: they never cross, always go straight from place to place, end and begin again, and nothing jumps. The same random numbers in every run.
+{
+  const { code } = PATTERNS.find(p => p.id === 'pipes');
+  for (const joint of ['mixed', 'ball', 'elbow']) {
+    let seed = 7;
+    const maths = Object.create(Math, { random: { value: () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; } } });
+    for (const name of Object.getOwnPropertyNames(Math)) if (name !== 'random') maths[name] ??= Math[name];
+    const p = new Function('options', 'Math', code + ';return { frame, goal, now, get: () => ({ taken, resting }) };')({ joint, count: 3 }, maths);
+    let crossed = 0, worlds = 0, most = 0, step = 0;
+    const was = new Float32Array(24000), glow = new Float32Array(24000), tone = (a, i) => { const top = Math.max(a[i], a[i + 1], a[i + 2]); return [0, 1, 2].map(k => Math.round(a[i + k] / top * 20)).join(); };
+    for (let n = 0; n < 30 * 60; n++) {
+      const rested = p.get().resting;
+      p.frame(n / 30, 1 / 30);
+      const { taken, resting } = p.get();
+      if (rested && !resting) worlds++;
+      most = Math.max(most, taken.size);
+      for (let i = 0; i < 24000; i += 3) if (was[i] + was[i + 1] + was[i + 2] && p.goal[i] + p.goal[i + 1] + p.goal[i + 2] && (was[i] !== p.goal[i] || was[i + 1] !== p.goal[i + 1]) && tone(was, i) !== tone(p.goal, i)) crossed++; // another colour in the place of a pipe
+      for (let i = 0; i < 24000; i++) step = Math.max(step, Math.abs(p.now[i] - glow[i]));
+      was.set(p.goal); glow.set(p.now);
+    }
+    check(`pipes with joints ${joint}`, !crossed && worlds >= 2 && most >= 45 && most <= 85 && step < 0.3, `${worlds} times new in a minute, up to ${most} of 125 places taken, ${crossed} crossings, an LED changes by at most ${(step * 100).toFixed(0)} % per picture`);
+  }
 }
 
 // real models against an independent method: count how often a ray from each LED crosses the surface (as trimesh.contains does)

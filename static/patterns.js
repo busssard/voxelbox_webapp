@@ -112,7 +112,84 @@ function voxel(x, y, z) {
   const l = light[x + y * 20 + z * 400];
   return l && colour.map(c => c * l);
 }` },
+  { id: 'pipes', name: 'Pipes', thumb: { options: { count: 5 } }, options: [
+    { id: 'joint', type: 'choice', label: 'Joints', choices: [['mixed', 'Mixed'], ['ball', 'Balls'], ['elbow', 'Elbows']], default: 'mixed' },
+    { id: 'count', type: 'slider', label: 'Pipes at once', min: 1, max: 5, default: 3 },
+  ], code: `// Pipes grow through the box, turn at random and never cross, in the spirit of old screen savers.
+// There are 5 x 5 x 5 places, 4 LEDs apart. A pipe is 2 LEDs thick and goes from place to place.
+const PLACES = 5, STEP = 4, SPEED = 1.7, FULL = 45; // places per side, LEDs from one to the next, places per second, and how many are taken when the last pipe begins
+const REST = 3, FADE = 1.5; // seconds the finished pipes stand still, and fade out
+const PAINT = [[1, 0.1, 0.06], [0.1, 0.9, 0.2], [0.12, 0.3, 1], [1, 0.75, 0], [0, 0.85, 0.9], [0.9, 0.15, 0.9], [0.85, 0.85, 0.85]];
+const WAYS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const goal = new Float32Array(24000), now = new Float32Array(24000); // the light each LED should have, and has. New pieces glow up softly
+const any = list => list[Math.floor(Math.random() * list.length)], move = (p, w) => p.map((v, i) => v + w[i]);
+let pipes = [], taken = new Set(), next = 0, resting = 0;
+
+const free = p => p.every(v => v >= 0 && v < PLACES) && !taken.has(p.join());
+const exits = p => WAYS.filter(w => free(move(p, w)));
+
+function light(p, paint, shade) {
+  for (let k = 0; k < 3; k++) goal[(p[0] + p[1] * 20 + p[2] * 400) * 3 + k] = paint[k] * shade;
+}
+function joint({ at, paint }, round) { // around a place: a ball, or only the corner of an elbow
+  const [x, y, z] = at.map(v => v * STEP), low = round ? 0 : 1, high = round ? 3 : 2;
+  for (let a = low; a <= high; a++) for (let b = low; b <= high; b++) for (let c = low; c <= high; c++) {
+    if ([a, b, c].filter(v => v === 0 || v === 3).length < 2) light([x + a, y + b, z + c], paint, [1, 0.95, 0.6, 0.4][b]); // light comes from above
+  }
+}
+function slice({ at, way, paint }, n) { // the n-th piece of 2 x 2 LEDs on the way to the next place
+  const axis = way.findIndex(Boolean), p = at.map(v => v * STEP + 1), [u, v] = [0, 1, 2].filter(i => i !== axis);
+  p[axis] += way[axis] > 0 ? 1 + n : -n;
+  for (const a of [0, 1]) for (const b of [0, 1]) {
+    const q = [...p]; q[u] += a; q[v] += b;
+    light(q, paint, (u === 1 ? a : v === 1 ? b : a) ? 0.55 : 1); // the lower half, or the right one if it goes up
+  }
+}
+function begin() { // a new pipe somewhere, or nothing if there is no room
+  const open = [];
+  for (let i = 0; i < PLACES ** 3; i++) { const p = [i % PLACES, Math.floor(i / PLACES) % PLACES, Math.floor(i / PLACES ** 2)]; if (free(p) && exits(p).length) open.push(p); }
+  if (!open.length) return null;
+  const pipe = { at: any(open), way: null, done: 0, left: 8 + Math.floor(Math.random() * 14), paint: PAINT[next++ % PAINT.length] };
+  taken.add(pipe.at.join());
+  joint(pipe, true);
+  return pipe;
+}
+function grow(pipe, dt) { // gives false when it is finished
+  pipe.done += dt * SPEED * STEP;
+  while (pipe.done >= 1) {
+    if (!pipe.piece) { // at a place: where to?
+      const open = exits(pipe.at), on = open.includes(pipe.way) && Math.random() < 0.55 ? pipe.way : any(open);
+      if (!on || !pipe.left--) { joint(pipe, true); return false; }
+      if (pipe.way && on !== pipe.way) joint(pipe, options.joint === 'ball' || (options.joint !== 'elbow' && Math.random() < 0.5));
+      pipe.way = on;
+      pipe.piece = 1;
+      taken.add(move(pipe.at, on).join());
+    }
+    pipe.done--;
+    slice(pipe, pipe.piece);
+    if (pipe.piece++ === STEP) { pipe.at = move(pipe.at, pipe.way); pipe.piece = 0; }
+  }
+  return true;
+}
+function frame(t, dt) {
+  if (resting) {
+    resting += dt;
+    if (resting > REST) goal.fill(0);
+    if (resting > REST + FADE) { taken.clear(); pipes = []; resting = 0; }
+  } else {
+    pipes = pipes.filter(p => grow(p, dt));
+    while (pipes.length < options.count && taken.size < FULL) { const p = begin(); if (!p) break; pipes.push(p); }
+    if (!pipes.length) resting = dt || 0.001;
+  }
+  const soft = 1 - Math.exp(-dt * (resting > REST ? 4 / FADE : 9));
+  for (let i = 0; i < 24000; i++) now[i] += (goal[i] - now[i]) * soft;
+}
+function voxel(x, y, z) {
+  const i = (x + y * 20 + z * 400) * 3;
+  if (now[i] + now[i + 1] + now[i + 2] > 0.02) return [now[i], now[i + 1], now[i + 2]];
+}` },
   { id: 'fireflies', name: 'Fireflies', options: [
+    { id: 'tint', type: 'colour', label: 'Colour of their light', default: '#adff00' },
     { id: 'count', type: 'slider', label: 'Fireflies', min: 20, max: 600, step: 20, default: 400 },
     { id: 'coupling', type: 'slider', label: 'Coupling strength', min: 0, max: 3, step: 0.05, default: 1 },
     { id: 'range', type: 'slider', label: 'Range', min: 0.5, max: 10, step: 0.5, unit: 'LEDs', default: 4 },

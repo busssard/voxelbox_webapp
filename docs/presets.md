@@ -19,6 +19,7 @@ A preset can have its own settings in `options`. The code reads for example `opt
 | none | checkbox | | `{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }` |
 | `'text'` | text field | `max` characters, `hint` in the empty field | `{ id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' }` |
 | `'choice'` | list to choose from | `choices`, pairs of value and name | `{ id: 'way', type: 'choice', label: 'Show it', choices: [['around', 'Around the box'], ['across', 'Across the front']], default: 'around' }` |
+| `'colour'` | colour picker of its own | the code gets it as `'#rrggbb'`. For the common colour of all presets just use `colour` | `{ id: 'tint', type: 'colour', label: 'Colour of their light', default: '#adff00' }` |
 | `'slider'` | slider with its value | `min`, `max`, `step` (1 if left out), `unit`, `names` for special values | `{ id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, unit: 'LEDs', names: { 6: 'automatic' }, default: 6 }` |
 
 A checkbox with the id `rainbow` hides the colour picker while it is ticked. `thumb: { options, still: true }` changes the small picture on the tile: other options than the user's, and with `still` the first frame instead of the one after 1.3 seconds.
