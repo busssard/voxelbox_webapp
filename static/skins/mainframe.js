@@ -194,6 +194,7 @@ export function dress() {
     const at = chosen(), air = document.body.dataset.air, number = $('air').textContent.match(/^Number (\d+)/)?.[1], others = parseInt($('queueCount').textContent);
     put(panel.children[0], 'VBX' + String(at + 1).padStart(4, '0'));
     put(panel.children[1], tiles[at]?.textContent ?? '');
+    $('patterns').style.setProperty('--punched', tiles[at]?.style.getPropertyValue('--holes') || 'none');
     for (const k of keys) { const e = k.find(); k.button.hidden = !e; if (e) put(k.name, k.text ?? e.textContent); }
     put(state, { active: 'JOB IS RUNNING', waiting: `JOB ${number ?? ''}${others >= number - 1 ? ` OF ${others + 1}` : ''} IN THE QUEUE`, sending: 'JOB SENT', lost: 'JOB LOST' }[air] ?? 'READY');
   };
@@ -210,6 +211,6 @@ export function dress() {
   return () => {
     watch.disconnect(); clearInterval(timer); panel.remove(); foot.remove();
     window.removeEventListener('keydown', onKey); window.removeEventListener('pointermove', onMove);
-    tiles.forEach(t => t.style.removeProperty('--holes'));
+    for (const e of [...tiles, $('patterns')]) for (const name of ['--holes', '--punched']) e.style.removeProperty(name);
   };
 }

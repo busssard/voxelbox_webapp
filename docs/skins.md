@@ -30,6 +30,20 @@ A world of its own is optional: `night: { name: 'Night', world: './skins/night.j
 * `createWorld(gl, program, line, buffer)`, which returns a function that draws the background of one picture. It gets the camera, the mean colour of the LEDs (`room`) and a time that stands still for people who want less motion (`moved`),
 * `dress()` if it needs something extra on the page, like the clock. It returns a function that takes it away again.
 
+**The function keys of Mainframe.** The line at the bottom edge shows keys for buttons that the page has anyway: F2 the front view, F4 send and stop, F7 and F8 the tile before and after, F9 pause in a game. They work only in this skin and in windows that show the line, so not on phones. F1, F3, F5, F6, F11 and F12 stay with the browser. The status line below says what your job does in the queue, and in which line and column the mouse is.
+
+**Time to draw.** Milliseconds for the world alone and for the whole picture of 1010 x 822 pixels, drawn by the processor instead of a graphics card (SwiftShader on a Core i7-12700H that had other work too, in the middle of 20 and 12 pictures). So only the comparison counts, a graphics card is much faster. The last two columns: how bright the world is while all LEDs are white, where 100 % is the brightest LED.
+
+| Skin | World | Whole picture | In the mean | Brightest point |
+|---|---|---|---|---|
+| Eighties | 9.6 | 66 | 19 % | 66 % |
+| Matrix | 14.8 | 71 | 7 % | 50 % |
+| Windows 98 style | 17.7 | 73 | 2 % | 35 % |
+| Circuit board | 11.1 | 67 | 24 % | 56 % |
+| Mainframe | 10.7 | 67 | 15 % | 33 % |
+
+A world with many kinds of surfaces is quicker with a small program for each kind than with one program that asks at every pixel what it draws: 11 instead of 32 ms for Mainframe.
+
 **Rules for every skin**
 
 * The LEDs are drawn after the world by `view.js` and are the same in every skin. Nothing in a skin changes what is sent. The world stays darker than the LEDs.

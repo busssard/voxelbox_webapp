@@ -52,9 +52,9 @@
   input[type=color] { border: 1px solid var(--green); background: #000; }
 
   /* titles are white, with a line to the edge. What can be opened has a plus */
-  :is(#board, dialog, #patterns) h2 { background: none; color: var(--white); font-weight: 400; }
+  :is(#board, dialog, #patterns) h2 { background: none; color: var(--white); font-weight: 400; } /* the ones of #patterns get their own colour below */
   #board h2, #patterns h2 { display: flex; align-items: center; gap: 9px; width: auto; font-size: 16px; }
-  :is(#board, #patterns) h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  #board h2::after { content: ''; flex: 1; height: 1px; background: var(--line); }
   summary { color: var(--white); font-weight: 400; }
   summary::marker { content: '+ '; color: var(--green); }
   [open] > summary::marker { content: '- '; }
@@ -65,7 +65,21 @@
   #board .me td { color: var(--rose); }
   #midiLast { background: linear-gradient(var(--rose) 0 0) left bottom / calc(var(--at) * 100%) 5px no-repeat, #000; box-shadow: inset 0 0 0 1px var(--line); }
 
-  /* the tiles, and the punched card of the chosen one. --holes comes from mainframe.js: the name in the code of the cards */
+  /* the groups are a numbered menu, with dots up to what stands at the right edge */
+  #patterns { counter-reset: line; gap: 0; }
+  #patterns details { counter-increment: line; }
+  #patterns summary { gap: 9px; height: 34px; padding: 0; background: none; white-space: nowrap; }
+  #patterns summary::before, #patterns [open] > summary::before { content: counter(line); content: counter(line) / ''; width: auto; height: auto; border: 0; transform: none; color: var(--white); }
+  #patterns summary::after { content: '+'; content: '+' / ''; color: var(--green); }
+  #patterns [open] > summary::after { content: '-'; content: '-' / ''; }
+  #patterns h2 { flex: 1; color: var(--turquoise); }
+  #patterns h2::after { content: ''; flex: 1; height: 2px; margin-top: 9px; background: repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 9px); }
+  #patterns summary:hover { background: var(--dim); }
+  #patterns summary:hover h2 { color: #fff; }
+  #patterns summary span { margin: 0; font-size: 16px; }
+  #patterns .now > summary span { min-width: 0; padding: 2px 46px 2px 12px; overflow: hidden; text-overflow: ellipsis; color: var(--inked); background: var(--punched, none) right 6px center / auto 20px no-repeat, linear-gradient(135deg, transparent 6px, var(--card) 6.5px); }
+
+  /* the tiles, and the punched card of the chosen one. --holes and --punched come from mainframe.js: the name in the code of the cards */
   #patterns button { padding: 4px 6px; gap: 8px; border: 0; line-height: 18px; }
   #patterns [role=group] { gap: 2px 6px; }
   #patterns canvas { width: 40px; height: 40px; border-radius: 0; box-shadow: 0 0 0 1px var(--dim); }
@@ -160,6 +174,7 @@
     #toApplets { padding: 0; font-size: 11px; }
     #stopAfter { padding-left: 0; font-size: 14px; background-position: right bottom 13px, 0 calc(100% - 6px); }
     .send label span { left: 0; font-size: 12px; }
+    #patterns summary { height: 44px; }
     #patterns button { padding: 6px 1px 4px; gap: 4px; line-height: 16px; }
     #patterns button[aria-checked=true] { background: var(--holes, none) center 10px / auto 48px no-repeat, linear-gradient(135deg, transparent 8px, var(--card) 8.5px); }
     #queue { padding: 2px 9px; }
