@@ -3,7 +3,7 @@
 import { makeModel } from './model.js';
 import { letters, pages, fontReady } from './letters.js';
 import { makeRelief, neon } from './relief.js';
-import { makeFigure } from './pose.js';
+import { makeFigure, build, stand, fill, AT } from './pose.js';
 import { openBox } from './box.js';
 import { createWorld } from './sandbox.js';
 import { makeBody } from './draw-body.js';
@@ -73,10 +73,10 @@ function compile(code, quiet, set = options) {
   const game = gameReport();
   const tell = data => { if (game.live) postMessage({ type: 'tell', data }); }; // to the other player
   const sandbox = quiet ? (materials, reactions, start) => createWorld({ materials, reactions, start }) : openWorld;
-  // score, digits, letters, pages, tell and sandbox are handed in one level further out, so that code with its own variables of these names still runs
-  const make = new Function('score', 'digits', 'letters', 'pages', 'tell', 'sandbox', `return function (hsv, dist, colour, say, options) { ${code}
+  // score, digits, letters, pages, tell, sandbox and person are handed in one level further out, so that code with its own variables of these names still runs
+  const make = new Function('score', 'digits', 'letters', 'pages', 'tell', 'sandbox', 'person', `return function (hsv, dist, colour, say, options) { ${code}
 ;return { voxel: typeof voxel === 'function' ? voxel : null, frame: typeof frame === 'function' ? frame : null, key: typeof key === 'function' ? key : null,
-  release: typeof release === 'function' ? release : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, pages, tell, sandbox);
+  release: typeof release === 'function' ? release : null, aim: typeof aim === 'function' ? aim : null, hear: typeof hear === 'function' ? hear : null }; }`)(game.score, digits, letters, pages, tell, sandbox, { build, stand, fill, AT });
   const p = make(hsv, dist, colour, text => { if (!quiet) postMessage({ type: 'say', text: String(text) }); }, set);
   if (!p.voxel) throw new Error('The code needs a function called voxel(x, y, z, t).');
   render(p, 0, 1 / 30); // fails here rather than while it is live

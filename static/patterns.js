@@ -1,5 +1,6 @@
 import { EXAMPLES } from './examples.js';
 import { ROCKS } from './rocks.js';
+import { DODGE } from './dodge.js';
 
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
@@ -11,6 +12,7 @@ import { ROCKS } from './rocks.js';
 // sandbox(materials, reactions, start) gives the world of the Sandbox, see sandbox.js.
 // letters(text, high) draws any text, 20 LEDs high or less: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
 // pages(text, most) draws a whole text in rows, as large as it fits on one side but not higher than most: a list of { high, at }.
+// person makes the figure of the camera from the directions of its limbs, see pose.js: build(directions), stand(joints, scale, x), fill(joints, scale, put).
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
@@ -627,6 +629,7 @@ function hear(message) { world.hear(message); }
 function key(name) { world.key(name); }
 function release(name) { world.release(name); }` },
   { id: 'rocks', name: 'Rock belt', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
+  { id: 'dodge', name: 'Block dodge', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: DODGE },
   { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'all', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
     { id: 'way', type: 'choice', label: 'Show it', choices: [['all', 'All at once'], ['around', 'Around the box'], ['across', 'Across the front'], ['letters', 'Letter by letter']], default: 'all' },

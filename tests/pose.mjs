@@ -1,6 +1,8 @@
-// node tests/pose.mjs. Checks the averaged person: known bodies give the right figure in the box. The bodies are calculated, nobody real.
+// node tests/pose.mjs [minutes to play]. Checks the averaged person of the camera: known bodies give the right figure in the box. And the game Block dodge:
+// hits, punches, lives, the start with raised hands, always a way out, no flicker, colours. The bodies are calculated, nobody real.
 const { AT, build, makePose, stand, fill, makeFigure } = await import('../static/pose.js');
 const { N } = await import('../static/relief.js');
+const { DODGE } = await import('../static/dodge.js');
 
 let failed = 0;
 const check = (name, ok, info = '') => { console.log(ok ? 'ok  ' : 'FAIL', name, info); if (!ok) failed++; };
@@ -101,5 +103,164 @@ const span = (m, k, ...parts) => { const list = [...m].filter(([, [, part]]) => 
   check('fast enough', (performance.now() - t0) / 200 < 8, `${((performance.now() - t0) / 200).toFixed(2)} ms from the points to the LEDs`);
 }
 check('without directions it stands relaxed', build()[AT.handL * 3 + 1] > 0.4);
+
+// The game Block dodge
+const dist = (x, y, z, a, b, c) => Math.hypot(x - a, y - b, z - c);
+let chance = 1; Math.random = () => (chance = chance * 16807 % 2147483647) / 2147483647; // the same numbers in every run
+function make() { // one game with a view inside
+  const log = { said: [], scores: [] };
+  const game = new Function('dist', 'person', 'say', 'score', 'digits', DODGE + `
+;return { frame, hear, key, light, solid, ways, launch, points, hands, FAST, SAFE, SCALE, WAY, LEFT, REACT, MOVE, BLOCK, HAND, LIFE, SPARK, TINT,
+  get now() { return { phase, blocks, lives, safe, time, punched, spot, up }; }, set: (name, value) => ({ blocks: v => blocks = v, time: v => time = v, next: v => next = v, punched: v => punched = v, safe: v => safe = v })[name](value) };`)(
+    dist, { build, stand, fill, AT }, text => log.said.push(text), (points, over = false) => log.scores.push([points, over]), text => [...String(text)].map((c, i) => [i, 2 + +c]));
+  return Object.assign(game, log);
+}
+const STILL = build(), UP = build({ elbowL: [-0.2, -1, 0], elbowR: [0.2, -1, 0] }), show = (game, x = 0, joints = STILL, glide = 0.02) => game.hear({ figure: { joints, x }, glide });
+const run = (game, seconds, x, joints) => { for (let t = 0; t < seconds - 1e-6; t += DT) { show(game, typeof x === 'function' ? x(t) : x, typeof joints === 'function' ? joints(t) : joints); game.frame(t, DT); } };
+const empty = x => { const game = make(); run(game, 0.2, x); game.key(); run(game, 0.1, x); game.set('next', 1e9); return game; }; // a game without blocks of its own
+const drop = (game, x, y, w = 4, v = 6) => { const b = { x, w, h: 3, y, v }; game.now.blocks.push(b); return b; };
+
+// 6. Beginning and end
+{
+  const game = make(); for (let t = 0; t < 3; t += DT) game.frame(t, DT);
+  check('without a camera it plays by itself, and that counts for nothing', game.now.phase === 'demo' && !game.scores.length && game.now.blocks.length > 0);
+  game.key(); check('Start without somebody in the picture does not begin a game', game.now.phase === 'demo');
+  run(game, 2, 0); check('somebody in the picture: the game waits', game.now.phase === 'wait' && /hands up/.test(game.said.at(-1)) && !game.now.blocks.length);
+  const one = build({ elbowL: [-0.2, -1, 0] }); run(game, 2, 0, one); run(game, 0.8, 0, UP); const early = game.now.phase; run(game, 0.6, 0, UP);
+  check('both hands up for a second begin, one hand does not', early === 'wait' && game.now.phase === 'play' && String(game.scores) === '0,false');
+  const calm = make(); run(calm, 0.5, 0); calm.key('start'); check('a key begins too', calm.now.phase === 'play');
+
+  game.set('next', 1e9); game.set('blocks', []);
+  const lives = []; for (let n = 0; n < 3; n++) { drop(game, 8, 2); drop(game, 7, 1, 6); run(game, 1.6, 0); lives.push(game.now.lives); run(game, 2.2, 0); }
+  check('a hit costs exactly one life, also from two blocks at once', String(lives) === '2,1,0', lives.join(', '));
+  check('after three it is over, and that is told once', game.now.phase === 'over' && game.scores.filter(s => s[1]).length === 1 && game.scores.at(-1)[0] === game.points() && game.points() > 5, game.said.at(-1));
+  const lit = [...Array(400).keys()].filter(i => game.light[(i + 7 * 400) * 3 + 2] > 0.9).length;
+  check('the points stand in the box', lit === String(game.points()).length, 'one LED per digit here, the real digits are checked in test.mjs');
+  run(game, 20, 0); const later = game.now.phase; run(game, 1.2, 0, UP); check('and stay until both hands are up again', later === 'over' && game.now.phase === 'play' && game.now.lives === 3 && game.points() === 0);
+  const most = empty(0); most.set('punched', 5000); check('never more points than the leaderboard takes', most.points() === 9999);
+}
+{
+  const game = empty(0); drop(game, 8, 1); game.hear({ figure: null, glide: 0.02 }); for (let t = 0; t < 5; t += DT) game.frame(t, DT);
+  const waits = game.now.blocks[0].y === 1 && game.now.lives === 3; run(game, 0.5, 0);
+  check('nobody in the picture: the game stands still, and what was falling is gone afterwards', waits && game.now.phase === 'play' && !game.now.blocks.length);
+  game.hear({ figure: null, glide: 0 }); check('the camera goes off: the game ends and counts', game.now.phase === 'over' && game.scores.at(-1)[1] && /Press Start/.test(game.said.at(-1)));
+}
+
+// 7. Hits and punches
+{
+  const beside = empty(0); drop(beside, 13, 1); drop(beside, 2, 1); run(beside, 4, 0);
+  check('beside the body: no hit, also not on the hanging arms', beside.now.lives === 3 && !beside.now.blocks.length && !beside.now.punched);
+  const safe = empty(0); drop(safe, 8, 3); run(safe, 1.2, 0); drop(safe, 8, 6, 4, 2); run(safe, 6, 0);
+  check('a block that touches while nothing can hit never hits later', safe.now.lives === 2, `${safe.SAFE} seconds without another hit, the slow block needs 6`);
+  const swing = t => build({ elbowR: [Math.sin(Math.max(0, t - 0.5) * 12), Math.cos(Math.max(0, t - 0.5) * 12), 0] }), punch = empty(0); // the arm turns from hanging to over the head in 0.26 seconds
+  drop(punch, 13, 8, 4, 2); run(punch, 0.72, 0, swing);
+  check('a punch breaks a block and gives 5 points', punch.now.punched === 1 && !punch.now.blocks.length && punch.points() >= 5 && /Punch/.test(punch.said.at(-1)));
+  const slow = t => build({ elbowR: [Math.sin(t), Math.cos(t), 0] }), lift = empty(0); drop(lift, 13, 6, 4, 2); run(lift, 2, 0, slow);
+  check('a slow hand does not', lift.now.punched === 0 && lift.now.lives === 3);
+  const roof = empty(0); drop(roof, 6, -3, 8); run(roof, 3, 0, UP); check('hands held over the head are no roof', roof.now.lives === 2 && !roof.now.punched);
+  const step = empty(-0.4); drop(step, 1, 9, 2, 1); run(step, 0.8, t => -0.4 + t * 0.9); check('a quick step is no punch', step.now.punched === 0, 'the hands move with the body');
+  let through = 0; for (let n = 0; n < 200; n++) { const g = empty(0); g.set('blocks', []); const b = drop(g, 5 + n % 8, 1 + n % 5, 3 + n % 3, 9.5); for (let t = 0; t < 3; t += 0.1) { show(g); g.frame(t, 0.1); } const reaches = b.x <= 10 && b.x + b.w > 9; if (reaches && g.now.lives === 3) through++; }
+  check('nothing falls through the body, also with 10 pictures per second', !through);
+}
+
+// 8. Always a way out, without a single punch. The game itself looks before each block, here it is measured again with the real figure, in finer steps.
+// Somebody is safe if they can still get past everything that is in the air, with half an LED to spare: they begin REACT seconds after the line on the floor and move MOVE LEDs per second.
+{
+  const FINE = 4, STEP = 1 / 60, probe = empty(0), { REACT, MOVE, WAY, LEFT, SCALE } = probe, PLACES = WAY * FINE + 1; // places: every quarter of an LED
+  const bodies = Array.from({ length: PLACES }, (_, i) => { const m = new Int32Array(20); fill(stand(STILL, SCALE, LEFT + i / FINE), SCALE, (x, y, z, l, part) => { if (l > 0.5 && part !== 'arm' && part !== 'hand') m[y] |= 1 << x; }); return m; });
+  const widest = bodies.map(m => m.reduce((s, r) => s | r, 0)), high = bodies[0].findIndex(r => r);
+  const known = new Map(), blocked = (b, t, spare) => { // the places where it touches the body at this time
+    const y = b.y + b.v * (t - b.born), from = Math.max(0, Math.ceil(y)), to = Math.min(19, Math.floor(y + b.h - 1)), name = [b.x, b.w, from, to, spare].join();
+    if (known.has(name)) return known.get(name);
+    const bits = (1 << b.w) - 1 << b.x, hit = (i, r) => (spare && r >= high ? widest[i] : bodies[i][r]) & bits, out = new Uint8Array(PLACES);
+    for (let i = 0; i < PLACES; i++) for (let r = from; r <= to; r++) if (hit(i, r)) for (let k = Math.max(0, i - spare); k <= Math.min(PLACES - 1, i + spare); k++) out[k] = 1;
+    known.set(name, out);
+    return out;
+  };
+  const pace = MOVE * STEP * FINE; // quarters of an LED per step
+  const escape = (list, from, spare = 0) => { // the places at the time `from` from which there is a way past all of the list. spare: quarters of an LED that stay free beside the widest part of the body
+    const steps = Math.ceil((Math.max(...list.map(b => b.born + (20 - b.y) / b.v)) - from) / STEP); let free = new Uint8Array(PLACES).fill(1), owed = 0;
+    for (let n = steps; n >= 0; n--) {
+      const t = from + n * STEP;
+      owed += pace; const far = Math.floor(owed); owed -= far;
+      const next = new Uint8Array(PLACES), shut = list.map(b => blocked(b, t, spare));
+      for (let i = 0; i < PLACES; i++) { let ok = 0; for (let k = Math.max(0, i - far); k <= Math.min(PLACES - 1, i + far); k++) ok |= free[k]; next[i] = ok && !shut.some(s => s[i]) ? 1 : 0; }
+      free = next;
+    }
+    return free;
+  };
+  const minutes = +process.argv[2] || 12; let launched = 0, unfair = 0, narrow = 99; const t0 = performance.now(), quickest = [];
+  for (let n = 0; n < minutes; n++) { // every minute at another level, somebody who wanders about and is never hit, so that blocks come wherever they are
+    chance = n * 7919 + 11; const game = empty(0), born = []; let clock = 0; game.set('next', 0); game.set('time', n % 6 * 60);
+    for (let i = 0; i < 1800; i++, clock += DT) {
+      const before = new Set(game.now.blocks); show(game, 0.5 * Math.sin(clock * (0.7 + n % 5 / 3) + n)); game.set('safe', 9); game.frame(clock, DT); game.now.blocks.forEach(b => { b.done = false; });
+      const fresh = game.now.blocks.filter(b => !before.has(b)); if (!fresh.length) continue;
+      const old = born.filter(b => b.y + b.v * (clock - b.born) < 19.5), more = fresh.map(b => ({ x: b.x, w: b.w, h: b.h, v: b.v, y: b.y, born: clock })); born.push(...more); launched += more.length;
+      const was = old.length ? escape(old, clock - DT + REACT, 2) : new Uint8Array(PLACES).fill(1), is = escape([...old, ...more], clock - DT + REACT); // the game decided before this step
+      if (was.some((ok, k) => ok && !is[k])) { unfair++; } narrow = Math.min(narrow, is.reduce((s, v) => s + v, 0) / FINE); quickest.push(more[0].v);
+    }
+  }
+  check('always a way out, without a punch', !unfair && launched > minutes * 30, `${launched} blocks in ${minutes} minutes up to ${Math.max(...quickest).toFixed(1)} LEDs per second, from every place with a way out that has half an LED to spare, with ${REACT} s to react and ${MOVE} LEDs per second. At least ${narrow.toFixed(1)} of ${WAY} LEDs were safe. ${unfair} times not, ${Math.round(performance.now() - t0)} ms`);
+
+  // somebody who only steps aside, as late and as slowly as that
+  const games = []; for (let n = 1; n <= 6; n++) {
+    chance = n * 104729; const game = make(), seen = []; let x = 0, clock = 0; run(game, 0.2, 0); game.key();
+    for (; clock < 120 && game.now.phase === 'play'; clock += DT) {
+      for (const b of game.now.blocks) if (!seen.some(s => s.b === b)) seen.push({ b, at: clock - DT });
+      const told = seen.filter(s => clock - s.at >= REACT && game.now.blocks.includes(s.b) && !s.b.done).map(s => ({ ...s.b, born: clock })), reach = MOVE * DT / WAY;
+      if (told.length) { // the nearest place to go to and stand, now or a little later, without meeting anything known
+        const here = (x + 0.5) * WAY * FINE, fast = MOVE * FINE, last = Math.max(...told.map(b => (20 - b.y) / b.v)), plans = [];
+        for (let goal = 0; goal < PLACES; goal += 2) for (let wait = 0; wait < 1.3; wait += 0.2) plans.push([Math.abs(goal - here) + wait * fast * 0.6, goal, wait]);
+        const free = (goal, wait) => { for (let t = 0; t < last; t += DT) { const p = Math.round(here + Math.max(-Math.max(0, t - wait) * fast, Math.min(Math.max(0, t - wait) * fast, goal - here))); if (told.some(b => blocked(b, clock + t, 1)[p])) return false; } return true; };
+        const plan = told.some(b => blocked(b, clock, 1)[Math.round(here)]) || !free(here, 0) ? plans.sort((a, b) => a[0] - b[0]).find(q => free(q[1], q[2])) : null;
+        if (plan && plan[2] < 0.1) x += Math.max(-reach, Math.min(reach, (plan[1] - here) / FINE / WAY));
+      }
+      show(game, x, STILL, 0.001); game.frame(clock, DT); // the delay is in REACT already
+    }
+    games.push(`${Math.round(clock)} s with ${game.now.lives} lives`);
+  }
+  check('somebody who only steps aside can go on for two minutes', games.every(g => /^120 s with [23]/.test(g)), games.join(', '));
+}
+
+// 9. What the eyes get
+{
+  const game = empty(0), hearts = () => [0, 1, 2].map(i => { let n = 0; for (let y = 0; y < 4; y++) for (let x = 0; x < 6; x++) if (game.light[(2 + i * 6 + x + y * 20) * 3 + 2] > 0.8) n++; return n; }).map(n => n > 10).filter(Boolean).length, seen = [hearts()];
+  for (let n = 0; n < 2; n++) { drop(game, 8, 2); run(game, 1.5, 0); seen.push(hearts()); run(game, 2.5, 0); }
+  check('the lives are hearts at the top of the front', String(seen) === '3,2,1', `rows 0 to 3, ${seen.join(', ')}`);
+  let red = 0; const early = empty(0); early.set('next', 0); run(early, 0.1, 0); const b = early.now.blocks[0]; for (let x = b.x; x < b.x + b.w; x++) if (early.light[(x + 19 * 20 + 4 * 400) * 3] > 0.3) red++;
+  check('the line on the floor is there before the block', b.y + b.h < 0 && red === b.w);
+
+  // A flash is a change of a tenth of the full brightness and back. More than three per second on a quarter of the picture could cause a seizure (WCAG 2.3.1).
+  const LINEAR = 2.2, BRIGHT = 0.8, worst = { share: 0 }, times = []; // as in engine.js
+  for (let n = 1; n <= 4; n++) {
+    chance = n * 31337; const g = make(), low = new Float32Array(400).fill(9), high = new Float32Array(400).fill(-9), way = new Int8Array(400), turns = Array.from({ length: 400 }, () => []);
+    if (n > 1) { run(g, 0.2, 0); g.key(); g.set('time', n * 40); }
+    for (let t = 0; t < 40; t += DT) {
+      const wild = Math.sin(t * 9) * 1.5 + 1.5, t1 = performance.now(); // hands that go up and down as fast as they can, and nobody who dodges
+      if (n > 1) show(g, 0.4 * Math.sin(t * n), build({ elbowL: [-Math.sin(wild), Math.cos(wild), 0], elbowR: [Math.sin(wild), Math.cos(wild), 0] })); if (n > 2 && g.now.phase === 'over') g.key();
+      g.frame(t, DT); times.push(performance.now() - t1);
+      for (let i = 0; i < 400; i++) {
+        let shine = 0; for (let z = 0; z < 20; z++) { const o = (i + z * 400) * 3; shine += 0.2126 * (BRIGHT * g.light[o]) ** LINEAR + 0.7152 * (BRIGHT * g.light[o + 1]) ** LINEAR + 0.0722 * (BRIGHT * g.light[o + 2]) ** LINEAR; }
+        shine = Math.min(1, shine); low[i] = Math.min(low[i], shine); high[i] = Math.max(high[i], shine);
+        if (way[i] >= 0 && high[i] - shine >= 0.1) { way[i] = -1; low[i] = shine; turns[i].push(t); } else if (way[i] <= 0 && shine - low[i] >= 0.1) { way[i] = 1; high[i] = shine; turns[i].push(t); }
+        while (turns[i][0] < t - 1) turns[i].shift();
+      }
+      worst.share = Math.max(worst.share, turns.filter(list => list.length > 6).length / 400);
+    }
+  }
+  check('no flicker', worst.share < 0.1, `at most ${(worst.share * 100).toFixed(1)} % of the front flash more than three times in a second, 25 % would be too much`);
+  times.sort((a, b) => a - b); check('fast enough for 30 pictures per second', times[times.length * 0.99 | 0] < 20, `${times[times.length >> 1].toFixed(2)} ms in the middle, 99 of 100 below ${times[times.length * 0.99 | 0].toFixed(1)} ms`);
+
+  // colours as people see them who have no red, no green or no blue cones (Machado, Oliveira and Fernandes 2009), distance in CIELAB, as in tests/rocks.mjs
+  const EYES = { 'all cones': [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 'no red': [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+    'no green': [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]], 'no blue': [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]] };
+  const { BLOCK, HAND, LIFE, TINT } = game, found = [];
+  for (const [name, m] of Object.entries(EYES)) {
+    const lab = c => { const [r, g, b] = m.map(row => Math.min(1, Math.max(0, row.reduce((sum, v, i) => sum + v * c[i] ** LINEAR, 0)))), f = v => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116), [x, y, z] = [(0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505, 0.2126 * r + 0.7152 * g + 0.0722 * b, (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089].map(f); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
+    const apart = (a, b) => Math.round(dist(...lab(a), ...lab(b)));
+    found.push([name, apart(BLOCK, HAND), apart(BLOCK, LIFE), Math.min(...Object.values(TINT).map(c => apart(BLOCK, c))), apart(HAND, LIFE), Math.min(apart(HAND, TINT.head), apart(HAND, TINT.body), apart(HAND, TINT.leg)), Math.round(lab(HAND)[0] - lab(BLOCK)[0])]);
+  }
+  check('colour blind people can tell blocks, hands, lives and the body apart', found.every(([, ...all]) => Math.min(...all) > 15), `${found.map(([name, ...all]) => `${name} ${all.join(' ')}`).join(', ')} (block to hand, block to life, block to body, hand to life, hand to body, and how much lighter a hand is than a block; 2 is just visible)`);
+}
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

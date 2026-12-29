@@ -140,6 +140,7 @@ function choose(restart) {
   document.body.classList.toggle('pong', p.id === 'pong');
   document.body.classList.toggle('both', pong.local);
   document.body.classList.toggle('flight', p.id === 'rocks');
+  document.body.classList.toggle('dodge', p.id === 'dodge');
   said = '';
   setPause(false);
   showOptions(p, code);
@@ -148,7 +149,7 @@ function choose(restart) {
   store.set('settings', settings);
   running = true;
   lastFrame = performance.now();
-  camera.show(p.id === 'camera');
+  camera.show(['camera', 'dodge'].includes(p.id) ? p.id : '');
   if (p.id === 'model') { if (vol) engine.postMessage({ type: 'model', vol }); else openSample('heart'); }
   else if (p.id === 'camera') engine.postMessage({ type: 'camera' });
   else if (p.id === 'draw') engine.postMessage({ type: 'draw' });
@@ -165,6 +166,7 @@ function showPad() {
   $('pad').hidden = !pad || pong.local; // two on one device have half of the picture each instead
   $('pour').hidden = !pours;
   $('boost').hidden = $('laser').hidden = current().id !== 'rocks';
+  $('again').hidden = current().id !== 'dodge';
   document.body.classList.toggle('game', pad);
 }
 let game = false, paused = false, said = '', scriptError = '';
@@ -177,6 +179,7 @@ let game = false, paused = false, said = '', scriptError = '';
 // Player 2 counts only while two people play on this device. Games without paddles ignore positions, games without release only see the press.
 function input(player, what, down = true) {
   if (!game || (player !== 1 && !pong.local) || (EXTRA.includes(what) && current().id !== 'rocks')) return;
+  if (what === 'start' && (current().id !== 'dodge' || (down && camera.go()))) return; // the first press turns the camera on
   board.touch();
   if (typeof what === 'object') engine.postMessage({ type: 'aim', player, x: what.x, y: what.y });
   else if (what !== 'pause') engine.postMessage({ type: down ? 'key' : 'release', player, name: what }); // the engine drops a key during a pause
@@ -193,7 +196,7 @@ function letGo(key) {
 }
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
 const EXTRA = ['boost', 'laser'];
-const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || KEYS[e.key?.toLowerCase()]);
+const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || (current().id === 'dodge' && e.key === ' ' && 'start') || KEYS[e.key?.toLowerCase()]);
 const ownsSpace = e => sandbox.ownsSpace(e.target) || e.target.dataset.id === settings.pattern; // on the tile of the running game it would only start again
 function setPause(on) {
   paused = on;
@@ -264,7 +267,11 @@ for (const b of document.querySelectorAll('[data-sample]')) b.onclick = () => op
 const camera = createCamera($, store, {
   settings: () => ({ size: settings.size, reach: settings.reach }),
   say: text => { said = text; $('say').textContent = text; },
-  show: (relief, glide) => engine.postMessage({ type: 'relief', relief, glide }),
+  show: (relief, glide) => {
+    if (current().id !== 'dodge') return engine.postMessage({ type: 'relief', relief, glide });
+    if (relief) board.touch(); // who moves in front of the camera is there
+    engine.postMessage({ type: 'hear', data: { figure: relief, glide } });
+  },
 });
 
 // turning the model, in steps of 5 degrees around the axes of the box

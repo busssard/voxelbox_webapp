@@ -11,10 +11,12 @@ const REFUSED = {
   NotReadableError: 'The camera does not start. Perhaps another program is using it.',
 };
 
-export function createCamera($, store, { settings, say, show }) {
+export function createCamera($, store, { settings, say: tell, show }) {
   const video = $('mirror'), map = $('depthMap').getContext('2d');
   let mode = MODES[store.get('cameraMode', 'face')] ?? MODES.face;
   let stream = null, worker = null, ready = false, busy = false, fresh = false, seen = 0, last = 0, pace = 0, back = false, wanted = { facingMode: 'user' }, run = 0;
+  let lock = null, tile = '', told = null; // the preset that uses the camera now, and what was said last
+  const say = text => { if (text !== told) tell(told = text); }; // only news, so that a game can say something in between
   const times = window.cameraTimes = {}; // milliseconds per step, a running average. Type cameraTimes in the browser's console to see them
   const info = (text, bad = false) => { $('cameraInfo').textContent = text; $('cameraInfo').classList.toggle('bad', bad); };
   const counts = {}, note = (name, ms) => { counts[name] = (counts[name] ?? 0) + 1; times[name] = (times[name] ?? 0) + (ms - (times[name] ?? 0)) * Math.max(0.05, 1 / counts[name]); };
@@ -40,6 +42,7 @@ export function createCamera($, store, { settings, say, show }) {
     $('pictures').hidden = false;
     video.play().catch(() => {}); // stopped before it began
     $('view').scrollIntoView({ block: 'start', behavior: 'smooth' }); // on phones the button is far below the box
+    navigator.wakeLock?.request('screen').then(l => { if (mine === run) lock = l; else l.release(); }, () => {}); // or a phone goes dark, because nobody touches it
     nextPicture();
     info('');
     if (!worker) think();
@@ -82,11 +85,13 @@ export function createCamera($, store, { settings, say, show }) {
     $('cameraFlip').hidden = true;
     info(problem || mode.size, Boolean(problem));
     say(problem);
-    show(null);
+    show(null, 0); // 0: the camera is off
   }
   function halt() {
     stream?.getTracks().forEach(t => { t.onended = null; t.stop(); });
     stream = video.srcObject = null;
+    lock?.release();
+    lock = null;
     $('pictures').hidden = true;
   }
 
@@ -128,7 +133,8 @@ export function createCamera($, store, { settings, say, show }) {
     }
   }
 
-  $('cameraGo').onclick = () => ($('cameraGo').textContent === 'Stop camera' ? stop() : start());
+  const on = () => $('cameraGo').textContent === 'Stop camera';
+  $('cameraGo').onclick = () => (on() ? stop() : start());
   $('cameraFlip').onclick = async () => { // phones know front and back, a computer only has a list
     const now = stream?.getVideoTracks()[0]?.getSettings() ?? {}, list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
     const next = list[(list.findIndex(d => d.deviceId === now.deviceId) + 1) % list.length];
@@ -151,7 +157,16 @@ export function createCamera($, store, { settings, say, show }) {
     box('#b3343c', [7, 15, 6, 1]);
   }
   return {
-    show(on) { $('cameraBox').hidden = !on; $('reachRow').hidden = !on || mode !== MODES.near; if (on) { if (!stream) say(mode.hello); } else if (stream || worker) stop(); else run++; },
+    show(to) { // the preset that uses the camera, or nothing. Any other one than before turns it off
+      const same = to === tile;
+      tile = to; told = null;
+      if (!same) { if (on()) stop(); else run++; }
+      if (to) mode = to === 'dodge' ? MODES.body : MODES[store.get('cameraMode', 'face')] ?? MODES.face; // the game needs the body
+      showMode();
+      $('cameraBox').hidden = !to; $('cameraMode').hidden = to === 'dodge'; $('reachRow').hidden = to !== 'camera' || mode !== MODES.near;
+      if (!on()) { info(mode.size); if (to === 'camera') say(mode.hello); }
+    },
+    go() { if (on()) return false; start(); return true; },
     note,
   };
 }
