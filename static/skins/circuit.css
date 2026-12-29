@@ -34,7 +34,7 @@
   #patterns canvas { background-color: var(--chip); }
 
   /* chosen: a chip with pins above and below */
-  #patterns button { border: 0 solid transparent; border-width: 5px 1.5px; padding: 4px 6px; }
+  #patterns button { border: 0 solid transparent; border-width: 5px 1.5px; padding: 1px 6px; }
   #patterns button[aria-checked=true] { color: #fff; box-shadow: none; background: linear-gradient(var(--chip) 0 0) padding-box, repeating-linear-gradient(90deg, transparent 0 6px, #a9adb0 6px 11px) 0 0 / 100% 100% border-box; }
   #patterns button:hover:not([aria-checked=true]) { background: var(--box-over) padding-box; }
   #patterns [data-id=model] canvas { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 52 52' fill='none' stroke='%23dcae48' stroke-width='2'%3E%3Cpath d='M26 9l15 8.5v17L26 43l-15-8.5v-17zM11 17.5L26 26l15-8.5M26 26v17'/%3E%3Cg fill='%231f2123'%3E%3Ccircle cx='26' cy='9' r='3'/%3E%3Ccircle cx='41' cy='17.5' r='3'/%3E%3Ccircle cx='41' cy='34.5' r='3'/%3E%3Ccircle cx='26' cy='43' r='3'/%3E%3Ccircle cx='11' cy='34.5' r='3'/%3E%3Ccircle cx='11' cy='17.5' r='3'/%3E%3Ccircle cx='26' cy='26' r='3'/%3E%3C/g%3E%3C/svg%3E"); }

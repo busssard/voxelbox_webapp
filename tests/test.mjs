@@ -22,7 +22,13 @@ globalThis.OffscreenCanvas = class { // node cannot draw: every sign is a solid 
 };
 await import(dir + '/engine.js');
 const tell = m => globalThis.onmessage({ data: m });
-const { PATTERNS } = await import(dir + '/patterns.js');
+const { PATTERNS, GROUPS, TILES, groupOf } = await import(dir + '/patterns.js');
+{
+  const without = PATTERNS.filter(p => !GROUPS.includes(p.group)).map(p => `add to "${p.id}" in static/patterns.js: group: '${groupOf(p)}'`);
+  check('every preset names its group', !without.length, without.length ? `${without.join(', ')}. The groups are ${GROUPS.join(', ')}` : GROUPS.join(', '));
+  check('a preset without a group, or with a misspelled one, still gets a place', groupOf({}) === 'Geometry' && groupOf({ group: 'games' }) === 'Geometry' && groupOf({ game: true }) === 'Games');
+  check('the tiles stand in the order of the list, so "the next one" is the next tile', TILES.flatMap(([, list]) => list).map(p => p.id).join() === PATTERNS.map(p => p.id).join() && TILES.map(([name]) => name).join() === GROUPS.filter(g => PATTERNS.some(p => groupOf(p) === g)).join());
+}
 const { parseModel, voxelise, V } = await import(dir + '/mesh.js');
 const { makeModel } = await import(dir + '/model.js');
 const frames = async n => { inbox.length = 0; while (inbox.filter(m => m.type === 'frame').length < n) await new Promise(r => setTimeout(r, 5)); return inbox.filter(m => m.type === 'frame'); };

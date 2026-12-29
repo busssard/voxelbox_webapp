@@ -1,6 +1,6 @@
 // node tests/midi.mjs. Checks the MIDI part without a device: messages, default layouts, assigning, places, limits per picture, players.
 import { createReader, createDesk, layoutOf, actions } from '../static/midi.js';
-import { PATTERNS } from '../static/patterns.js';
+import { PATTERNS, TILES } from '../static/patterns.js';
 
 let failed = 0;
 const same = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : `\n  got  ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`); if (!ok) failed++; };
@@ -44,6 +44,7 @@ const keys = (player, name) => [['input', player, name, true], ['input', player,
   same('Cycle pauses once per press', press(46), [['input', 1, 'pause']]);
   same('S 1 and S 2 show the first two patterns', [press(32), press(33)], [[['show', PATTERNS[0].id]], [['show', PATTERNS[1].id]]]);
   same('Track goes back and forth', [press(58), press(59)], [[['step', -1]], [['step', 1]]]);
+  same('the buttons follow the order of the page', [...Array(8).keys()].map(i => press(32 + i)[0][1]), TILES.flatMap(([, list]) => list).slice(0, 8).map(p => p.id));
   same('every pattern has a button', PATTERNS.filter(p => !desk.controls(desk.devices[0])['show ' + p.id]).map(p => p.id), []);
   same('knob 1 and fader 1 place the paddle, up is the top', did(() => { send(0xb0, 16, 127); send(0xb0, 0, 127); desk.frame(); }), [['input', 1, { x: 1, y: 0 }]]);
   same('knob 8 and fader 8 are player 2', did(() => { send(0xb0, 23, 0); send(0xb0, 7, 0); desk.frame(); }), [['input', 2, { x: 0, y: 1 }]]);

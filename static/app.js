@@ -1,4 +1,4 @@
-import { PATTERNS } from './patterns.js';
+import { PATTERNS, TILES } from './patterns.js';
 import { createView } from './view.js';
 import { createBoard } from './board.js';
 import { ownPlace } from './online.js';
@@ -100,16 +100,27 @@ function reveal() { // the sliders of a pattern are below the list. If the sideb
   const side = $('options').closest('aside'), box = $('options').parentElement.getBoundingClientRect(), frame = side.getBoundingClientRect();
   if (box.bottom > frame.bottom) side.scrollTop += Math.min(box.bottom - frame.bottom + 20, box.top - frame.top);
 }
-for (const p of PATTERNS) {
-  const b = document.createElement('button');
-  b.dataset.id = p.id;
-  b.setAttribute('role', 'radio');
-  const c = document.createElement('canvas');
-  c.width = c.height = 20;
-  b.append(c, p.name);
-  b.onclick = () => { settings.pattern = p.id; choose(true); reveal(); };
-  $('patterns').append(b);
+const tiles = new Map(); // the button of each preset
+for (const [name, list] of TILES) {
+  const group = document.createElement('div'), title = document.createElement('h2');
+  title.textContent = name;
+  title.id = 'group' + name;
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-labelledby', title.id);
+  group.append(title, ...list.map(p => {
+    const b = document.createElement('button');
+    b.dataset.id = p.id;
+    b.setAttribute('role', 'radio');
+    const c = document.createElement('canvas');
+    c.width = c.height = 20;
+    b.append(c, p.name);
+    b.onclick = () => { settings.pattern = p.id; choose(true); reveal(); };
+    tiles.set(p.id, b);
+    return b;
+  }));
+  $('patterns').append(group);
 }
+const mark = id => { for (const [own, b] of tiles) b.setAttribute('aria-checked', own === id); };
 const forLife = p => p.id === 'life' && optionsOf(p).start === 'mine' && codeOf(p).includes("'mine'"); // the visitor draws the first cells
 function stand(p) { // the camera
   const place = forLife(p) ? PATTERNS.find(o => o.id === 'draw').view : p.view;
@@ -121,7 +132,7 @@ function choose(restart) {
   pong.sync(p.id === 'pong');
   stand(p);
   const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
-  for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
+  mark(p.id);
   clearTimeout(typing);
   editor.set(code, p.lang ?? 'js');
   if (restart) codeStatus({ fault: null, slow: false, said: '' }); else if (p.lang) codeStatus({ said: '' });
@@ -261,7 +272,7 @@ async function openFile(file) {
   if (!file) return;
   settings.pattern = 'model';
   loadModel(file.name, await file.arrayBuffer());
-  for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === 'model');
+  mark('model');
   $('modelBox').hidden = false;
 }
 async function openSample(name) { loadModel(name + '.stl', await (await fetch(`samples/${name}.stl`)).arrayBuffer()); }
@@ -454,13 +465,13 @@ for (const key of ['speed', 'brightness', 'colour', 'size', 'spin', 'look', 'pai
 // MIDI controllers: loaded for people who open the panel or have connected one before
 let midi = null, midiComing;
 function loadMidi() {
-  const pick = at => { if (!pong.original) $('patterns').children[at]?.click(); }; // nobody ends a game of two by accident
+  const pick = id => { if (!pong.original) tiles.get(id)?.click(); }; // nobody ends a game of two by accident
   midiComing ??= import('./midi.js').then(m => {
     const takeIt = (...keys) => { // no fader changes the speed of a game
       if (current().game) { $('speed').value = settings.speed; keys = keys.filter(k => k !== 'speed'); }
       if (keys.length) take(...keys);
     };
-    midi = m.createMidi($, store, { presets: PATTERNS, take: takeIt, show: id => pick(PATTERNS.findIndex(p => p.id === id)), step: by => pick((PATTERNS.indexOf(current()) + by + PATTERNS.length) % PATTERNS.length),
+    midi = m.createMidi($, store, { presets: PATTERNS, take: takeIt, show: pick, step: by => pick(PATTERNS.at((PATTERNS.indexOf(current()) + by) % PATTERNS.length).id),
       input: (player, what, down) => input(pong.local ? player : 1, what, down), // alone, both halves of a controller are yours
       turn: (axis, degrees) => ({ turn: sideways, tilt: forwards, roll: d => turnModel([0, 0, 1], -d) })[axis](degrees) });
   });

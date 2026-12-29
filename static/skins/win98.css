@@ -63,8 +63,10 @@
   aside { border: 0; padding: 12px 12px 12px 8px; gap: 14px; }
   h1 img { filter: brightness(0) invert(1) drop-shadow(2px 2px 0 #004848); }
   #skinRow { color: #fff; margin: -4px 0 0; }
-  #patterns { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; }
-  #patterns button { flex-direction: column; gap: 5px; padding: 5px 2px; text-align: center; color: #fff; }
+  #patterns { gap: 6px; }
+  #patterns [role=group] { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 0 4px; }
+  #patterns h2 { width: auto; padding: 0 4px; border-bottom: 1px solid #fff; background: none; color: #fff; font-size: 16px; }
+  #patterns button { flex-direction: column; gap: 4px; padding: 4px 2px; text-align: center; color: #fff; }
   #patterns button:hover:not([aria-checked=true]) { background: none; }
   #patterns button[aria-checked=true] { background: #000080; border: 1.5px dotted #ff0; box-shadow: none; }
   #patterns canvas { width: 40px; height: 40px; border-radius: 0; background-color: #000; box-shadow: 0 0 0 1px #000, 1px 1px 0 1px #fff; }
