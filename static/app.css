@@ -138,7 +138,7 @@ input[type=checkbox]:checked { border-color: var(--pink); background: url("data:
 }
 #cameraInfo, #micInfo { font-weight: 600; }
 #cameraInfo:empty, #micInfo:empty { display: none; }
-#cameraInfo.bad, #micInfo.bad { color: var(--stop); }
+#cameraInfo.bad, #micInfo.bad, #motionInfo.bad { color: var(--stop); }
 .camera .file, body:not(.camera) .film { display: none; }
 #say { position: absolute; left: 20px; right: 20px; bottom: 14px; text-align: center; font-size: 19px; font-weight: 600; pointer-events: none; text-shadow: 0 1px 6px var(--hall); text-wrap: balance; }
 .pong #labels span, .flight #labels span, .dodge #labels span { display: none; }
