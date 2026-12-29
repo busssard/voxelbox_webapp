@@ -256,7 +256,7 @@ body.coding #patterns [role=group] { grid-template-columns: repeat(auto-fill, mi
 .dodge #pad [data-key]:not([id]) { display: none; }
 .dodge #pad:not([hidden]) ~ #say { right: calc(4 * var(--key) + 46px); font-size: clamp(22px, 2.6vw, 44px); line-height: 1.15; }
 .dodge #pictures { bottom: calc(var(--row) + 8px); }
-#pad button[data-key]:active, .paused #pad #pause[data-key] { background: var(--truss); color: #241d00; }
+.game #pad button.down[data-key], .paused #pad #pause[data-key] { background: var(--truss); color: #241d00; }
 /* two players on one device: each has half of the picture, next to each other or, in portrait format, opposite each other */
 .both { --row: 0px; }
 .both .stage { container-type: size; }

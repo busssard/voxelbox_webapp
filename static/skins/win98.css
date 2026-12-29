@@ -41,7 +41,7 @@
   .quiet, select, #send, #duelGo:not(.quiet), #pad button, #handle, #queue { border: 0; box-shadow: var(--out); }
   .quiet, #send, #duelGo:not(.quiet) { padding: 7px 14px; background: #c0c0c0; color: #000; }
   #send, #duelGo:not(.quiet) { font-size: 16px; }
-  .quiet:active, #send:not(:disabled):active, #send.live, #duelGo:active, #pad button:active, #handle:active { box-shadow: var(--in); }
+  .quiet:active, #send:not(:disabled):active, #send.live, #duelGo:active, #pad button.down, #handle:active { box-shadow: var(--in); }
   #send:not(:disabled):hover, #duelGo:not(.quiet):hover { filter: none; }
   #send:disabled { color: #4a4a4a; text-shadow: 1px 1px #fff; }
   #palette button { color: var(--text); }
@@ -165,7 +165,8 @@
     main > .bar { background: #c0c0c0; }
     #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     aside { padding: 8px 8px 20px; }
-    aside > details:not(#privacy) > summary { padding: 11px 6px; }
+    aside > details:not(#privacy) > summary { padding: 12px 6px; }
+    #patterns summary { padding-block: 13px; }
     .send > div { padding: 2px 8px; }
     #toApplets { padding: 0; }
     #toApplets svg { fill: #000080; }
