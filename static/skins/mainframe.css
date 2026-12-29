@@ -166,6 +166,11 @@
     .drawing #queue { max-width: calc(100% - 152px); }
     #fkeys #oia { justify-content: space-between; padding: 0 18px; border-top: 1px solid var(--line); color: var(--blue); }
   }
+  @media (pointer: coarse) { /* tablets: rows for a finger, and no line for keys that are not there */
+    #patterns summary { height: 44px; }
+    #fkeys > div:not(#oia) { display: none; }
+    @media (min-width: 821px) and (min-height: 521px) { body { grid-template-rows: 27px minmax(0, 1fr) 27px; } #fkeys { grid-template-rows: 26px; } #fkeys #oia { border-top: 0; } }
+  }
   @media (max-width: 820px) { aside { border: 0; } #turn, #turn[data-kind] { padding: 22px 36px; } }
   @media (max-width: 600px), (max-height: 520px) and (orientation: landscape) { /* phones, on top of phone.css */
     aside { border: 0; padding: 10px 12px 20px; gap: 16px; }

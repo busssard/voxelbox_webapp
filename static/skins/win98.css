@@ -152,6 +152,11 @@
     .drawing main > .bar.send { grid-column: 1 / 4; }
     .drawing aside { grid-column: 3; }
   }
+  @media (pointer: coarse) { /* tablets */
+    aside > details:not(#privacy) > summary { padding: 12px 6px; }
+    #patterns summary { padding-block: 13px; }
+    #send { min-height: 44px; }
+  }
   @media (max-width: 820px) {
     :is(.coding, .drawing) main::before { display: none; }
     :is(.coding, .drawing) .stage { margin: 0; }

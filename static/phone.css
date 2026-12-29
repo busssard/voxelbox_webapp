@@ -1,4 +1,4 @@
-/* Phones, upright and held sideways. Computers and tablets read nothing of this file.
+/* Phones, upright and held sideways. Computers read nothing of this file, tablets only the last part.
    From top to bottom: the picture, the controls of the tile that runs, all tiles, and what is rarely needed. The page scrolls as a whole,
    but the picture stays at the top (sideways: on the left), and a bar for the thumb at the bottom with "Send to the box" and "All applets", the short way to the tiles.
    A game takes the whole screen, only the next thing below it looks out a little, to show that there is more. */
@@ -31,22 +31,7 @@
   #patterns [role=group], body.coding #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px 4px; }
   #patterns button { flex-direction: column; gap: 4px; padding: 6px 1px 4px; text-align: center; font-size: 13px; }
   #skinRow, #foot { margin: 0; }
-  #foot a { min-width: 44px; padding-block: 11px; text-align: right; }
-  #skin, #playerName { min-height: 44px; }
-  #codeTools a { padding-block: 11px; }
-
-  /* large enough for a finger, 44 px */
-  .settings { gap: 6px; }
-  .settings label { min-height: 44px; }
-  aside select, aside .quiet, .tools .quiet, .choices button, .stage > .quiet { min-height: 44px; }
-  .settings input[type=range] { height: 44px; margin: -8px 0 0; }
-  input[type=color] { height: 44px; }
-  aside summary, #patterns summary { padding-block: 11px; }
-  aside > details:not([open]) { margin-block: -8px; }
-  .samples button, #boardOff, #boardOn, #midiOff { min-width: 44px; min-height: 44px; }
-  #palette button { min-height: 44px; }
-  #palette .secret { width: 36px; }
-  #brush button { width: 44px; height: 44px; }
+  #playerName { min-height: 44px; }
 
   /* on the picture */
   .stage:has(#say:not(:empty)) #labels span { display: none; } /* the picture is small, words and the names of the axes would lie on each other */
@@ -148,4 +133,25 @@
   .drawing #padRoom { flex: none; min-height: 0; height: min(50vw - 20px, 100svh - 54px); }
   .drawing.inspace #padRoom { height: min(50vw - 20px, 100svh - 98px); }
   .drawing aside { grid-area: 3 / 1 / 4 / 3; padding-bottom: 20px; }
+}
+
+/* large enough for a finger, 44 px: phones, and tablets, which have the layout of a computer */
+@media (max-width: 600px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) {
+  .settings { gap: 6px; }
+  .settings label { min-height: 44px; }
+  aside select, aside .quiet, .tools .quiet, .choices button, .stage > .quiet { min-height: 44px; }
+  .settings input[type=range] { height: 44px; margin: -8px 0 0; }
+  input[type=color] { height: 44px; }
+  aside summary, #patterns summary { padding-block: 11px; }
+  aside > details:not([open]) { margin-block: -8px; }
+  .samples button, #boardOff, #boardOn, #midiOff { min-width: 44px; min-height: 44px; }
+  #palette button { min-height: 44px; }
+  #palette .secret { width: 36px; }
+  #brush button { width: 44px; height: 44px; }
+  #skin, #stopAfter, #example { min-height: 44px; }
+  #foot a { min-width: 44px; padding-block: 11px; text-align: right; }
+  #codeTools a { padding-block: 11px; }
+}
+@media (pointer: coarse) and (min-width: 601px) and (min-height: 521px) {
+  #full { top: 68px; width: 44px; height: 44px; } /* below "Front view", which is higher here too */
 }
