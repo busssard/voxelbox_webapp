@@ -33,14 +33,14 @@ All other tiles show their code as well. Changing one of them is a good way to l
 3. Add your animation to the list in `static/patterns.js`:
 
    ```js
-   { id: 'lift', name: 'Lift', code: `// A floor of light that goes up and down.
+   { id: 'lift', name: 'Lift', group: 'Geometry', code: `// A floor of light that goes up and down.
    function voxel(x, y, z, t) {
      const floor = 9.5 + 9 * Math.sin(t);
      if (Math.abs(y - floor) < 1) return hsv(x / 20 + t / 10, 1, 1);
    }` },
    ```
 
-   The tile with its small picture appears by itself. Sliders, lists, text fields, colours, keys and scores are possible too, see [docs/presets.md](docs/presets.md).
+   `group` is the heading its tile stands under: `Games`, `Interactive`, `Geometry`, `Text` or `Dev`. The tile with its small picture appears by itself. Sliders, lists, text fields, colours, keys and scores are possible too, see [docs/presets.md](docs/presets.md).
 4. Run the main test, it checks that every animation works and is fast enough: `node tests/test.mjs` (Node 22 or newer).
 5. Commit, push, and open a **pull request**. A sentence about what it shows is enough, a picture is even better.
 

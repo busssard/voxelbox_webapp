@@ -18,302 +18,11 @@ import { BATHTUB } from './bathtub.js';
 // person makes the figure of the camera from the directions of its limbs, see pose.js: build(directions), stand(joints, scale, x), fill(joints, scale, put).
 // touch({ from, to, on, tap }) is optional and gets a finger or the mouse on the box: where its line of sight goes in and out, see touch.js. act: 'Food' gives the preset a big key with this name, it sends key('space').
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
+// group is the heading above its tile, one of GROUPS. The page shows the groups in this order, and the tiles of a group in the order of this list.
+export const GROUPS = ['Games', 'Interactive', 'Geometry', 'Text', 'Dev'];
+export const groupOf = p => (GROUPS.includes(p.group) ? p.group : p.game ? 'Games' : 'Geometry'); // a forgotten group must not hide a tile
 export const PATTERNS = [
-  { id: 'model', name: '3D model or scan' },
-  { id: 'camera', name: 'Camera' },
-  { id: 'mic', name: 'Microphone', view: { yaw: 0.42, pitch: 0.27, dist: 45 }, options: [ // the code is in sound.js
-    { id: 'look', type: 'choice', label: 'Show it as', choices: [['wave', 'Waveform'], ['bands', 'Spectrum'], ['tube', 'Tube']], default: 'wave' },
-    { id: 'paint', type: 'choice', label: 'Colours', choices: [['loud', 'By loudness'], ['pitch', 'By pitch'], ['one', 'One colour']], default: 'loud' },
-    { id: 'more', type: 'slider', label: 'Sensitivity', min: 25, max: 400, step: 25, unit: '%', names: { 100: 'automatic' }, default: 100 },
-  ] },
-  { id: 'draw', name: 'Draw', view: { yaw: 0.32, pitch: 0.16, dist: 37 } },
-  { id: 'sphere', name: 'Pulsing sphere', code: `// The radius swings between 2.5 and 9.5 LEDs.
-function voxel(x, y, z, t) {
-  const d = dist(x, y, z, 9.5, 9.5, 9.5);
-  const r = 6 - 3.5 * Math.cos(t * 2.1);
-  return hsv(t / 15 + d / 40, 1, r - d + 0.5);
-}` },
-  { id: 'tesseract', name: 'Tesseract', code: `// A cube in four dimensions: 16 corners and 32 edges, turning in two planes at once.
-// The colour fades from blue to red to green and back, the inner cube a little behind.
-const XW = 40, YZ = 60, FADE = 60; // seconds per turn, per turn, per colour trip
-const EYE = 3, EDGE = 1.25, CORNER = 1.5; // distance of the 4D eye, line and corner size
-const corners = Array.from({ length: 16 }, (_, i) => [8, 4, 2, 1].map(b => (i & b ? 1 : -1)));
-const edges = [];
-for (let i = 0; i < 16; i++) for (const b of [8, 4, 2, 1]) if (!(i & b)) edges.push([i, i | b]);
-const light = new Float32Array(24000);
-
-function frame(t) {
-  light.fill(0);
-  const a = 2 * Math.PI * t / XW, b = 2 * Math.PI * t / YZ;
-  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
-  const p = corners.map(([x, y, z, w]) => {
-    const f = 1 / (EYE - (x * sa + w * ca)); // nearer in the fourth dimension looks bigger
-    return [(x * ca - w * sa) * f, (y * cb - z * sb) * f, (y * sb + z * cb) * f, f];
-  });
-  const fit = 9.5 / Math.max(...p.map(c => Math.max(Math.abs(c[0]), Math.abs(c[1]), Math.abs(c[2]))));
-  for (const c of p) for (let k = 0; k < 3; k++) c[k] = 9.5 + c[k] * fit;
-  for (const [i, j] of edges) line(p[i], p[j], EDGE, 0.75, 0, t);
-  for (const c of p) line(c, c, CORNER, 1, 0.35, t);
-}
-function line(p, q, size, level, white, t) {
-  const d = [0, 1, 2].map(k => q[k] - p[k]), len = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
-  const from = k => Math.max(0, Math.ceil(Math.min(p[k], q[k]) - size));
-  const to = k => Math.min(19, Math.floor(Math.max(p[k], q[k]) + size));
-  for (let z = from(2); z <= to(2); z++) for (let y = from(1); y <= to(1); y++) for (let x = from(0); x <= to(0); x++) {
-    const s = len ? clamp(((x - p[0]) * d[0] + (y - p[1]) * d[1] + (z - p[2]) * d[2]) / len) : 0;
-    const l = level * clamp(size - dist(x, y, z, p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s));
-    if (l <= 0) continue;
-    const w = EYE - 1 / (p[3] + (q[3] - p[3]) * s), c = hsv(2 / 3 + t / FADE + 0.09 * w, 1, 1);
-    const o = (x + y * 20 + z * 400) * 3;
-    for (let k = 0; k < 3; k++) light[o + k] = Math.max(light[o + k], l * (c[k] + (1 - c[k]) * white));
-  }
-}
-function clamp(v) { return Math.min(1, Math.max(0, v)); }
-function voxel(x, y, z) {
-  const o = (x + y * 20 + z * 400) * 3;
-  return [light[o], light[o + 1], light[o + 2]];
-}` },
-  { id: 'waves', name: 'Waves', code: `// A water surface, two LEDs thick.
-function voxel(x, y, z, t) {
-  const h = 9.5 + 3 * Math.sin(x * 0.45 + t * 2) + 3 * Math.cos(z * 0.4 + t * 1.4);
-  return hsv(0.5 + (y - 9.5) / 28, 0.9, 1.6 - Math.abs(y - h));
-}` },
-  { id: 'balls', name: 'Colour balls', code: `// Three balls that bounce and mix their light.
-const balls = [0, 1, 2].map(c => ({
-  c, p: [5 + c * 4, 6 + c * 3, 12 - c * 3], v: [7 - c * 3, 5 + c * 2, 6 - c * 4],
-}));
-function frame(t, dt) {
-  for (const b of balls) for (let i = 0; i < 3; i++) {
-    b.p[i] += b.v[i] * dt;
-    if (b.p[i] < 4.5) b.v[i] = Math.abs(b.v[i]);
-    if (b.p[i] > 14.5) b.v[i] = -Math.abs(b.v[i]);
-  }
-}
-function voxel(x, y, z) {
-  const out = [0, 0, 0];
-  for (const b of balls) out[b.c] = 5.5 - dist(x, y, z, ...b.p);
-  return out;
-}` },
-  { id: 'rain', name: 'Rain', code: `// 90 drops with a fading tail, in the colour you pick.
-const drops = Array.from({ length: 90 }, () => ({
-  x: rnd(20), z: rnd(20), y: Math.random() * 28, v: 8 + Math.random() * 9,
-}));
-const light = new Float32Array(8000);
-function rnd(n) { return Math.floor(Math.random() * n); }
-function frame(t, dt) {
-  light.fill(0);
-  for (const d of drops) {
-    d.y += d.v * dt;
-    if (d.y > 25) { d.y = 0; d.x = rnd(20); d.z = rnd(20); }
-    for (let k = 0; k < 5; k++) {
-      const y = Math.floor(d.y) - k;
-      if (y >= 0 && y < 20) light[d.x + y * 20 + d.z * 400] = 1 - k / 5;
-    }
-  }
-}
-function voxel(x, y, z) {
-  const l = light[x + y * 20 + z * 400];
-  return l && colour.map(c => c * l);
-}` },
-  { id: 'pipes', name: 'Pipes', thumb: { options: { count: 5 } }, options: [
-    { id: 'joint', type: 'choice', label: 'Joints', choices: [['mixed', 'Mixed'], ['ball', 'Balls'], ['elbow', 'Elbows']], default: 'mixed' },
-    { id: 'count', type: 'slider', label: 'Pipes at once', min: 1, max: 5, default: 3 },
-  ], code: `// Pipes grow through the box, turn at random and never cross, in the spirit of old screen savers.
-// There are 5 x 5 x 5 places, 4 LEDs apart. A pipe is 2 LEDs thick and goes from place to place.
-const PLACES = 5, STEP = 4, SPEED = 1.7, FULL = 45; // places per side, LEDs from one to the next, places per second, and how many are taken when the last pipe begins
-const REST = 3, FADE = 1.5; // seconds the finished pipes stand still, and fade out
-const PAINT = [[1, 0.1, 0.06], [0.1, 0.9, 0.2], [0.12, 0.3, 1], [1, 0.75, 0], [0, 0.85, 0.9], [0.9, 0.15, 0.9], [0.85, 0.85, 0.85]];
-const WAYS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-const goal = new Float32Array(24000), now = new Float32Array(24000); // the light each LED should have, and has. New pieces glow up softly
-const any = list => list[Math.floor(Math.random() * list.length)], move = (p, w) => p.map((v, i) => v + w[i]);
-let pipes = [], taken = new Set(), next = 0, resting = 0;
-
-const free = p => p.every(v => v >= 0 && v < PLACES) && !taken.has(p.join());
-const exits = p => WAYS.filter(w => free(move(p, w)));
-
-function light(p, paint, shade) {
-  for (let k = 0; k < 3; k++) goal[(p[0] + p[1] * 20 + p[2] * 400) * 3 + k] = paint[k] * shade;
-}
-function joint({ at, paint }, round) { // around a place: a ball, or only the corner of an elbow
-  const [x, y, z] = at.map(v => v * STEP), low = round ? 0 : 1, high = round ? 3 : 2;
-  for (let a = low; a <= high; a++) for (let b = low; b <= high; b++) for (let c = low; c <= high; c++) {
-    if ([a, b, c].filter(v => v === 0 || v === 3).length < 2) light([x + a, y + b, z + c], paint, [1, 0.95, 0.6, 0.4][b]); // light comes from above
-  }
-}
-function slice({ at, way, paint }, n) { // the n-th piece of 2 x 2 LEDs on the way to the next place
-  const axis = way.findIndex(Boolean), p = at.map(v => v * STEP + 1), [u, v] = [0, 1, 2].filter(i => i !== axis);
-  p[axis] += way[axis] > 0 ? 1 + n : -n;
-  for (const a of [0, 1]) for (const b of [0, 1]) {
-    const q = [...p]; q[u] += a; q[v] += b;
-    light(q, paint, (u === 1 ? a : v === 1 ? b : a) ? 0.55 : 1); // the lower half, or the right one if it goes up
-  }
-}
-function begin() { // a new pipe somewhere, or nothing if there is no room
-  const open = [];
-  for (let i = 0; i < PLACES ** 3; i++) { const p = [i % PLACES, Math.floor(i / PLACES) % PLACES, Math.floor(i / PLACES ** 2)]; if (free(p) && exits(p).length) open.push(p); }
-  if (!open.length) return null;
-  const pipe = { at: any(open), way: null, done: 0, left: 8 + Math.floor(Math.random() * 14), paint: PAINT[next++ % PAINT.length] };
-  taken.add(pipe.at.join());
-  joint(pipe, true);
-  return pipe;
-}
-function grow(pipe, dt) { // gives false when it is finished
-  pipe.done += dt * SPEED * STEP;
-  while (pipe.done >= 1) {
-    if (!pipe.piece) { // at a place: where to?
-      const open = exits(pipe.at), on = open.includes(pipe.way) && Math.random() < 0.55 ? pipe.way : any(open);
-      if (!on || !pipe.left--) { joint(pipe, true); return false; }
-      if (pipe.way && on !== pipe.way) joint(pipe, options.joint === 'ball' || (options.joint !== 'elbow' && Math.random() < 0.5));
-      pipe.way = on;
-      pipe.piece = 1;
-      taken.add(move(pipe.at, on).join());
-    }
-    pipe.done--;
-    slice(pipe, pipe.piece);
-    if (pipe.piece++ === STEP) { pipe.at = move(pipe.at, pipe.way); pipe.piece = 0; }
-  }
-  return true;
-}
-function frame(t, dt) {
-  if (resting) {
-    resting += dt;
-    if (resting > REST) goal.fill(0);
-    if (resting > REST + FADE) { taken.clear(); pipes = []; resting = 0; }
-  } else {
-    pipes = pipes.filter(p => grow(p, dt));
-    while (pipes.length < options.count && taken.size < FULL) { const p = begin(); if (!p) break; pipes.push(p); }
-    if (!pipes.length) resting = dt || 0.001;
-  }
-  const soft = 1 - Math.exp(-dt * (resting > REST ? 4 / FADE : 9));
-  for (let i = 0; i < 24000; i++) now[i] += (goal[i] - now[i]) * soft;
-}
-function voxel(x, y, z) {
-  const i = (x + y * 20 + z * 400) * 3;
-  if (now[i] + now[i + 1] + now[i + 2] > 0.02) return [now[i], now[i + 1], now[i + 2]];
-}` },
-  { id: 'fireflies', name: 'Fireflies', options: [
-    { id: 'tint', type: 'colour', label: 'Colour of their light', default: '#adff00' },
-    { id: 'count', type: 'slider', label: 'Fireflies', min: 20, max: 600, step: 20, default: 400 },
-    { id: 'coupling', type: 'slider', label: 'Coupling strength', min: 0, max: 3, step: 0.05, default: 1 },
-    { id: 'range', type: 'slider', label: 'Range', min: 0.5, max: 10, step: 0.5, unit: 'LEDs', default: 4 },
-    { id: 'delay', type: 'slider', label: 'Time delay for each LED of distance', min: 0, max: 0.5, step: 0.01, unit: 's', default: 0.02 },
-    { id: 'inertia', type: 'slider', label: 'Inertia', min: 0.05, max: 2, step: 0.05, default: 0.3 },
-    { id: 'diffusion', type: 'slider', label: 'Diffusion', min: 0, max: 5, step: 0.05, default: 0.05 },
-  ], code: FIREFLIES },
-  { id: 'life', name: 'Game of life', thumb: { options: { start: 'cloud' } }, options: [
-    { id: 'rule', type: 'choice', label: 'Rule', choices: [['sparks', 'Sparks, short and wild'], ['blocks', 'Blocks, closest to the original'], ['embers', 'Embers, glow for longer'], ['coral', 'Coral, leaves shapes behind']], default: 'embers' },
-    { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All four in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders'], ['layer', 'Only the first layer'], ['mine', 'My drawing']], default: 'turns' },
-  ], code: `// Conway's Game of Life in 3D. Every LED is a cell with 26 neighbours, and the box is closed like a donut:
-// what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age.
-// Space or a game key starts a new world. If a world dies out, stands still or repeats itself, a new one comes by itself.
-// With "My drawing" you make the first cells yourself, and the same drawing starts again and again.
-const RING = ['.##. #..# .##.', '.... #..# .##.'], CONWAY = ['.#. ..# ###', '.#. ..# ###']; // gliders: two layers, each row by row
-const RULES = { // with how many living neighbours a cell stays alive, with how many a new one is born, a glider for this rule, and how wide the stripes of a flat start are
-  sparks: [[4, 5], [5], RING, 3], // Carter Bays, 1987
-  blocks: [[5, 6, 7], [6], CONWAY, 2], // Carter Bays, 1987. A flat glider of Conway, two layers thick, flies here too
-  embers: [[4, 5, 10], [5], RING, 3],
-  coral: [[2, 5, 6, 7], [6, 9], CONWAY, 3],
-};
-const STARTS = ['cloud', 'mirror', 'gliders', 'layer'];
-const PACE = 3, MOST = 6; // generations per second, and the most at any speed, because fast flashing can harm people
-const STAY = 4, FADE = 0.8, OLD = 600; // seconds a finished world stays and fades, and after how many generations a world has to go anyway
-const COLOURS = [[1, 0.9, 0.5], [1, 0.15, 0.45], [0.55, 0.12, 1], [0.1, 0.25, 1]]; // from new to old
-const at = (x, y, z) => (x + 20) % 20 + (y + 20) % 20 * 20 + (z + 20) % 20 * 400;
-const clamp = v => Math.min(1, Math.max(0, v)), rnd = n => Math.floor(Math.random() * n);
-const around = new Uint16Array(8000 * 26); // where the neighbours of every cell are
-for (let i = 0, n = 0; i < 8000; i++) for (let k = 0; k < 27; k++) {
-  if (k !== 13) around[n++] = at(i % 20 + k % 3 - 1, Math.floor(i / 20) % 20 + Math.floor(k / 3) % 3 - 1, Math.floor(i / 400) + Math.floor(k / 9) - 1);
-}
-let cells = new Uint8Array(8000), rule, start, generation, seen, wait, frames = 0, worlds = 0;
-let rest = 0, level = 0; // seconds until this world fades out, and how bright it is
-let drawing = { cells: [], frame: [], lives: false }; // My drawing, see hear()
-const age = new Float32Array(8000), glow = new Float32Array(8000); // in generations, and from 0 to 1
-const edge = new Float32Array(8000); // light of the frame around the layer in hand
-
-function begin() {
-  rule = options.rule; start = options.start;
-  cells.fill(0);
-  const kind = start === 'mine' || STARTS.includes(start) ? start : STARTS[worlds++ % 4];
-  if (kind === 'mine') for (const i of drawing.cells) cells[i] = 1;
-  else if (kind === 'gliders') gliders(5); else if (kind === 'layer') layer(); else cloud(kind === 'mirror');
-  generation = 0; seen = new Map(); rest = Infinity;
-  wait = -2; // the first picture stands for a moment
-}
-function hint() {
-  say(start !== 'mine' ? 'Press Space or a game key for a new world.' : drawing.lives ? 'Space starts your drawing again.'
-    : drawing.cells.length ? '' : 'Draw living cells, here on the box too, then let them live. Thick lines live longer than thin ones.');
-}
-function hear(news) { // My drawing comes from the page: the living cells, the frame around the layer in hand, and whether the world lives
-  const { lives: lived, cells: { length } } = drawing;
-  drawing = { ...drawing, ...news };
-  if (start !== 'mine' || (lived && drawing.lives)) return;
-  begin();
-  if (lived !== drawing.lives || !length !== !drawing.cells.length) hint();
-}
-const still = () => start === 'mine' && !drawing.lives; // somebody draws, so nothing moves
-function cloud(mirror) { // a ball in the middle, a quarter of it alive
-  for (let z = 0; z < 20; z++) for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
-    cells[at(x, y, z)] = dist(x, y, z, 9.5, 9.5, 9.5) < (mirror ? 9 : 8) && Math.random() < 0.25;
-    if (mirror) cells[at(x, y, z)] = cells[at(Math.min(x, 19 - x), y, Math.min(z, 19 - z))]; // left like right, front like back
-  }
-}
-function gliders(count) { // each in its own corner of the box, turned and mirrored at random
-  const corners = [0, 1, 2, 3, 4, 5, 6, 7].sort(() => Math.random() - 0.5).slice(0, count);
-  for (const c of corners) {
-    const from = [c & 1, c >> 1 & 1, c >> 2].map(v => v * 10 + 2 + rnd(4)), turn = rnd(3), flip = [rnd(2), rnd(2), rnd(2)];
-    for (const p of shape(law()[2])) cells[at(...from.map((v, i) => v + (flip[i] ? 3 - p[(i + turn) % 3] : p[(i + turn) % 3])))] = 1;
-  }
-}
-function layer() { // only the front one, in stripes: they live longer than a layer filled at random. One cell in ten is missing, or all stripes would do the same at the same time
-  const wide = law()[3], upright = rnd(2), from = rnd(20);
-  for (let i = 0; i < 400; i++) cells[i] = ((upright ? i % 20 : Math.floor(i / 20)) + from) % (wide + 2) < wide && Math.random() < 0.9;
-}
-const shape = layers => layers.flatMap((l, z) => l.split(' ').flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [[x, y, z]] : []))));
-const law = () => RULES[rule] ?? RULES.embers; // the numbers in use
-
-function neighbours(i, world) {
-  let n = 0;
-  for (let k = i * 26; k < i * 26 + 26; k++) n += world[around[k]];
-  return n;
-}
-function next() {
-  const [stays, born] = law(), before = cells, alive = [];
-  cells = before.map((cell, i) => (cell ? stays : born).includes(neighbours(i, before)));
-  cells.forEach((cell, i) => { if (cell) alive.push(i); if (cell && !before[i]) age[i] = 0; });
-  generation++;
-  if (rest < Infinity) return; // finished already, it only goes on until it is dark
-  const picture = alive.join(), last = generation - seen.get(picture);
-  seen.set(picture, generation);
-  if (!alive.length) finish('died out after ' + generation + ' generations', 1);
-  else if (last === 1) finish('stands still after ' + (generation - 1) + ' generations', STAY);
-  else if (last) finish('repeats itself every ' + last + ' generations', STAY);
-  else if (generation === OLD) finish('is ' + OLD + ' generations old', STAY);
-}
-function finish(why, seconds) { rest = seconds; say('This world ' + why + '. ' + (start === 'mine' ? 'Your drawing starts again' : 'A new one comes') + ' by itself.'); }
-function key(name) { if (level === 1 && !still()) rest = 0; } // 'space' or a game key
-
-function frame(t, dt) {
-  const draws = still(), frame = new Set(draws ? drawing.frame : []);
-  if (draws) dt = 1 / 30; // at any speed the light follows the hand
-  if (options.rule !== rule || options.start !== start) rest = 0;
-  rest -= dt;
-  level = clamp(level + (rest > 0 ? dt : -dt) / FADE);
-  if (rest <= 0 && !level) { begin(); hint(); glow.fill(0); age.fill(-2); }
-  if (!draws) { wait += dt * PACE; frames++; }
-  if (!draws && wait >= 1 && frames >= 30 / MOST) { wait = Math.min(1, wait - 1); frames = 0; next(); }
-  for (let i = 0; i < 8000; i++) {
-    age[i] = draws ? Math.min(age[i], 8) * 0.8 : age[i] + (cells[i] ? 1 : 3) * dt * PACE; // what somebody draws is new
-    glow[i] = clamp(glow[i] + (cells[i] ? 2.5 : -0.8) * dt * PACE); // nothing goes on or off at once
-    edge[i] = clamp(edge[i] + (frame.has(i) ? 3 : -3) * dt);
-  }
-}
-function voxel(x, y, z) {
-  const i = x + y * 20 + z * 400;
-  if (!glow[i]) return edge[i] && [0, 0.6 * edge[i], 0.63 * edge[i]];
-  const old = Math.min(2.99, Math.log2(1 + Math.max(0, age[i] - 0.5))), c = Math.floor(old); // changes quickly at first, slowly later
-  return COLOURS[c].map((v, k) => (v + (COLOURS[c + 1][k] - v) * (old - c)) * glow[i] * level);
-}` },
-  { id: 'snake', name: 'Snake', game: true, options: [{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }], code: `// Arrow keys turn the snake from its own point of view, like steering a plane.
+  { id: 'snake', name: 'Snake', group: 'Games', game: true, options: [{ id: 'wrap', label: 'Fly through walls to the opposite side', default: false }], code: `// Arrow keys turn the snake from its own point of view, like steering a plane.
 // Lights around the head: red is its left, green its right, blue its up, cyan its down.
 let body, f, up, food, wait, over, turns, grow, eaten, lit, shown;
 const add = (a, b, n = 1) => a.map((v, i) => v + b[i] * n);
@@ -382,7 +91,7 @@ function frame(t, dt) {
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
-  { id: 'pong', name: 'Pong', game: true, code: `// Pong for two (front and back, first to 7) or for four (one on each side, 3 lives each, the last one wins).
+  { id: 'pong', name: 'Pong', group: 'Games', game: true, code: `// Pong for two (front and back, first to 7) or for four (one on each side, 3 lives each, the last one wins).
 // The arrow keys or W A S D move the paddle. The further outside it hits the ball, the more the ball turns away.
 // For two, the faint square on the walls is as deep in the box as the ball. Bright spots are straight beside the ball.
 // Without other players the computer plays. With them, the host calculates the game, the guests send their paddles. Or two play on one device.
@@ -658,7 +367,16 @@ function paddle(at) { // a bright frame, so the ball stays visible through the o
 }
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
-  { id: 'sandbox', name: 'Sandbox', code: `// A world of 20 x 20 x 20 cells. Pour something in and watch what it does to the rest.
+  { id: 'rocks', name: 'Spaceship', group: 'Games', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
+  { id: 'dodge', name: 'Block dodge', group: 'Games', game: true, view: { yaw: 0.08, pitch: 0.42, dist: 43 }, options: [{ id: 'flat', label: 'Only to the left and right, for small rooms', default: false }], code: DODGE },
+  { id: 'camera', name: 'Camera', group: 'Interactive' },
+  { id: 'mic', name: 'Microphone', group: 'Interactive', view: { yaw: 0.42, pitch: 0.27, dist: 45 }, options: [ // the code is in sound.js
+    { id: 'look', type: 'choice', label: 'Show it as', choices: [['wave', 'Waveform'], ['bands', 'Spectrum'], ['tube', 'Tube']], default: 'wave' },
+    { id: 'paint', type: 'choice', label: 'Colours', choices: [['loud', 'By loudness'], ['pitch', 'By pitch'], ['one', 'One colour']], default: 'loud' },
+    { id: 'more', type: 'slider', label: 'Sensitivity', min: 25, max: 400, step: 25, unit: '%', names: { 100: 'automatic' }, default: 100 },
+  ] },
+  { id: 'draw', name: 'Draw', group: 'Interactive', view: { yaw: 0.32, pitch: 0.16, dist: 37 } },
+  { id: 'sandbox', name: 'Sandbox', group: 'Interactive', code: `// A world of 20 x 20 x 20 cells. Pour something in and watch what it does to the rest.
 // Add your own material: one line here, and what it does to others in the list below.
 // is: powder, liquid, gas or solid. weight: heavier things sink in liquids. slow: 0 to 1, how lazily it moves.
 // lasts: how many seconds on average until it becomes something else. glow: always bright. clear: you can look through it.
@@ -730,9 +448,294 @@ function release(name) { world.release(name); }` },
     { id: 'ducks', type: 'slider', label: 'How many ducks', min: 1, max: 5, default: 3 },
     { id: 'foam', label: 'Foam and soap bubbles', default: true },
   ], code: BATHTUB },
-  { id: 'rocks', name: 'Spaceship', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
-  { id: 'dodge', name: 'Block dodge', game: true, view: { yaw: 0.08, pitch: 0.42, dist: 43 }, options: [{ id: 'flat', label: 'Only to the left and right, for small rooms', default: false }], code: DODGE },
-  { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'all', size: 20, rainbow: true } }, options: [
+  { id: 'life', name: 'Game of life', group: 'Interactive', thumb: { options: { start: 'cloud' } }, options: [
+    { id: 'rule', type: 'choice', label: 'Rule', choices: [['sparks', 'Sparks, short and wild'], ['blocks', 'Blocks, closest to the original'], ['embers', 'Embers, glow for longer'], ['coral', 'Coral, leaves shapes behind']], default: 'embers' },
+    { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All four in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders'], ['layer', 'Only the first layer'], ['mine', 'My drawing']], default: 'turns' },
+  ], code: `// Conway's Game of Life in 3D. Every LED is a cell with 26 neighbours, and the box is closed like a donut:
+// what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age.
+// Space or a game key starts a new world. If a world dies out, stands still or repeats itself, a new one comes by itself.
+// With "My drawing" you make the first cells yourself, and the same drawing starts again and again.
+const RING = ['.##. #..# .##.', '.... #..# .##.'], CONWAY = ['.#. ..# ###', '.#. ..# ###']; // gliders: two layers, each row by row
+const RULES = { // with how many living neighbours a cell stays alive, with how many a new one is born, a glider for this rule, and how wide the stripes of a flat start are
+  sparks: [[4, 5], [5], RING, 3], // Carter Bays, 1987
+  blocks: [[5, 6, 7], [6], CONWAY, 2], // Carter Bays, 1987. A flat glider of Conway, two layers thick, flies here too
+  embers: [[4, 5, 10], [5], RING, 3],
+  coral: [[2, 5, 6, 7], [6, 9], CONWAY, 3],
+};
+const STARTS = ['cloud', 'mirror', 'gliders', 'layer'];
+const PACE = 3, MOST = 6; // generations per second, and the most at any speed, because fast flashing can harm people
+const STAY = 4, FADE = 0.8, OLD = 600; // seconds a finished world stays and fades, and after how many generations a world has to go anyway
+const COLOURS = [[1, 0.9, 0.5], [1, 0.15, 0.45], [0.55, 0.12, 1], [0.1, 0.25, 1]]; // from new to old
+const at = (x, y, z) => (x + 20) % 20 + (y + 20) % 20 * 20 + (z + 20) % 20 * 400;
+const clamp = v => Math.min(1, Math.max(0, v)), rnd = n => Math.floor(Math.random() * n);
+const around = new Uint16Array(8000 * 26); // where the neighbours of every cell are
+for (let i = 0, n = 0; i < 8000; i++) for (let k = 0; k < 27; k++) {
+  if (k !== 13) around[n++] = at(i % 20 + k % 3 - 1, Math.floor(i / 20) % 20 + Math.floor(k / 3) % 3 - 1, Math.floor(i / 400) + Math.floor(k / 9) - 1);
+}
+let cells = new Uint8Array(8000), rule, start, generation, seen, wait, frames = 0, worlds = 0;
+let rest = 0, level = 0; // seconds until this world fades out, and how bright it is
+let drawing = { cells: [], frame: [], lives: false }; // My drawing, see hear()
+const age = new Float32Array(8000), glow = new Float32Array(8000); // in generations, and from 0 to 1
+const edge = new Float32Array(8000); // light of the frame around the layer in hand
+
+function begin() {
+  rule = options.rule; start = options.start;
+  cells.fill(0);
+  const kind = start === 'mine' || STARTS.includes(start) ? start : STARTS[worlds++ % 4];
+  if (kind === 'mine') for (const i of drawing.cells) cells[i] = 1;
+  else if (kind === 'gliders') gliders(5); else if (kind === 'layer') layer(); else cloud(kind === 'mirror');
+  generation = 0; seen = new Map(); rest = Infinity;
+  wait = -2; // the first picture stands for a moment
+}
+function hint() {
+  say(start !== 'mine' ? 'Press Space or a game key for a new world.' : drawing.lives ? 'Space starts your drawing again.'
+    : drawing.cells.length ? '' : 'Draw living cells, here on the box too, then let them live. Thick lines live longer than thin ones.');
+}
+function hear(news) { // My drawing comes from the page: the living cells, the frame around the layer in hand, and whether the world lives
+  const { lives: lived, cells: { length } } = drawing;
+  drawing = { ...drawing, ...news };
+  if (start !== 'mine' || (lived && drawing.lives)) return;
+  begin();
+  if (lived !== drawing.lives || !length !== !drawing.cells.length) hint();
+}
+const still = () => start === 'mine' && !drawing.lives; // somebody draws, so nothing moves
+function cloud(mirror) { // a ball in the middle, a quarter of it alive
+  for (let z = 0; z < 20; z++) for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
+    cells[at(x, y, z)] = dist(x, y, z, 9.5, 9.5, 9.5) < (mirror ? 9 : 8) && Math.random() < 0.25;
+    if (mirror) cells[at(x, y, z)] = cells[at(Math.min(x, 19 - x), y, Math.min(z, 19 - z))]; // left like right, front like back
+  }
+}
+function gliders(count) { // each in its own corner of the box, turned and mirrored at random
+  const corners = [0, 1, 2, 3, 4, 5, 6, 7].sort(() => Math.random() - 0.5).slice(0, count);
+  for (const c of corners) {
+    const from = [c & 1, c >> 1 & 1, c >> 2].map(v => v * 10 + 2 + rnd(4)), turn = rnd(3), flip = [rnd(2), rnd(2), rnd(2)];
+    for (const p of shape(law()[2])) cells[at(...from.map((v, i) => v + (flip[i] ? 3 - p[(i + turn) % 3] : p[(i + turn) % 3])))] = 1;
+  }
+}
+function layer() { // only the front one, in stripes: they live longer than a layer filled at random. One cell in ten is missing, or all stripes would do the same at the same time
+  const wide = law()[3], upright = rnd(2), from = rnd(20);
+  for (let i = 0; i < 400; i++) cells[i] = ((upright ? i % 20 : Math.floor(i / 20)) + from) % (wide + 2) < wide && Math.random() < 0.9;
+}
+const shape = layers => layers.flatMap((l, z) => l.split(' ').flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [[x, y, z]] : []))));
+const law = () => RULES[rule] ?? RULES.embers; // the numbers in use
+
+function neighbours(i, world) {
+  let n = 0;
+  for (let k = i * 26; k < i * 26 + 26; k++) n += world[around[k]];
+  return n;
+}
+function next() {
+  const [stays, born] = law(), before = cells, alive = [];
+  cells = before.map((cell, i) => (cell ? stays : born).includes(neighbours(i, before)));
+  cells.forEach((cell, i) => { if (cell) alive.push(i); if (cell && !before[i]) age[i] = 0; });
+  generation++;
+  if (rest < Infinity) return; // finished already, it only goes on until it is dark
+  const picture = alive.join(), last = generation - seen.get(picture);
+  seen.set(picture, generation);
+  if (!alive.length) finish('died out after ' + generation + ' generations', 1);
+  else if (last === 1) finish('stands still after ' + (generation - 1) + ' generations', STAY);
+  else if (last) finish('repeats itself every ' + last + ' generations', STAY);
+  else if (generation === OLD) finish('is ' + OLD + ' generations old', STAY);
+}
+function finish(why, seconds) { rest = seconds; say('This world ' + why + '. ' + (start === 'mine' ? 'Your drawing starts again' : 'A new one comes') + ' by itself.'); }
+function key(name) { if (level === 1 && !still()) rest = 0; } // 'space' or a game key
+
+function frame(t, dt) {
+  const draws = still(), frame = new Set(draws ? drawing.frame : []);
+  if (draws) dt = 1 / 30; // at any speed the light follows the hand
+  if (options.rule !== rule || options.start !== start) rest = 0;
+  rest -= dt;
+  level = clamp(level + (rest > 0 ? dt : -dt) / FADE);
+  if (rest <= 0 && !level) { begin(); hint(); glow.fill(0); age.fill(-2); }
+  if (!draws) { wait += dt * PACE; frames++; }
+  if (!draws && wait >= 1 && frames >= 30 / MOST) { wait = Math.min(1, wait - 1); frames = 0; next(); }
+  for (let i = 0; i < 8000; i++) {
+    age[i] = draws ? Math.min(age[i], 8) * 0.8 : age[i] + (cells[i] ? 1 : 3) * dt * PACE; // what somebody draws is new
+    glow[i] = clamp(glow[i] + (cells[i] ? 2.5 : -0.8) * dt * PACE); // nothing goes on or off at once
+    edge[i] = clamp(edge[i] + (frame.has(i) ? 3 : -3) * dt);
+  }
+}
+function voxel(x, y, z) {
+  const i = x + y * 20 + z * 400;
+  if (!glow[i]) return edge[i] && [0, 0.6 * edge[i], 0.63 * edge[i]];
+  const old = Math.min(2.99, Math.log2(1 + Math.max(0, age[i] - 0.5))), c = Math.floor(old); // changes quickly at first, slowly later
+  return COLOURS[c].map((v, k) => (v + (COLOURS[c + 1][k] - v) * (old - c)) * glow[i] * level);
+}` },
+  { id: 'sphere', name: 'Pulsing sphere', group: 'Geometry', code: `// The radius swings between 2.5 and 9.5 LEDs.
+function voxel(x, y, z, t) {
+  const d = dist(x, y, z, 9.5, 9.5, 9.5);
+  const r = 6 - 3.5 * Math.cos(t * 2.1);
+  return hsv(t / 15 + d / 40, 1, r - d + 0.5);
+}` },
+  { id: 'tesseract', name: 'Tesseract', group: 'Geometry', code: `// A cube in four dimensions: 16 corners and 32 edges, turning in two planes at once.
+// The colour fades from blue to red to green and back, the inner cube a little behind.
+const XW = 40, YZ = 60, FADE = 60; // seconds per turn, per turn, per colour trip
+const EYE = 3, EDGE = 1.25, CORNER = 1.5; // distance of the 4D eye, line and corner size
+const corners = Array.from({ length: 16 }, (_, i) => [8, 4, 2, 1].map(b => (i & b ? 1 : -1)));
+const edges = [];
+for (let i = 0; i < 16; i++) for (const b of [8, 4, 2, 1]) if (!(i & b)) edges.push([i, i | b]);
+const light = new Float32Array(24000);
+
+function frame(t) {
+  light.fill(0);
+  const a = 2 * Math.PI * t / XW, b = 2 * Math.PI * t / YZ;
+  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+  const p = corners.map(([x, y, z, w]) => {
+    const f = 1 / (EYE - (x * sa + w * ca)); // nearer in the fourth dimension looks bigger
+    return [(x * ca - w * sa) * f, (y * cb - z * sb) * f, (y * sb + z * cb) * f, f];
+  });
+  const fit = 9.5 / Math.max(...p.map(c => Math.max(Math.abs(c[0]), Math.abs(c[1]), Math.abs(c[2]))));
+  for (const c of p) for (let k = 0; k < 3; k++) c[k] = 9.5 + c[k] * fit;
+  for (const [i, j] of edges) line(p[i], p[j], EDGE, 0.75, 0, t);
+  for (const c of p) line(c, c, CORNER, 1, 0.35, t);
+}
+function line(p, q, size, level, white, t) {
+  const d = [0, 1, 2].map(k => q[k] - p[k]), len = d[0] ** 2 + d[1] ** 2 + d[2] ** 2;
+  const from = k => Math.max(0, Math.ceil(Math.min(p[k], q[k]) - size));
+  const to = k => Math.min(19, Math.floor(Math.max(p[k], q[k]) + size));
+  for (let z = from(2); z <= to(2); z++) for (let y = from(1); y <= to(1); y++) for (let x = from(0); x <= to(0); x++) {
+    const s = len ? clamp(((x - p[0]) * d[0] + (y - p[1]) * d[1] + (z - p[2]) * d[2]) / len) : 0;
+    const l = level * clamp(size - dist(x, y, z, p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s));
+    if (l <= 0) continue;
+    const w = EYE - 1 / (p[3] + (q[3] - p[3]) * s), c = hsv(2 / 3 + t / FADE + 0.09 * w, 1, 1);
+    const o = (x + y * 20 + z * 400) * 3;
+    for (let k = 0; k < 3; k++) light[o + k] = Math.max(light[o + k], l * (c[k] + (1 - c[k]) * white));
+  }
+}
+function clamp(v) { return Math.min(1, Math.max(0, v)); }
+function voxel(x, y, z) {
+  const o = (x + y * 20 + z * 400) * 3;
+  return [light[o], light[o + 1], light[o + 2]];
+}` },
+  { id: 'waves', name: 'Waves', group: 'Geometry', code: `// A water surface, two LEDs thick.
+function voxel(x, y, z, t) {
+  const h = 9.5 + 3 * Math.sin(x * 0.45 + t * 2) + 3 * Math.cos(z * 0.4 + t * 1.4);
+  return hsv(0.5 + (y - 9.5) / 28, 0.9, 1.6 - Math.abs(y - h));
+}` },
+  { id: 'balls', name: 'Colour balls', group: 'Geometry', code: `// Three balls that bounce and mix their light.
+const balls = [0, 1, 2].map(c => ({
+  c, p: [5 + c * 4, 6 + c * 3, 12 - c * 3], v: [7 - c * 3, 5 + c * 2, 6 - c * 4],
+}));
+function frame(t, dt) {
+  for (const b of balls) for (let i = 0; i < 3; i++) {
+    b.p[i] += b.v[i] * dt;
+    if (b.p[i] < 4.5) b.v[i] = Math.abs(b.v[i]);
+    if (b.p[i] > 14.5) b.v[i] = -Math.abs(b.v[i]);
+  }
+}
+function voxel(x, y, z) {
+  const out = [0, 0, 0];
+  for (const b of balls) out[b.c] = 5.5 - dist(x, y, z, ...b.p);
+  return out;
+}` },
+  { id: 'rain', name: 'Rain', group: 'Geometry', code: `// 90 drops with a fading tail, in the colour you pick.
+const drops = Array.from({ length: 90 }, () => ({
+  x: rnd(20), z: rnd(20), y: Math.random() * 28, v: 8 + Math.random() * 9,
+}));
+const light = new Float32Array(8000);
+function rnd(n) { return Math.floor(Math.random() * n); }
+function frame(t, dt) {
+  light.fill(0);
+  for (const d of drops) {
+    d.y += d.v * dt;
+    if (d.y > 25) { d.y = 0; d.x = rnd(20); d.z = rnd(20); }
+    for (let k = 0; k < 5; k++) {
+      const y = Math.floor(d.y) - k;
+      if (y >= 0 && y < 20) light[d.x + y * 20 + d.z * 400] = 1 - k / 5;
+    }
+  }
+}
+function voxel(x, y, z) {
+  const l = light[x + y * 20 + z * 400];
+  return l && colour.map(c => c * l);
+}` },
+  { id: 'fireflies', name: 'Fireflies', group: 'Geometry', options: [
+    { id: 'tint', type: 'colour', label: 'Colour of their light', default: '#adff00' },
+    { id: 'count', type: 'slider', label: 'Fireflies', min: 20, max: 600, step: 20, default: 400 },
+    { id: 'coupling', type: 'slider', label: 'Coupling strength', min: 0, max: 3, step: 0.05, default: 1 },
+    { id: 'range', type: 'slider', label: 'Range', min: 0.5, max: 10, step: 0.5, unit: 'LEDs', default: 4 },
+    { id: 'delay', type: 'slider', label: 'Time delay for each LED of distance', min: 0, max: 0.5, step: 0.01, unit: 's', default: 0.02 },
+    { id: 'inertia', type: 'slider', label: 'Inertia', min: 0.05, max: 2, step: 0.05, default: 0.3 },
+    { id: 'diffusion', type: 'slider', label: 'Diffusion', min: 0, max: 5, step: 0.05, default: 0.05 },
+  ], code: FIREFLIES },
+  { id: 'pipes', name: 'Pipes', group: 'Geometry', thumb: { options: { count: 5 } }, options: [
+    { id: 'joint', type: 'choice', label: 'Joints', choices: [['mixed', 'Mixed'], ['ball', 'Balls'], ['elbow', 'Elbows']], default: 'mixed' },
+    { id: 'count', type: 'slider', label: 'Pipes at once', min: 1, max: 5, default: 3 },
+  ], code: `// Pipes grow through the box, turn at random and never cross, in the spirit of old screen savers.
+// There are 5 x 5 x 5 places, 4 LEDs apart. A pipe is 2 LEDs thick and goes from place to place.
+const PLACES = 5, STEP = 4, SPEED = 1.7, FULL = 45; // places per side, LEDs from one to the next, places per second, and how many are taken when the last pipe begins
+const REST = 3, FADE = 1.5; // seconds the finished pipes stand still, and fade out
+const PAINT = [[1, 0.1, 0.06], [0.1, 0.9, 0.2], [0.12, 0.3, 1], [1, 0.75, 0], [0, 0.85, 0.9], [0.9, 0.15, 0.9], [0.85, 0.85, 0.85]];
+const WAYS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const goal = new Float32Array(24000), now = new Float32Array(24000); // the light each LED should have, and has. New pieces glow up softly
+const any = list => list[Math.floor(Math.random() * list.length)], move = (p, w) => p.map((v, i) => v + w[i]);
+let pipes = [], taken = new Set(), next = 0, resting = 0;
+
+const free = p => p.every(v => v >= 0 && v < PLACES) && !taken.has(p.join());
+const exits = p => WAYS.filter(w => free(move(p, w)));
+
+function light(p, paint, shade) {
+  for (let k = 0; k < 3; k++) goal[(p[0] + p[1] * 20 + p[2] * 400) * 3 + k] = paint[k] * shade;
+}
+function joint({ at, paint }, round) { // around a place: a ball, or only the corner of an elbow
+  const [x, y, z] = at.map(v => v * STEP), low = round ? 0 : 1, high = round ? 3 : 2;
+  for (let a = low; a <= high; a++) for (let b = low; b <= high; b++) for (let c = low; c <= high; c++) {
+    if ([a, b, c].filter(v => v === 0 || v === 3).length < 2) light([x + a, y + b, z + c], paint, [1, 0.95, 0.6, 0.4][b]); // light comes from above
+  }
+}
+function slice({ at, way, paint }, n) { // the n-th piece of 2 x 2 LEDs on the way to the next place
+  const axis = way.findIndex(Boolean), p = at.map(v => v * STEP + 1), [u, v] = [0, 1, 2].filter(i => i !== axis);
+  p[axis] += way[axis] > 0 ? 1 + n : -n;
+  for (const a of [0, 1]) for (const b of [0, 1]) {
+    const q = [...p]; q[u] += a; q[v] += b;
+    light(q, paint, (u === 1 ? a : v === 1 ? b : a) ? 0.55 : 1); // the lower half, or the right one if it goes up
+  }
+}
+function begin() { // a new pipe somewhere, or nothing if there is no room
+  const open = [];
+  for (let i = 0; i < PLACES ** 3; i++) { const p = [i % PLACES, Math.floor(i / PLACES) % PLACES, Math.floor(i / PLACES ** 2)]; if (free(p) && exits(p).length) open.push(p); }
+  if (!open.length) return null;
+  const pipe = { at: any(open), way: null, done: 0, left: 8 + Math.floor(Math.random() * 14), paint: PAINT[next++ % PAINT.length] };
+  taken.add(pipe.at.join());
+  joint(pipe, true);
+  return pipe;
+}
+function grow(pipe, dt) { // gives false when it is finished
+  pipe.done += dt * SPEED * STEP;
+  while (pipe.done >= 1) {
+    if (!pipe.piece) { // at a place: where to?
+      const open = exits(pipe.at), on = open.includes(pipe.way) && Math.random() < 0.55 ? pipe.way : any(open);
+      if (!on || !pipe.left--) { joint(pipe, true); return false; }
+      if (pipe.way && on !== pipe.way) joint(pipe, options.joint === 'ball' || (options.joint !== 'elbow' && Math.random() < 0.5));
+      pipe.way = on;
+      pipe.piece = 1;
+      taken.add(move(pipe.at, on).join());
+    }
+    pipe.done--;
+    slice(pipe, pipe.piece);
+    if (pipe.piece++ === STEP) { pipe.at = move(pipe.at, pipe.way); pipe.piece = 0; }
+  }
+  return true;
+}
+function frame(t, dt) {
+  if (resting) {
+    resting += dt;
+    if (resting > REST) goal.fill(0);
+    if (resting > REST + FADE) { taken.clear(); pipes = []; resting = 0; }
+  } else {
+    pipes = pipes.filter(p => grow(p, dt));
+    while (pipes.length < options.count && taken.size < FULL) { const p = begin(); if (!p) break; pipes.push(p); }
+    if (!pipes.length) resting = dt || 0.001;
+  }
+  const soft = 1 - Math.exp(-dt * (resting > REST ? 4 / FADE : 9));
+  for (let i = 0; i < 24000; i++) now[i] += (goal[i] - now[i]) * soft;
+}
+function voxel(x, y, z) {
+  const i = (x + y * 20 + z * 400) * 3;
+  if (now[i] + now[i + 1] + now[i + 2] > 0.02) return [now[i], now[i + 1], now[i + 2]];
+}` },
+  { id: 'model', name: '3D model or scan', group: 'Geometry' },
+  { id: 'text', name: 'Text', group: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'all', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
     { id: 'way', type: 'choice', label: 'Show it', choices: [['all', 'All at once'], ['around', 'Around the box'], ['across', 'Across the front'], ['letters', 'Letter by letter']], default: 'all' },
     { id: 'size', type: 'slider', label: 'Letter size', min: 6, max: 20, names: { 6: 'automatic' }, unit: 'LEDs', default: 6 },
@@ -802,7 +805,7 @@ function voxel(x, y, z, t) {
 function light(text, column, y, level, t) { // in a rainbow every letter has its own colour, a light one, so that blue is as easy to read. A gentle shine wanders over everything
   if (level) return text.at(column, y, options.rainbow ? n => hsv(n * 0.15 + t / 20, 0.7, 1) : colour)?.map(c => c * level * (0.9 + 0.1 * Math.sin(t * 1.3 - (column + y) * 0.25)));
 }` },
-  { id: 'clock', name: 'Clock', fixed: true, thumb: { still: true }, code: `// The time of this device, in the middle of the box. Every 10 seconds it turns by 90 degrees, so that every side
+  { id: 'clock', name: 'Clock', group: 'Text', fixed: true, thumb: { still: true }, code: `// The time of this device, in the middle of the box. Every 10 seconds it turns by 90 degrees, so that every side
 // can read it in turn: front, right, back, left. In these 10 seconds the colour goes from green over yellow to red.
 const STAY = 10, TURN = 0.8, HIGH = 11; // seconds from one turn to the next, seconds a turn takes, LEDs
 const BARS = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg']; // the lit bars of 0 to 9: a on top, then clockwise, g in the middle
@@ -834,7 +837,15 @@ function voxel(x, y, z) { // turns the place of the LED back to where the clock 
   const light = level * (at(left) * (1 - rest) + at(left + 1) * rest);
   return light > 0.01 && tint.map(v => v * light);
 }` },
-  { id: 'check', name: 'Direction check', code: `// Red edge: x, green edge: y, blue edge: z, all starting at 0, 0, 0.
+  { id: 'own', name: 'Your own', group: 'Dev', code: `// Write your own. Useful: hsv(h, s, v), dist(x, y, z, a, b, c), colour, Math.
+function voxel(x, y, z, t) {
+  const a = Math.atan2(z - 9.5, x - 9.5) + y * 0.3 + t * 2;
+  const d = Math.hypot(x - 9.5, z - 9.5);
+  if (d > 9.6) return;
+  return hsv(y / 20 + t / 10, 1, Math.cos(a * 2) * 3 - 1.4);
+}` },
+  { id: 'script', name: 'Live from a script', group: 'Dev', lang: 'python', code: EXAMPLES.find(e => e.id === 'breathe').code },
+  { id: 'check', name: 'Direction check', group: 'Dev', code: `// Red edge: x, green edge: y, blue edge: z, all starting at 0, 0, 0.
 // The white layer walks from front (z = 0) to back (z = 19), one step per second.
 // Count the steps you can see to learn how many layers the box really has.
 function voxel(x, y, z, t) {
@@ -843,15 +854,8 @@ function voxel(x, y, z, t) {
   if (x === 0 && y === 0) return [0, 0, 1];
   if (z === Math.floor(t) % 20) return [0.45, 0.45, 0.45];
 }` },
-  { id: 'script', name: 'Live from a script', lang: 'python', code: EXAMPLES.find(e => e.id === 'breathe').code },
-  { id: 'own', name: 'Your own', code: `// Write your own. Useful: hsv(h, s, v), dist(x, y, z, a, b, c), colour, Math.
-function voxel(x, y, z, t) {
-  const a = Math.atan2(z - 9.5, x - 9.5) + y * 0.3 + t * 2;
-  const d = Math.hypot(x - 9.5, z - 9.5);
-  if (d > 9.6) return;
-  return hsv(y / 20 + t / 10, 1, Math.cos(a * 2) * 3 - 1.4);
-}` },
-];
+].sort((a, b) => GROUPS.indexOf(groupOf(a)) - GROUPS.indexOf(groupOf(b)));
+export const TILES = GROUPS.map(name => [name, PATTERNS.filter(p => groupOf(p) === name)]).filter(([, list]) => list.length); // what the page shows, in the order of PATTERNS
 { // on its tile the clock always looks to the front, whatever the time is
   const clock = PATTERNS.find(p => p.id === 'clock');
   clock.thumb.code = clock.code.replace(/const angle = .*;/, 'const angle = 0;');
