@@ -314,3 +314,8 @@ function voxel(x, y, z) {
 const HINT = 'Press an arrow key to play. E turns, Q tips it over, Space drops it.';
 start(false);
 say(HINT);`;
+
+// For the small picture on the tile: a well with two layers and a piece that fits into the gap, all of it bright
+export const STACK_TILE = STACK.replace('(0.4 + 0.35 * glow[z])', '1') + `
+[[3, 3, -1, 5, 5], [0, 0, 0, 2, 2]].forEach((row, y) => row.forEach((kind, x) => { for (let z = 0; z < SIZE; z++) stack[4 + y][x + z * SIZE] = kind < 0 ? null : { kind, id: -kind }; }));
+Object.assign(piece, { kind: 4, blocks: [[0, 0, 1], [1, 0, 1], [2, 0, 1], [1, 1, 1]], x: 1, y: 1, z: 1 });`;

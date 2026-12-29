@@ -165,6 +165,7 @@
     #clock { display: none; } /* a phone has its own */
   }
   @media (max-width: 600px), (max-height: 520px) and (orientation: landscape) { /* phones, on top of phone.css */
+    #clock { display: none; } /* also on a wide phone held sideways, there it pushed the bar over the keys */
     main::before, main::after { display: none; }
     .stage { margin: 0; }
     main > .bar { background: #c0c0c0; }
