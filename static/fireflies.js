@@ -85,10 +85,13 @@ function frame(t, dt) {
   if (swarm?.n !== n) swarm = new Swarm(n);
   owed += dt * STEPS; // 125 steps in a second are not a whole number of steps in a picture, the rest waits for the next one
   const steps = Math.min(MOST, Math.max(0, Math.floor(owed + 0.5))), start = performance.now();
+  let took = 0; // the last step
   owed -= steps;
   for (let i = 0; i < steps; i++) {
-    if (performance.now() - start > SPEND) { owed = 0; break; } // too many fireflies for this computer: they get slower, the picture stays on time
+    const before = performance.now();
+    if (i && before - start + took > SPEND) { owed = 0; break; } // the next step would not fit any more. Too many fireflies for this computer: they get slower, the picture stays on time
     swarm.step({ coupling: options.coupling, inertia: options.inertia, range: options.range, delay: options.delay, diffusion: options.diffusion });
+    took = performance.now() - before;
   }
   shine(swarm);
   if (pictures++ % 15) return;

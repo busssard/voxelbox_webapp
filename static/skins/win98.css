@@ -95,7 +95,7 @@
   input[type=range]::-webkit-slider-thumb { width: 11px; height: 21px; margin-top: -9px; border-radius: 0; background: #c0c0c0; box-shadow: var(--out); }
   input[type=range]::-moz-range-thumb { width: 11px; height: 21px; border-radius: 0; background: #c0c0c0; box-shadow: var(--out); }
   .samples button, #boardOff { color: #000080; }
-  .hint, .samples, #note, #modelInfo, #duelNote, #boardForm p:last-child, #boardState, #boardRule, #boardOff, .codebar, #skinRow, #privacy summary, #boardOn, .quiet, #pad :is(#pause, #laser, #boost, #again) { font-size: 16px; }
+  .hint, .samples, #note, #modelInfo, #duelNote, #boardForm p:last-child, #boardState, #boardRule, #boardOff, .codebar, #skinRow, #privacy summary, #boardOn, .quiet, #pad :is(#pause, #act, #laser, #boost, #again) { font-size: 16px; }
   #midiLast { --hall: #fff; }
   #boardForm { border: 0; background: none; box-shadow: inset 0 0 0 1px #808080, inset 1px 1px 0 1px #fff, 1px 1px #fff; }
   #board .me { background: #000080; color: #fff; box-shadow: none; }
@@ -103,8 +103,8 @@
 
   /* a yellow button, because the text calls it the yellow handle */
   #handle { border-radius: 0; background: #ffe45e; }
-  #pad :is(#pause, #pour, #laser, #boost, #again), :is(.pong, .sandbox, .flight) #pad [data-key]:not([id]) { color: #000; }
-  #pad :is(#pause, #pour, #laser, #boost, #again) { background: #c0c0c0; }
+  #pad :is(#pause, #pour, #act, #laser, #boost, #again), :is(.pong, .sandbox, .flight, .acts) #pad [data-key]:not([id]) { color: #000; }
+  #pad :is(#pause, #pour, #act, #laser, #boost, #again) { background: #c0c0c0; }
 
   .codewindow { --fill: #fff; }
   .codewindow .lines { background: #dfdfdf; color: #3c3c3c; }

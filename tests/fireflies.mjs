@@ -16,10 +16,10 @@ function hsv(h, s, v) { // as in engine.js
 }
 const preset = PATTERNS.find(p => p.id === 'fireflies'), sliders = Object.fromEntries(preset.options.map(o => [o.id, o]));
 const DEFAULT = Object.fromEntries(preset.options.map(o => [o.id, o.default]));
-function make(options = { ...DEFAULT }) { // the preset with a view inside
+function make(options = { ...DEFAULT }, clock = { now: () => 0 }) { // the preset with a view inside. Its clock stands still, so that a busy computer cannot make it leave out a step
   const said = [];
-  const p = new Function('hsv', 'say', 'options', FIREFLIES + `
-;return { Swarm, frame, voxel, way, DT, STEPS, DEEP, EMBER, MOST, get swarm() { return swarm; }, put: s => { swarm = s; } };`)(hsv, text => said.push(text), options);
+  const p = new Function('hsv', 'say', 'options', 'performance', FIREFLIES + `
+;return { Swarm, frame, voxel, way, DT, STEPS, DEEP, EMBER, MOST, get swarm() { return swarm; }, put: s => { swarm = s; } };`)(hsv, text => said.push(text), options, clock);
   return Object.assign(p, { said, options });
 }
 const worst = (a, b) => a.reduce((most, v, i) => Math.max(most, Math.abs(v - b[i])), 0);
@@ -124,7 +124,7 @@ for (const run of JSON.parse(readFileSync(new URL('./fireflies.json', import.met
 
 // 6. fast enough, also with every slider at its worst
 {
-  const p = make({ ...DEFAULT, count: sliders.count.max, range: sliders.range.max, delay: sliders.delay.max }), times = [];
+  const p = make({ ...DEFAULT, count: sliders.count.max, range: sliders.range.max, delay: sliders.delay.max }, performance), times = [];
   for (let i = 0; i < 60; i++) {
     const start = performance.now();
     p.frame(i / 30, 3 / 30); // the speed slider at 3

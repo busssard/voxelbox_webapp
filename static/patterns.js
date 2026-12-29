@@ -2,6 +2,8 @@ import { EXAMPLES } from './examples.js';
 import { ROCKS } from './rocks.js';
 import { DODGE } from './dodge.js';
 import { FIREFLIES } from './fireflies.js';
+import { FISHTANK } from './fishtank.js';
+import { BATHTUB } from './bathtub.js';
 
 // Each pattern is plain code. voxel(x, y, z, t) gives the colour of one LED:
 // [red, green, blue] from 0 to 1, or nothing for off. frame(t, dt) is optional and
@@ -14,6 +16,7 @@ import { FIREFLIES } from './fireflies.js';
 // letters(text, high) draws any text, 20 LEDs high or less: { wide, signs, at }. at(column, y, colour) gives the colour of one LED of it, or nothing.
 // pages(text, most) draws a whole text in rows, as large as it fits on one side but not higher than most: a list of { high, at }.
 // person makes the figure of the camera from the directions of its limbs, see pose.js: build(directions), stand(joints, scale, x), fill(joints, scale, put).
+// touch({ from, to, on, tap }) is optional and gets a finger or the mouse on the box: where its line of sight goes in and out, see touch.js. act: 'Food' gives the preset a big key with this name, it sends key('space').
 // tell(data) sends something to the other player, hear(data) is optional and gets what pong.js and the other player send.
 export const PATTERNS = [
   { id: 'model', name: '3D model or scan' },
@@ -719,7 +722,15 @@ function voxel(x, y, z) { return world.voxel(x, y, z); }
 function hear(message) { world.hear(message); }
 function key(name) { world.key(name); }
 function release(name) { world.release(name); }` },
-  { id: 'rocks', name: 'Rock belt', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
+  { id: 'fishtank', name: 'Fish tank', group: 'Interactive', act: 'Food', view: { yaw: 0.32, pitch: 0.16, dist: 46 }, thumb: { options: { light: 'day', fish: 1 } }, options: [
+    { id: 'fish', type: 'slider', label: 'How many fish', min: 3, max: 20, default: 13 },
+    { id: 'light', type: 'choice', label: 'Light', choices: [['turns', 'Day and night in turn'], ['day', 'Day'], ['night', 'Night']], default: 'turns' },
+  ], code: FISHTANK },
+  { id: 'bathtub', name: 'Rubber ducks', group: 'Interactive', act: 'Splash', view: { yaw: 0.4, pitch: 0.3, dist: 47 }, thumb: { options: { ducks: 1, foam: false } }, options: [
+    { id: 'ducks', type: 'slider', label: 'How many ducks', min: 1, max: 5, default: 3 },
+    { id: 'foam', label: 'Foam and soap bubbles', default: true },
+  ], code: BATHTUB },
+  { id: 'rocks', name: 'Spaceship', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
   { id: 'dodge', name: 'Block dodge', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: DODGE },
   { id: 'text', name: 'Text', thumb: { still: true, options: { text: 'Hi', way: 'all', size: 20, rainbow: true } }, options: [
     { id: 'text', type: 'text', label: 'Your text', max: 60, hint: 'Write something', default: 'Hello' },
