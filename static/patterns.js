@@ -369,7 +369,7 @@ function paddle(at) { // a bright frame, so the ball stays visible through the o
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
   { id: 'rocks', name: 'Spaceship', group: 'Games', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: ROCKS },
-  { id: 'dodge', name: 'Block dodge', group: 'Games', game: true, view: { yaw: 0.08, pitch: 0.2, dist: 43 }, code: DODGE },
+  { id: 'dodge', name: 'Block dodge', group: 'Games', game: true, view: { yaw: 0.08, pitch: 0.42, dist: 43 }, options: [{ id: 'flat', label: 'Only to the left and right, for small rooms', default: false }], code: DODGE },
   { id: 'camera', name: 'Camera', group: 'Interactive' },
   { id: 'mic', name: 'Microphone', group: 'Interactive', view: { yaw: 0.42, pitch: 0.27, dist: 45 }, options: [ // the code is in sound.js
     { id: 'look', type: 'choice', label: 'Show it as', choices: [['wave', 'Waveform'], ['bands', 'Spectrum'], ['tube', 'Tube']], default: 'wave' },

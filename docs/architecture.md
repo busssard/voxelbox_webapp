@@ -148,7 +148,7 @@ Without any of these the corner shows the number that another visitor's page kno
 
 ## Camera and microphone
 
-* **Camera**: `camera.js` asks for the camera and gives each picture to the worker of the chosen way. That worker loads its model through `camera-load.js` and answers with a relief (a colour and a depth for each of the 20 x 20 LEDs of the front) or, for the body, 17 joints. The page passes it to the engine, as `relief` for the tile Camera or as `hear` for Block dodge. `relief.js` and `pose.js` put it into the box.
+* **Camera**: `camera.js` asks for the camera and gives each picture to the worker of the chosen way. That worker loads its model through `camera-load.js` and answers with a relief (a colour and a depth for each of the 20 x 20 LEDs of the front) or, for the body, 17 joints, the place to the side and the distance from the camera. The page passes it to the engine, as `relief` for the tile Camera or as `hear` for Block dodge. `relief.js` and `pose.js` put it into the box.
 * **Microphone**: `mic.js` asks for it, `mic-worklet.js` in the audio thread sends pieces of 256 samples through a `MessageChannel` straight to the engine, and `sound.js` makes the picture. The page is not in between, so it cannot hold up the sound.
 
 Both stop when another tile is chosen.
