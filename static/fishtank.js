@@ -39,8 +39,8 @@ let clock = 0, day = 1, taps = [], brave = 0, meal = rnd(25, 40), air = 1, told 
 
 function hatch(name, i) {
   const kind = KINDS[name], first = { clown: [7, 11, 8, 0.15], angel: [13, 7, 13, 3.3], ray: [13, 16, 11, 0.3] }[name];
-  const [x, y, z, yaw] = i < 14 && first || [rnd(4, 15), rnd(...kind.deep), rnd(4, 15), rnd(0, TURN)];
-  return { kind, name, at: [x, y, z], yaw, tilt: 0, turn: 0, pace: kind.pace, phase: rnd(0, TURN), swing: 1, goal: null, until: 0, fear: 0, rest: 0, own: rnd(-1, 1) };
+  const start = i < 14 && first, [x, y, z, yaw] = start || [rnd(4, 15), rnd(...kind.deep), rnd(4, 15), rnd(0, TURN)];
+  return { kind, name, at: [x, y, z], yaw, tilt: 0, turn: 0, pace: kind.pace, phase: rnd(0, TURN), swing: 1, goal: start ? [clamp(x + Math.cos(yaw) * 9, 3, 16), y, clamp(z + Math.sin(yaw) * 9, 3, 16)] : null, until: clock + 6, fear: 0, rest: 0, own: rnd(-1, 1) };
 }
 const nose = (f, far = f.kind.long / 2) => [f.at[0] + Math.cos(f.yaw) * Math.cos(f.tilt) * far, f.at[1] + Math.sin(f.tilt) * far, f.at[2] + Math.sin(f.yaw) * Math.cos(f.tilt) * far];
 
@@ -54,7 +54,7 @@ function frame(t, dt) {
   hand(dt);
   for (let part = Math.ceil(dt * 30), i = 0; i < part; i++) swim(dt / part);
   feed(dt);
-  if (Math.random() < dt * 0.8) press(rnd(0, 19), rnd(0, 19), rnd(-3, 3), 2.5); // a little wind
+  if (Math.random() < dt * 0.8) dent(rnd(0, 19), rnd(0, 19), rnd(-3, 3), 2.5); // a little wind
   flow(dt);
   draw();
 }
@@ -81,7 +81,7 @@ function drop(x, z) { // food, or the third tap of a knock
   taps = [...taps.filter(t => clock - t < KNOCK), clock];
   if (taps.length > 2 && clock > brave) { taps = []; brave = clock + AFRAID + CALM; for (const f of fish) f.fear = AFRAID + rnd(0, 1.5); return; }
   for (let i = 0; i < 6 && food.length < 40; i++) food.push({ at: [clamp(x + rnd(-1.5, 1.5), 1.5, 17.5), TOP + 0.5, clamp(z + rnd(-1.5, 1.5), 1.5, 17.5)], age: rnd(-0.6, 0), way: rnd(0, TURN) });
-  press(clamp(x, 0, 19), clamp(z, 0, 19), 7);
+  dent(clamp(x, 0, 19), clamp(z, 0, 19), 7);
   if (!told) say(told = '');
 }
 say('Tap on the box to feed the fish. Hold still and they come to look.');
@@ -172,7 +172,7 @@ function draw() {
   air -= 1 / 30;
   if (air < 0) { air = rnd(1.5, 6); for (let i = 0; i < 2 + rnd(0, 4); i++) bubbles.push({ x: 15.5 + rnd(-0.5, 0.5), y: 17 + i * 1.6, z: 4 + rnd(-0.5, 0.5), way: rnd(0, TURN) }); }
   for (const b of bubbles) { b.y -= 0.16; if (b.y < 17) dot([b.x + Math.sin(b.y + b.way) * 0.7, b.y, b.z + Math.cos(b.y * 0.8 + b.way) * 0.7], [0.65, 0.9, 1], 0.9); }
-  while (bubbles.length && bubbles[0].y < TOP) { const b = bubbles.shift(); press(b.x, b.z, -2); }
+  while (bubbles.length && bubbles[0].y < TOP) { const b = bubbles.shift(); dent(b.x, b.z, -2); }
   if (day < 1) for (let i = 0; i < 24; i++) { // tiny things that glow at night
     const a = i * 2.4, b = clock * 0.13 + i, k = (0.5 + 0.5 * Math.sin(clock * 0.9 + a * 3)) ** 2 * (1 - day);
     dot([9.5 + 8.5 * Math.sin(b + a), 9 + 6.5 * Math.sin(b * 0.6 + a * 2), 9.5 + 8.5 * Math.cos(b * 0.8 + a * 3)], [0.2, 0.9, 0.75], k * 0.6);
