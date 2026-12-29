@@ -754,7 +754,7 @@ function voxel(x, y, z) {
   const i = (x + y * 20 + z * 400) * 3;
   if (now[i] + now[i + 1] + now[i + 2] > 0.02) return [now[i], now[i + 1], now[i + 2]];
 }` },
-  { id: 'line', name: 'One line', group: 'Geometry', view: { yaw: 0.26, pitch: 0.14, dist: 44 }, options: [
+  { id: 'line', name: 'One line', group: 'Geometry', view: { yaw: 0.26, pitch: 0.14, dist: 44 }, thumb: { options: { kind: 'koch', paint: 'rainbow', long: 100 }, code: LINE.replace('head = tail = rested = 0;', 'head = way.length; tail = rested = 0;') }, options: [
     { id: 'kind', type: 'choice', label: 'Pattern', choices: [['all', 'All in turn'], ['hilbert', 'Hilbert curve'], ['large', 'Hilbert curve, large'], ['spiral', 'Spiral'], ['koch', 'Koch snowflake'], ['sierpinski', 'Sierpinski triangle'], ['wool', 'Ball of wool'], ['knot', 'Trefoil knot'], ['zigzag', 'Zigzag'], ['walk', 'Random walk']], default: 'all' },
     { id: 'paint', type: 'choice', label: 'Colours', choices: [['rainbow', 'Rainbow along the line'], ['one', 'One colour'], ['two', 'From one colour to another']], default: 'rainbow' },
     { id: 'tint', type: 'colour', label: 'Colour', default: '#33aaff', needs: { paint: ['one', 'two'] } },

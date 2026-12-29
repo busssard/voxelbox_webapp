@@ -23,6 +23,8 @@ const { WAYS, ORDER } = make(), DT = 1 / 30;
 
 check('every pattern can be chosen', preset.options[0].choices.map(([id]) => id).join() === ['all', ...ORDER].join(), ORDER.join(', '));
 
+check('the small picture shows a finished pattern', preset.thumb.code !== LINE && preset.thumb.code.includes('head = way.length;'));
+
 // 1. the ways. Steps go to one of the 6 LEDs right beside, never over an edge or a corner
 const PROMISE = { hilbert: 8000, walk: 8000, large: 379, spiral: 2190, zigzag: 2110 }; // these never come back to an LED, and visit so many. The others may cross their own way
 for (const kind of ORDER) {
