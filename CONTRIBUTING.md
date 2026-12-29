@@ -40,7 +40,7 @@ All other tiles show their code as well. Changing one of them is a good way to l
    }` },
    ```
 
-   The tile with its small picture appears by itself. Sliders, lists, text fields, keys, sounds and scores are possible too, see [docs/presets.md](docs/presets.md).
+   The tile with its small picture appears by itself. Sliders, lists, text fields, colours, keys and scores are possible too. [docs/howto-applet.md](docs/howto-applet.md) goes through it step by step, [docs/presets.md](docs/presets.md) lists everything a preset can use.
 4. Run the main test, it checks that every animation works and is fast enough: `node tests/test.mjs` (Node 22 or newer).
 5. Commit, push, and open a **pull request**. A sentence about what it shows is enough, a picture is even better.
 
