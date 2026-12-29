@@ -3,6 +3,7 @@
 import { N, ALL, NONE, led } from './draw.js';
 
 const M = (N - 1) / 2, LINEAR = Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.2);
+const X = Uint8Array.from({ length: N * N }, (_, c) => c % N), Y = X.map((_, c) => c / N), SQUARE = Float64Array.from({ length: 2 * N + 1 }, (_, d) => (d - N) ** 2);
 const clamp = v => Math.min(1, Math.max(0, v)), glide = (from, to, dt, speed) => from + (to - from) * (1 - Math.exp(-dt * speed));
 
 // Blows a flat picture up like a balloon: how far each LED of it reaches to the front and back. Closed outlines are filled.
@@ -21,18 +22,25 @@ export function balloon(sheet) {
     }
     return { list, open, around };
   };
-  const full = sheet.slice(), deep = new Float32Array(N * N), balls = [];
+  const full = sheet.slice(), deep = new Float32Array(N * N), lit = [], free = [];
   for (let c = 0; c < N * N; c++) if (sheet[c] === NONE && !seen[c]) {
     const { list, open, around } = flood(c);
     if (!open) { const colour = [...around].sort((a, b) => b[1] - a[1])[0][0]; for (const i of list) full[i] = colour; }
   }
-  for (let c = 0; c < N * N; c++) if (full[c] !== NONE) {
+  for (let c = 0; c < N * N; c++) (full[c] === NONE ? free : lit).push(c);
+  // squared distances from a table: this runs for up to 400 x 400 pairs, again for every picture while the drawing grows
+  const ball = lit.map(c => {
     const x = c % N, y = Math.floor(c / N);
-    let r = Math.min(x, y, N - 1 - x, N - 1 - y) + 1;
-    for (let q = 0; q < N * N; q++) if (full[q] === NONE) r = Math.min(r, Math.hypot(q % N - x, Math.floor(q / N) - y));
-    balls.push([x, y, (r - 0.5) ** 2]);
+    let r = (Math.min(x, y, N - 1 - x, N - 1 - y) + 1) ** 2;
+    for (let i = 0; i < free.length; i++) { const d = SQUARE[X[free[i]] - x + N] + SQUARE[Y[free[i]] - y + N]; if (d < r) r = d; }
+    return (Math.sqrt(r) - 0.5) ** 2;
+  });
+  for (const c of lit) {
+    const x = c % N, y = Math.floor(c / N);
+    let most = 0.25;
+    for (let i = 0; i < ball.length; i++) { const h = ball[i] - SQUARE[X[lit[i]] - x + N] - SQUARE[Y[lit[i]] - y + N]; if (h > most) most = h; }
+    deep[c] = Math.sqrt(most);
   }
-  for (const [x, y] of balls) deep[x + y * N] = Math.sqrt(balls.reduce((most, [a, b, r]) => Math.max(most, r - (a - x) ** 2 - (b - y) ** 2), 0.25));
   return { sheet: full, deep };
 }
 

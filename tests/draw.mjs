@@ -212,6 +212,9 @@ const some = (space = false) => ({ look: look({ way: space ? 'space' : ['turn', 
     const list = await frames(way.again || way.way === 'space' ? 130 : 60), ms = list.map(m => m.ms).sort((a, b) => a - b);
     check(`time per picture, ${name}`, !inbox.some(m => m.type === 'codeError') && list.at(-1).data.some(v => v) && ms[ms.length >> 1] < 10, `${ms[ms.length >> 1].toFixed(2)} ms, the slowest ${ms.at(-1).toFixed(2)} ms`);
   }
+  const sheet = paint([stroke([[3, 3], [17, 3], [17, 17], [3, 17], [3, 3]], { size: 4 }), stroke([[0, 10], [20, 10]], { size: 4, colour: GOLD })]).grid.slice(0, 400), b0 = performance.now();
+  for (let i = 0; i < 200; i++) balloon(sheet);
+  check('time to blow up a large drawing, done anew while it grows', performance.now() - b0 < 1000, `${((performance.now() - b0) / 200).toFixed(2)} ms`);
   const t0 = performance.now();
   for (let i = 0; i < 200; i++) paint(strokes);
   check('time to work out a drawing of 3 strokes', performance.now() - t0 < 2000, `${((performance.now() - t0) / 200).toFixed(2)} ms`);
