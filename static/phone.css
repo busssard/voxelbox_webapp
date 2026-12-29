@@ -31,7 +31,7 @@
   #patterns [role=group], body.coding #patterns [role=group] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px 4px; }
   #patterns button { flex-direction: column; gap: 4px; padding: 6px 1px 4px; text-align: center; font-size: 13px; }
   #skinRow, #foot { margin: 0; }
-  #foot a { padding-block: 11px; }
+  #foot a { min-width: 44px; padding-block: 11px; text-align: right; }
   #skin, #playerName { min-height: 44px; }
   #codeTools a { padding-block: 11px; }
 
@@ -118,6 +118,9 @@
   aside { grid-area: 2 / 2; padding-bottom: calc(var(--send) + 10px); }
   #patterns, #patterns details { scroll-margin-top: 10px; }
   main > .bar.send { grid-area: 1 / 2 / span 2 / 3; align-self: end; }
+
+  #air, .game #air { top: auto; bottom: 12px; } /* the queue and the buttons fill the upper edge */
+  .game #air { max-width: calc(100% - 330px); } /* between the thumbs */
 
   /* a game: the whole screen, and a thumb on each side */
   .game { --row: 0px; --key: 56px; }
