@@ -183,7 +183,7 @@ function draw(dt, t) {
       }
     }
   }
-  const shine = gone ? 0.35 : safe > 0 ? 0.65 + 0.35 * Math.cos(safe * 4 * Math.PI) : 1; // pulses twice per second as long as nothing can hit it
+  const shine = gone ? 0.35 : safe > 0 ? 0.78 + 0.22 * Math.cos(safe * 4 * Math.PI) : 1; // pulses twice per second as long as nothing can hit it
   if (phase !== 'over') for (let i = 0; i < 8000; i++) if (level[i] > 0.05) {
     for (let k = 0; k < 3; k++) light[i * 3 + k] = Math.max(light[i * 3 + k] * (1 - level[i]), TINT[part[i]][k] * shine * level[i]);
   }
