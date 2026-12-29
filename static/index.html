@@ -36,6 +36,8 @@
       <button data-key="left" aria-label="Turn left" aria-keyshortcuts="ArrowLeft A">▲</button>
       <button data-key="down" aria-label="Turn down" aria-keyshortcuts="ArrowDown S">▲</button>
       <button data-key="right" aria-label="Turn right" aria-keyshortcuts="ArrowRight D">▲</button>
+      <button data-key="laser" id="laser" aria-keyshortcuts="Space" title="Space" hidden>Laser</button>
+      <button data-key="boost" id="boost" title="Shift, held down" hidden>Boost</button>
     </div>
     <div id="halves" hidden><p id="half1"></p><p id="half2"></p></div>
     <p id="say" role="status"></p>
@@ -102,7 +104,7 @@
   <label id="skinRow">Skin <select id="skin"></select></label>
   <div id="patterns" role="radiogroup" aria-label="Pattern"></div>
   <div id="cameraBox" class="settings" hidden>
-    <div id="cameraMode" class="row" role="radiogroup" aria-label="What the camera shows"><button data-mode="face" class="quiet" role="radio">My face</button><button data-mode="near" class="quiet" role="radio">Everything near</button></div>
+    <div id="cameraMode" class="row" role="radiogroup" aria-label="What the camera shows"><button data-mode="face" class="quiet" role="radio">My face</button><button data-mode="body" class="quiet" role="radio">My body</button><button data-mode="near" class="quiet" role="radio">Everything near</button></div>
     <button id="cameraGo" class="quiet wide">Start camera</button>
     <button id="cameraFlip" class="quiet" hidden>Use the other camera</button>
     <p id="cameraInfo" role="status"></p>

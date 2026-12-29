@@ -20,15 +20,15 @@ Every push to `main` puts the page on https://busssard.github.io/voxelbox_webapp
 ## What it does
 
 * **Patterns** with live code: change the code, the preview and the box follow as you type.
-* **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors or five gliders. When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
+* **Game of life**: Conway's Game of Life in three dimensions. Every LED is a cell with 26 neighbours, and what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age. A world starts with a random cloud, a cloud with mirrors, five gliders or only the first layer. Or you draw the first cells yourself, see [below](#draw-your-own-world). When it has died out, stands still or repeats itself, it fades out and the next one comes by itself, so it can run for hours. Space or a game key starts a new one at once. See [Rules of the Game of life](#rules-of-the-game-of-life).
 * **3D models and scans**: STL, OBJ, PLY (meshes, point clouds, splats) and GLB, by button or by dropping the file on the page. Drag the yellow handle to turn the model in steps of 5 degrees. Colours from the file are used. GLB with Draco or Meshopt compression and USDZ are not supported.
 * **Snake**: steer with the arrow keys, W A S D or the keys below the picture, always from the point of view of the snake. The four lights around its head have the colours of these keys: red is its left, green its right, blue its up, cyan its down. P pauses. Tick "Fly through walls to the opposite side" to play without walls, also during a game. The score appears in the cube itself as a solid number: on the back wall after a bite, and big in front after the game.
 * **Pong** in 3D for two players on two computers or phones, for four, one on each side of the box, for two on one device, or against the computer. Arrow keys, W A S D or the keys below the picture move the paddle, held down. The further outside the ball hits it, the more it turns away. The ball starts slowly, with 8 LEDs per second, and gets faster evenly with time, by 0.5 every second up to 28. After a point it starts slowly again. It changes its colour whenever it touches the top or the bottom. First to 7. The green square on the walls is as deep in the box as the ball, its white spots are straight beside it. See [Pong against someone else](#pong-against-someone-else).
-* **Rock belt**: fly through space and dodge what comes out of the depth. Arrow keys, W A S D or the keys below the picture move the ship, held down. It plays by itself until somebody presses a key. See [below](#rock-belt).
+* **Rock belt**: fly through space and dodge what comes out of the depth. Arrow keys, W A S D or the keys below the picture move the ship, held down. Shift is the boost, Space fires the laser. It plays by itself until somebody presses an arrow key. See [below](#rock-belt).
 * **Sandbox**: pour sand, water, lava, seeds and more into a world of 20 x 20 x 20 cells and watch what they do to each other. See [Sandbox](#sandbox).
 * **Text**: type a text of up to 60 characters and it appears in the box at once. **All at once** (the standard): the whole text stands still in front, in up to three rows and as large as possible, and gets smaller as it gets longer. About 15 letters fit. A longer text turns page by page over the front and the right side, and the page says so. A word with more than about 5 letters is cut, at a hyphen or a capital if it has one. **Around the box**: every side shows one word at a time, the front and the right side above, the back and the left side below, so that no text shines through behind another. If a word is too long for one side, the text runs like a news ticker. **Across the front**: runs from right to left. **Letter by letter**: from the back to the front. The letter size is automatic (as large as whole words can be seen) or set by hand from 7 to 20 LEDs, for "All at once" that is the largest size allowed. Up to 12 LEDs the letters are always capitals. In one colour or as a rainbow. Umlauts, accents and emoji work, languages written from right to left do not.
 * **Clock**: hours and minutes of this device in the middle of the box. Every 10 seconds it turns by 90 degrees to the next side: front, right, back, left. In these 10 seconds the colour goes from green over yellow to red, so it also tells when the next turn comes.
-* **Camera**: your face in the cube, live and in relief, like a mirror. Or everything that is near the camera, cut out by its distance. See [below](#camera).
+* **Camera**: your face in the cube, live and in relief, like a mirror. Or your whole body as a small figure that moves like you, or everything that is near the camera, cut out by its distance. See [below](#camera).
 * **Microphone**: speak, clap or play music, and the waveform runs through the cube from the front to the back. Also as a spectrum or as a tube. See [below](#microphone).
 * **Draw**: draw with the finger, a pen or the mouse, and it lights up in the box at once. The drawing turns around its middle, becomes a round body on the potter's wheel, or you paint in space, layer by layer. See [below](#draw).
 * **MIDI controllers**: play the games with keys, pads, knobs and faders, and use the page as an instrument: speed, brightness, colour and patterns by hand. See [Play with a MIDI controller](#play-with-a-midi-controller).
@@ -62,24 +62,41 @@ A checkbox with the id `rainbow` hides the colour picker while it is ticked. `th
 
 The first numbers say with how many living neighbours a cell stays alive, the second with how many a new one is born. The flat original is 2,3/3. How long worlds live is measured in 200 random clouds each (the middle one, and the range of 8 out of 10), at 3 generations per second.
 
-| Name | Rule | A cloud lives for | Why it is here |
-|---|---|---|---|
-| Sparks | 4,5/5 | 40 generations (29 to 50) | Carter Bays, 1987 |
-| Blocks | 5,6,7/6 | 24 generations (19 to 31) | Carter Bays, 1987. Conway's glider, two layers thick, flies here too. Often leaves small blocks |
-| Embers | 4,5,10/5 | 80 generations (56 to 114) | Sparks, but crowded cells with 10 neighbours survive, so it lives twice as long |
-| Coral | 2,5,6,7/6,9 | 93 generations (74 to 129) | Blocks with two more numbers. Half of the worlds leave a shape that stands still |
+| Name | Rule | A cloud lives for | The first layer lives for | Why it is here |
+|---|---|---|---|---|
+| Sparks | 4,5/5 | 40 generations (29 to 50) | 20 (15 to 30) | Carter Bays, 1987 |
+| Blocks | 5,6,7/6 | 24 generations (19 to 31) | 26 (20 to 34) | Carter Bays, 1987. Conway's glider, two layers thick, flies here too. Often leaves small blocks |
+| Embers | 4,5,10/5 | 80 generations (56 to 114) | 26 (17 to 40) | Sparks, but crowded cells with 10 neighbours survive, so it lives twice as long |
+| Coral | 2,5,6,7/6,9 | 93 generations (74 to 129) | 58 (34 to 99) | Blocks with two more numbers. Half of the worlds leave a shape that stands still |
 
 Bays looked for rules that have a glider and do not grow forever ([Candidates for the Game of Life in Three Dimensions](https://wpmedia.wolfram.com/sites/13/2018/02/01-3-1.pdf), [later rules](https://content.wolfram.com/sites/13/2018/02/16-4-7.pdf)). The other two come from trying several hundred variations of his rules in this box and keep his gliders. In all four a glider of 10 cells moves by one LED along two axes every 4 generations, and is back where it started after 80.
 
+**Only the first layer.** The world starts flat, at the front, and has to grow into the depth by itself. The box is closed like a donut, so it always grows to the back side in the same way, and both halves meet in the middle. A layer filled at random soon dies out, however full it is. Tried from 10 % to 100 % of the cells, and with the best of them, measured in 200 worlds each, Sparks lives for 15 generations, Blocks for 11, Embers for 23 and Coral for 34. That is 4 to 11 seconds. So the layer has stripes with a gap of 2 LEDs, 3 wide, for Blocks 2 wide, and one cell in ten is missing. They live longer with every rule, and the Blocks get through 17 of the 20 layers instead of 5. The holes matter: without them Sparks and Embers are gone after 2 generations, and with the Blocks half of the box lights up at the same time.
+
 A world that is still busy after 600 generations also has to go. There are never more than 6 generations per second, whatever the speed slider says, so that nothing flashes more than 3 times per second. To try your own rule, change the numbers in `RULES` in the code.
+
+### Draw your own world
+
+Choose "My drawing" at "Start with". The drawing area is the one of [Draw](#draw), "Paint in space", with the same tools: brush, eraser, fill, two mirrors, undo and redo. It begins with the first layer, and the slider goes through the box from front to back, from top to bottom or from right to left. A frame in the box shows the layer in hand. You can also draw straight on the box in the picture.
+
+* A tap or a stroke makes cells, and if it begins on a living cell it takes them away. While you draw nothing moves.
+* "Let it live" starts the world, "Draw" goes back to the drawing, and so does the next stroke. After the end the same drawing starts again by itself.
+* The brush is 2 LEDs wide at the start, because a cell needs neighbours. Measured with rings, hearts and other shapes in the first layer: with 1 LED most drawings are gone after 1 to 5 generations, except in Coral, with 2 LEDs they live for 5 to 22.
+* The drawing stays in the browser's storage. It is not sent anywhere, except as light to the box.
+
+The page tells the preset with `hear({ cells, frame, lives })`: the numbers of the living cells, x + 20 y + 400 z, the LEDs of the frame, and whether the world lives.
 
 ## Rock belt
 
-The front of the cube is your window. Rocks, walls with a gap, tunnels that bend, a turning bar and a slow giant come towards you, always at full speed, 12 LEDs per second, and closer together with every wave. Every ring is 10 points, 5 LEDs of flight are 1. Three hits and the ship is lost, five rings repair one. After a hit nothing can touch you for 2 seconds. The three light blue pairs at the bottom are the shield.
+The front of the cube is your window. Rocks, walls with a gap, tunnels that bend, a turning bar and a slow giant come towards you, always at full speed, 12 LEDs per second or 20 with the boost, and closer together with every wave. Every ring is 10 points, 5 LEDs of flight are 1. Three hits and the ship is lost, five rings repair one. After a hit nothing can touch you for 2 seconds. The three light blue pairs at the bottom are the shield.
+
+**Boost.** Hold Shift, or the button Boost. Within a quarter of a second the ship flies at 20 LEDs per second instead of 12, and just as softly it gets slower again. The stars become long lines and the wings burn too. The way counts, so points come 1.7 times as fast, but you see everything only 0.85 seconds before it arrives instead of 1.4. A simulated player who reacts after 0.3 seconds got about 300 points per flight with and without the boost, only in 54 seconds instead of 91 (58 flights).
+
+**Laser.** Space, or the button Laser, shoots straight ahead from the nose. The first rock in the way breaks, also if the beam passes one LED beside it. The slow giant only gets smaller. Rings let the beam through, walls, tunnels and the turning bar stop it. After every shot, also one that hits nothing, it loads for 5 seconds. The yellow green bar on the right side of the box shows how far it is, and blinks once per second when the laser is ready.
 
 **How to read the depth.** Things are dark blue far away, then red, and orange in front of you. A beam from the nose shows where you are heading, up to the first thing in the way. 0.8 seconds before something arrives, its outline appears around the ship. The colours stay apart for colour blind people, and `tests/rocks.mjs` measures that.
 
-**Always a way through.** The way depends only on a random number at the start. The test flies 2000 waves up to the highest speed, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.25 seconds, can still get past it. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more.
+**Always a way through**, at the normal speed and without the laser. The way depends only on a random number at the start, not on the boost. The test flies 2000 waves, looks at every place where the ship can be, and checks that whoever is safe when something comes into sight, and reacts within 0.25 seconds, can still get past it. It takes about 15 seconds. `node tests/rocks.mjs 36000` flies more. The boost is your own risk: whoever holds it can be too late for a gap. Whoever lets go of it within 0.25 seconds when something comes into sight still gets through in all but about 1 of 250 waves.
 
 The code is `static/rocks.js`. A preset can also take positions instead of keys, from a knob for example: `aim({ x, y })` with values from 0 to 1. `view: { yaw, pitch, dist }` next to its `code` is the place of the camera.
 
@@ -138,25 +155,28 @@ Inside runs [MicroPython](https://micropython.org) in the engine's worker (`stat
 
 ## Camera
 
-Press "Start camera". There are two ways to use it, and next to the camera picture a second one shows the depth: near is pink, far is cyan. With "Paint: Depth in colours" the cube gets these colours too.
+Press "Start camera". There are three ways to use it. For the face and for everything near, a second picture next to the camera picture shows the depth: near is pink, far is cyan. With "Paint: Depth in colours" the cube gets these colours too.
 
 * **My face**: look into the camera. The page follows the largest face and builds a relief from it: the nose comes forward, and when you turn, tilt or nod, the head in the cube does the same, mirrored. Eyes, brows and mouth are drawn larger and with more contrast than they are, uneven light on the face is evened out, and hair and outline come from the picture. Skin keeps its own colour and brightness: only the exposure of the room is corrected, measured on the whole picture. Very dark skin is shown a little lighter, or its LEDs would look like switched off. Without a face the cube fades to dark.
+* **My body**: step back until the camera sees you. A small person stands in the cube and does what you do, mirrored, also when you turn, crouch or walk to the side. It has the same average proportions for everybody: only the directions of your limbs are used, not your shape or your clothes. Legs that the camera does not see, under a desk for example, stand straight, and a hand outside of the picture is where its arm points to. It follows one person.
 * **Everything near**: people, hands and things, whatever is near stands in front, what is farther away lies deeper, and beyond a limit it is dark. "Depth of the room" moves this limit. The picture slowly follows what is near, so that it fills the cube.
-* **Turn left or right** and **Tilt around z** set the side of the box the face looks to: 90 degrees is the right side, -90 the left, 180 the back. Z runs from front to back. Both work while the camera runs, for both ways to use it.
+* **Turn left or right** and **Tilt around z** set the side of the box the face looks to: 90 degrees is the right side, -90 the left, 180 the back. Z runs from front to back. Both work while the camera runs, for all three ways to use it.
 
 **Pictures stay on the device.** They go from the camera to a worker of the same page and are gone after that. Nothing is saved, nobody is recognised or compared, and only the colours of the 8000 LEDs go to the cube, when you press send. No other website is asked while it runs, except that a local page without its own copy of the files takes them from the public page.
 
-| | My face | Everything near |
-|---|---|---|
-| Finds | 478 points in 3D (MediaPipe Face Landmarker) and the hair (Selfie Segmenter) | how near each pixel is (Depth Anything V2 Small, with ONNX Runtime) |
-| Loads at the first start | 7 MB, later from the browser's storage | 25 MB, or 33 MB if the graphics chip has no half precision |
-| Runs on | processor | graphics chip through WebGPU, else processor |
-| Files | `static/face-worker.js`, `static/face.js` | `static/near-worker.js`, `static/near.js` |
-| Time per picture | 17 ms for the points, 5 ms to cut out the head, 9 ms for the hair (every second picture), 1 ms for the relief: 30 per second | 37 ms for the depth, 6 ms to cut, 5 ms for the relief: 21 per second. Without WebGPU 240 ms for the depth: 4 per second |
+| | My face | My body | Everything near |
+|---|---|---|---|
+| Finds | 478 points in 3D (MediaPipe Face Landmarker) and the hair (Selfie Segmenter) | 33 points in 3D (MediaPipe Pose Landmarker, lite) | how near each pixel is (Depth Anything V2 Small, with ONNX Runtime) |
+| Loads at the first start | 7 MB, later from the browser's storage | 8 MB, or 5 MB after the face | 25 MB, or 33 MB if the graphics chip has no half precision |
+| Runs on | processor | processor | graphics chip through WebGPU, else processor |
+| Files | `static/face-worker.js`, `static/face.js` | `static/pose-worker.js`, `static/pose.js` | `static/near-worker.js`, `static/near.js` |
+| Time per picture | 17 ms for the points, 5 ms to cut out the head, 9 ms for the hair (every second picture), 1 ms for the relief: 30 per second | 18 ms for the points, below 1 ms for the figure: 30 per second | 37 ms for the depth, 6 ms to cut, 5 ms for the relief: 21 per second. Without WebGPU 240 ms for the depth: 4 per second |
 
-Measured in Chromium on a laptop (Core i7-12700H with its Intel graphics, camera at 640 x 480). With all processor cores busy with other work it was 15 and 9 per second. Type `cameraTimes` in the browser's console to see the numbers of your own device. The depth model gets a picture of 196 x 196 pixels: 97 % of the cells of a drawn person came out right (95 % with 140 pixels in 30 ms, all with 252 pixels in 52 ms or more). The depth of a still person with camera noise stayed within 0.8 LEDs over 8 seconds, averaged over the cells. Both ways give a colour and a depth for each of the 20 x 20 LEDs of the front, `static/relief.js` shows them and glides between two pictures.
+Measured in Chromium on a laptop (Core i7-12700H with its Intel graphics, camera at 640 x 480). With all processor cores busy with other work it was 15 and 9 per second. Type `cameraTimes` in the browser's console to see the numbers of your own device. The depth model gets a picture of 196 x 196 pixels: 97 % of the cells of a drawn person came out right (95 % with 140 pixels in 30 ms, all with 252 pixels in 52 ms or more). The depth of a still person with camera noise stayed within 0.8 LEDs over 8 seconds, averaged over the cells. The face and everything near give a colour and a depth for each of the 20 x 20 LEDs of the front, `static/relief.js` shows them and glides between two pictures. The body gives 17 joints.
 
-**What does not work**: a face has to be near, at least about an eighth of the width of the picture (1 m in front of the test camera). Turned by 70 degrees or nodding by 45 it is lost. The depth is only nearer and farther, not centimetres, and flat pictures of things can fool it. A tab in the background gets no camera pictures, so the cube goes dark there. Tested with drawn scenes in Chromium, the face also once with a real camera, but not in Firefox or Safari and not measured on a phone.
+**Which model for the body.** There is a small one (lite) and a larger one (full, 3 MB more to load, 27 ms instead of 18 ms per picture). On a drawn person whose joints are known, both were less than one LED off, also in a dark room, 3.4 m away or at a desk. On five NASA pictures, compared with the largest model, full was better where people stood close together or hid their hands, and lite did not find a person who was only half in the picture. The page uses lite, because a phone needs several times as long for each picture and a late figure is worse than a slightly wrong one.
+
+**What does not work**: the figure follows one person, and with several people close together it can mix them up. A face has to be near, at least about an eighth of the width of the picture (1 m in front of the test camera). Turned by 70 degrees or nodding by 45 it is lost. The depth is only nearer and farther, not centimetres, and flat pictures of things can fool it. A tab in the background gets no camera pictures, so the cube goes dark there. Tested with drawn scenes in Chromium, the face also once with a real camera, the body only with a drawn person and with pictures. Not tested in Firefox or Safari and not measured on a phone.
 
 The files are not in the repo. The workflow downloads them in fixed versions, checks their SHA-256 and publishes them with the page. The local page takes them from there too, or from its own copy after `node scripts/get-camera-files.mjs`. The list is `static/camera-files.js`. MediaPipe stays at version 0.10.35, because from 1.0.0 on it reports its use to Google.
 
@@ -204,6 +224,7 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 |---|---|
 | Marker ◀, Stop, Play, Record | player 1 up, left, down, right. They lie like the arrow keys of a computer |
 | Knob 1, fader 1 | position of player 1, left and right, up and down: the paddle in Pong, the ship in Rock belt |
+| Forward, Rewind | boost and laser in Rock belt |
 | M 7, R 6, R 7, R 8 | player 2 up, left, down, right |
 | Knob 8, fader 8 | position of player 2 |
 | Cycle | pause |
@@ -219,7 +240,8 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 |---|---|
 | Keys C, D, E and the black ones between them | left, down, right and up. Below middle C for player 1, from middle C on for player 2 |
 | Key G | pause |
-| Pads 36 to 51 on channel 10, four in a row from the bottom left | the first three of the bottom row are left, down, right, the second one of the row above is up, the fourth is pause. The two rows above that are the same for player 2 |
+| Keys A and B | laser and boost in Rock belt |
+| Pads 36 to 51 on channel 10, four in a row from the bottom left | the first three of the bottom row are left, down, right, the fourth is pause. In the row above the second one is up, the third and fourth are laser and boost in Rock belt. The two rows above that are the same for player 2 |
 | Knobs with the control numbers 1 to 8, 21 to 28 or 70 to 77, as on many small devices | position left and right, position up and down, speed, brightness, colour, size, and the position of player 2 |
 | Pitch wheel | position up and down |
 | Program 1, 2, 3 | the patterns in the order of the page |
@@ -252,7 +274,7 @@ The idea comes from [voxelbox-draw](https://frauzufall.github.io/voxelbox-draw/)
 * **Links** hold the drawing itself, after the `#`, so it reaches no server. A normal drawing takes 100 to 300 characters, the example tree in space about 490. If the strokes do not fit into 1500, the link holds the finished picture. A link that is not exactly what the page would write is refused.
 * The last drawing and the shelf stay in the browser's storage. Ctrl+Z and Ctrl+Y undo and redo, also after "Clear" and after opening another drawing.
 
-`static/draw.js` turns strokes into LEDs and links, `static/draw-body.js` makes the bodies in the worker, `static/draw-bar.js` is the drawing area.
+`static/draw.js` turns strokes into LEDs and links, `static/draw-body.js` makes the bodies in the worker, `static/draw-bar.js` is the drawing area. The [Game of life](#draw-your-own-world) uses it too.
 
 ## Players, queue and leaderboard
 
@@ -364,7 +386,7 @@ It appears in the palette while you type, and the world goes on. Then say in the
 ## Good to know
 
 * **A minute for everybody.** The box changes to the next person about every 30 seconds, but whoever goes on sending joins its queue again and again. So the page makes room by itself: after a minute on the box, counted only while somebody else waits, it stops sending and says why. Alone you may stay as long as "Stop after" allows. The page knows the queue as described below. Without news from the box it only knows the others who send from this page, and shares the time among them, which is a guess.
-* A big halo around the picture means that the box shows you right now, a thin frame that you wait in the queue, a cyan frame that you send but the box does not say more. When a turn begins or ends, or the box throws you out of its queue, a big sign says so; then the page makes a new connection up to three times and stops after about 17 seconds. The page knows all this from port 5006 through `server.py` (the public page asks it too if it runs on the same device: once after a press on "Show my place with server.py", from then on by itself, also after `server.py` was started again), or from the WebSocket if the box sends the answer to `QUEUE` there as text.
+* A big halo around the picture means that the box shows you right now, a thin frame that you wait in the queue, a cyan frame that you send but the box does not say more. When a turn begins or ends, or the box throws you out of its queue, a big sign says so; then the page makes a new connection up to three times and stops after about 17 seconds. The page knows all this from port 5006 through `server.py` (the public page asks it too if it runs on the same device: once after a press on "Show my place with server.py", from then on by itself, also after `server.py` was started again), or from the WebSocket if the box sends the answer to `QUEUE` there as text. As soon as port 5006 is a WebSocket, the public and the local page read it themselves.
 * One frame has 24000 bytes, as one binary WebSocket message on port 5007 (anything else ends the connection with code 1003) or as one UDP packet on port 5005, byte offset `(x + y*20 + z*400)*3`. 30 frames per second use about 44 MB per minute.
 * The box sorts senders by IP address. Two programs on one computer alternate and the picture flickers, so the app refuses to start then (checked on Linux, only for programs with a connected socket).
 * When several people send, the box gives each a turn of about 30 seconds and fades to the next one within a second (seen on its status port on 28 December 2026). Keep sending while you wait: in the public code of the box, whoever is silent for 100 ms loses the place.
@@ -377,10 +399,11 @@ It appears in the palette while you type, and the world goes on. Then say in the
 node tests/test.mjs    # patterns, Snake, Game of life, text, 3D files
 node tests/python.mjs  # every Python example against normal Python, error messages, learning page
 node tests/camera.mjs  # from a face or a depth map to the LEDs
+node tests/pose.mjs    # from a body to the figure in the box
 node tests/mic.mjs     # from sounds to LEDs: pitches, shapes, silence, loud rooms, no flashes
 node tests/draw.mjs    # strokes to LEDs, the bodies they become, undo, links
 node tests/send.mjs    # sending straight to the box, with a fake box that has the rules of the real one
-node tests/rocks.mjs   # Rock belt: always a way through, hits, rings, no flicker, colours
+node tests/rocks.mjs   # Rock belt: always a way through, hits, rings, boost, laser, no flicker, colours
 node tests/online.mjs  # players, queue and leaderboard, with relays on this computer only
 python3 -B tests/test_status.py  # what the box says, and 30 pictures per second whatever happens on that port, with a fake box
 node tests/skins.mjs   # every skin has its files, the address wins, the main colours can be read
@@ -391,6 +414,6 @@ node tests/sandbox.mjs # Sandbox: amounts, piles, levels, every reaction, light 
 
 ## Sources
 
-Sample models: heart, rocket and Fairydust from the VoxelBox repo, MIT (`static/samples/LICENSE`). The phoenix is not from there and not under that licence; it was made smaller for this page, from 800,000 to 25,014 triangles. Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Python: [MicroPython](https://github.com/micropython/micropython) 1.29.0-6 (npm package `@micropython/micropython-webassembly-pyscript`), unchanged, MIT (`static/python/LICENSE`). Camera: [MediaPipe](https://github.com/google-ai-edge/mediapipe) 0.10.35 with its models Face Landmarker (float16, version 1) and Selfie Segmenter (float16, version 1), unchanged, Apache 2.0 (`camera/mediapipe-LICENSE.txt` on the page), and its canonical face model in `tests/face.json`. [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) in 4 bits, unchanged, Apache 2.0, and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, unchanged, MIT (`camera/onnxruntime-LICENSE.txt` on the page). Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).
+Sample models: heart, rocket and Fairydust from the VoxelBox repo, MIT (`static/samples/LICENSE`). The phoenix is not from there and not under that licence; it was made smaller for this page, from 800,000 to 25,014 triangles. Logo: drawn as outlines from the font Game Of Squids by Darrell Flood, "100% free for all use". The font file is not included. Text, also in the box: BabelSans by Manfred Klein (2003), free for private and charity use, with a donation to Doctors Without Borders asked for in case of profit ([his terms](https://scancode-licensedb.aboutcode.org/manfred-klein-fonts-tos.html)). Signatures: [noble-secp256k1](https://github.com/paulmillr/noble-secp256k1) 3.3.0, unchanged, MIT (`static/secp256k1-LICENSE.txt`). Python: [MicroPython](https://github.com/micropython/micropython) 1.29.0-6 (npm package `@micropython/micropython-webassembly-pyscript`), unchanged, MIT (`static/python/LICENSE`). Camera: [MediaPipe](https://github.com/google-ai-edge/mediapipe) 0.10.35 with its models Face Landmarker, Selfie Segmenter and Pose Landmarker lite (all float16, version 1), unchanged, Apache 2.0 (`camera/mediapipe-LICENSE.txt` on the page), and its canonical face model in `tests/face.json`. [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) in 4 bits, unchanged, Apache 2.0, and [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.31.1, unchanged, MIT (`camera/onnxruntime-LICENSE.txt` on the page). Test vectors: [BIP-340](https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki).
 
 Fonts of the skins, packed as WOFF2, licences beside them in `static/fonts`: [VT323](https://github.com/phoikoi/VT323) by Peter Hull (SIL Open Font License 1.1), [Pixel Operator](https://www.dafont.com/pixel-operator.font) by Jayvee Enaguas (CC0 1.0), [Routed Gothic](https://webonastick.com/fonts/routed-gothic/) by Darren Embry (SIL Open Font License 1.1), and the digit 1 of [National Park](https://github.com/benhoepner/National-Park) by The National Park Project Authors (SIL Open Font License 1.1).

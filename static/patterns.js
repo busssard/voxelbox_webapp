@@ -109,20 +109,21 @@ function voxel(x, y, z) {
   const l = light[x + y * 20 + z * 400];
   return l && colour.map(c => c * l);
 }` },
-  { id: 'life', name: 'Game of life', options: [
+  { id: 'life', name: 'Game of life', thumb: { options: { start: 'cloud' } }, options: [
     { id: 'rule', type: 'choice', label: 'Rule', choices: [['sparks', 'Sparks, short and wild'], ['blocks', 'Blocks, closest to the original'], ['embers', 'Embers, glow for longer'], ['coral', 'Coral, leaves shapes behind']], default: 'embers' },
-    { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All three in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders']], default: 'turns' },
+    { id: 'start', type: 'choice', label: 'Start with', choices: [['turns', 'All four in turn'], ['cloud', 'A random cloud'], ['mirror', 'A cloud with mirrors'], ['gliders', 'Gliders'], ['layer', 'Only the first layer'], ['mine', 'My drawing']], default: 'turns' },
   ], code: `// Conway's Game of Life in 3D. Every LED is a cell with 26 neighbours, and the box is closed like a donut:
 // what leaves on one side comes back in on the other. New cells are yellow and turn pink, violet and blue with age.
 // Space or a game key starts a new world. If a world dies out, stands still or repeats itself, a new one comes by itself.
+// With "My drawing" you make the first cells yourself, and the same drawing starts again and again.
 const RING = ['.##. #..# .##.', '.... #..# .##.'], CONWAY = ['.#. ..# ###', '.#. ..# ###']; // gliders: two layers, each row by row
-const RULES = { // with how many living neighbours a cell stays alive, with how many a new one is born, and a glider for this rule
-  sparks: [[4, 5], [5], RING], // Carter Bays, 1987
-  blocks: [[5, 6, 7], [6], CONWAY], // Carter Bays, 1987. A flat glider of Conway, two layers thick, flies here too
-  embers: [[4, 5, 10], [5], RING],
-  coral: [[2, 5, 6, 7], [6, 9], CONWAY],
+const RULES = { // with how many living neighbours a cell stays alive, with how many a new one is born, a glider for this rule, and how wide the stripes of a flat start are
+  sparks: [[4, 5], [5], RING, 3], // Carter Bays, 1987
+  blocks: [[5, 6, 7], [6], CONWAY, 2], // Carter Bays, 1987. A flat glider of Conway, two layers thick, flies here too
+  embers: [[4, 5, 10], [5], RING, 3],
+  coral: [[2, 5, 6, 7], [6, 9], CONWAY, 3],
 };
-const STARTS = ['cloud', 'mirror', 'gliders'];
+const STARTS = ['cloud', 'mirror', 'gliders', 'layer'];
 const PACE = 3, MOST = 6; // generations per second, and the most at any speed, because fast flashing can harm people
 const STAY = 4, FADE = 0.8, OLD = 600; // seconds a finished world stays and fades, and after how many generations a world has to go anyway
 const COLOURS = [[1, 0.9, 0.5], [1, 0.15, 0.45], [0.55, 0.12, 1], [0.1, 0.25, 1]]; // from new to old
@@ -134,17 +135,31 @@ for (let i = 0, n = 0; i < 8000; i++) for (let k = 0; k < 27; k++) {
 }
 let cells = new Uint8Array(8000), rule, start, generation, seen, wait, frames = 0, worlds = 0;
 let rest = 0, level = 0; // seconds until this world fades out, and how bright it is
+let drawing = { cells: [], frame: [], lives: false }; // My drawing, see hear()
 const age = new Float32Array(8000), glow = new Float32Array(8000); // in generations, and from 0 to 1
+const edge = new Float32Array(8000); // light of the frame around the layer in hand
 
 function begin() {
   rule = options.rule; start = options.start;
-  cells.fill(0); glow.fill(0);
-  const kind = STARTS.includes(start) ? start : STARTS[worlds++ % 3];
-  if (kind === 'gliders') gliders(5); else cloud(kind === 'mirror');
+  cells.fill(0);
+  const kind = start === 'mine' || STARTS.includes(start) ? start : STARTS[worlds++ % 4];
+  if (kind === 'mine') for (const i of drawing.cells) cells[i] = 1;
+  else if (kind === 'gliders') gliders(5); else if (kind === 'layer') layer(); else cloud(kind === 'mirror');
   generation = 0; seen = new Map(); rest = Infinity;
-  wait = -2; age.fill(-2); // the first picture stands for a moment
-  say('Press Space or a game key for a new world.');
+  wait = -2; // the first picture stands for a moment
 }
+function hint() {
+  say(start !== 'mine' ? 'Press Space or a game key for a new world.' : drawing.lives ? 'Space starts your drawing again.'
+    : drawing.cells.length ? '' : 'Draw living cells, here on the box too, then let them live. Thick lines live longer than thin ones.');
+}
+function hear(news) { // My drawing comes from the page: the living cells, the frame around the layer in hand, and whether the world lives
+  const { lives: lived, cells: { length } } = drawing;
+  drawing = { ...drawing, ...news };
+  if (start !== 'mine' || (lived && drawing.lives)) return;
+  begin();
+  if (lived !== drawing.lives || !length !== !drawing.cells.length) hint();
+}
+const still = () => start === 'mine' && !drawing.lives; // somebody draws, so nothing moves
 function cloud(mirror) { // a ball in the middle, a quarter of it alive
   for (let z = 0; z < 20; z++) for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
     cells[at(x, y, z)] = dist(x, y, z, 9.5, 9.5, 9.5) < (mirror ? 9 : 8) && Math.random() < 0.25;
@@ -157,6 +172,10 @@ function gliders(count) { // each in its own corner of the box, turned and mirro
     const from = [c & 1, c >> 1 & 1, c >> 2].map(v => v * 10 + 2 + rnd(4)), turn = rnd(3), flip = [rnd(2), rnd(2), rnd(2)];
     for (const p of shape(law()[2])) cells[at(...from.map((v, i) => v + (flip[i] ? 3 - p[(i + turn) % 3] : p[(i + turn) % 3])))] = 1;
   }
+}
+function layer() { // only the front one, in stripes: they live longer than a layer filled at random. One cell in ten is missing, or all stripes would do the same at the same time
+  const wide = law()[3], upright = rnd(2), from = rnd(20);
+  for (let i = 0; i < 400; i++) cells[i] = ((upright ? i % 20 : Math.floor(i / 20)) + from) % (wide + 2) < wide && Math.random() < 0.9;
 }
 const shape = layers => layers.flatMap((l, z) => l.split(' ').flatMap((row, y) => [...row].flatMap((c, x) => (c === '#' ? [[x, y, z]] : []))));
 const law = () => RULES[rule] ?? RULES.embers; // the numbers in use
@@ -179,24 +198,27 @@ function next() {
   else if (last) finish('repeats itself every ' + last + ' generations', STAY);
   else if (generation === OLD) finish('is ' + OLD + ' generations old', STAY);
 }
-function finish(why, seconds) { rest = seconds; say('This world ' + why + '. A new one comes by itself.'); }
-function key(name) { if (level === 1) rest = 0; } // 'space' or a game key
+function finish(why, seconds) { rest = seconds; say('This world ' + why + '. ' + (start === 'mine' ? 'Your drawing starts again' : 'A new one comes') + ' by itself.'); }
+function key(name) { if (level === 1 && !still()) rest = 0; } // 'space' or a game key
 
 function frame(t, dt) {
+  const draws = still(), frame = new Set(draws ? drawing.frame : []);
+  if (draws) dt = 1 / 30; // at any speed the light follows the hand
   if (options.rule !== rule || options.start !== start) rest = 0;
   rest -= dt;
   level = clamp(level + (rest > 0 ? dt : -dt) / FADE);
-  if (rest <= 0 && !level) begin();
-  wait += dt * PACE; frames++;
-  if (wait >= 1 && frames >= 30 / MOST) { wait = Math.min(1, wait - 1); frames = 0; next(); }
+  if (rest <= 0 && !level) { begin(); hint(); glow.fill(0); age.fill(-2); }
+  if (!draws) { wait += dt * PACE; frames++; }
+  if (!draws && wait >= 1 && frames >= 30 / MOST) { wait = Math.min(1, wait - 1); frames = 0; next(); }
   for (let i = 0; i < 8000; i++) {
-    age[i] += (cells[i] ? 1 : 3) * dt * PACE;
+    age[i] = draws ? Math.min(age[i], 8) * 0.8 : age[i] + (cells[i] ? 1 : 3) * dt * PACE; // what somebody draws is new
     glow[i] = clamp(glow[i] + (cells[i] ? 2.5 : -0.8) * dt * PACE); // nothing goes on or off at once
+    edge[i] = clamp(edge[i] + (frame.has(i) ? 3 : -3) * dt);
   }
 }
 function voxel(x, y, z) {
   const i = x + y * 20 + z * 400;
-  if (!glow[i]) return;
+  if (!glow[i]) return edge[i] && [0, 0.6 * edge[i], 0.63 * edge[i]];
   const old = Math.min(2.99, Math.log2(1 + Math.max(0, age[i] - 0.5))), c = Math.floor(old); // changes quickly at first, slowly later
   return COLOURS[c].map((v, k) => (v + (COLOURS[c + 1][k] - v) * (old - c)) * glow[i] * level);
 }` },
@@ -730,3 +752,7 @@ function voxel(x, y, z, t) {
   return hsv(y / 20 + t / 10, 1, Math.cos(a * 2) * 3 - 1.4);
 }` },
 ];
+{ // on its tile the clock always looks to the front, whatever the time is
+  const clock = PATTERNS.find(p => p.id === 'clock');
+  clock.thumb.code = clock.code.replace(/const angle = .*;/, 'const angle = 0;');
+}

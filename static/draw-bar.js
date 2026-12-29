@@ -1,4 +1,5 @@
 // The drawing area below the picture: finger, pen and mouse, tools, undo, the shelf and links. draw.js knows the strokes, draw-body.js makes them light up in the box.
+// The Game of life uses the painting in space too, for "My drawing": then every LED with a colour is a living cell, and patterns.js shows it.
 import { N, NONE, depths, led, SIZES, LINK, SPIN, THICK, toPoint, simplify, curve, paint, sheetOf, across, makeHistory, pack, unpack, forLink } from './draw.js';
 
 const HOME = 'https://busssard.github.io/voxelbox_webapp/'; // a link to 127.0.0.1 would not help anybody else
@@ -15,7 +16,7 @@ const PLACES = [ // the sheet of glass in the painting in space: its name, where
   ['Above', 'Paint from above', 'top to bottom', { yaw: 0.25, pitch: 0.95, dist: 44 }],
   ['Side', 'Paint from the right', 'right to left', { yaw: 1.25, pitch: 0.16, dist: 37 }],
 ];
-const START = { turn: 'Draw here', wheel: 'Draw one side of a vase', space: 'Paint on this layer' };
+const START = { turn: 'Draw here', wheel: 'Draw one side of a vase', space: 'Paint on this layer', life: 'Draw living cells here' };
 const ICONS = {
   brush: 'M20 3L10 13M8 13c-3 0-3 4-5 6 4 1.500 8 .5 8-3 0-2-1.500-3-3-3z', eraser: 'M9 20L3 14 14 3l7 7L11 20zM8 9l7 7M9 20h12', fill: 'M11 3l8 8-8 8-8-8zM19 14c2 3 2 5 0 5s-2-2 0-5zM3 11h16',
   mirror: 'M12 2v20M9 6L3 18h6zM15 6l6 12h-6z', twin: 'M3 8l6-4v12l-6 4zM15 8l6-4v12l-6 4z', undo: 'M8 4L3 9l5 5M3 9h11a6 6 0 010 11h-4', redo: 'M16 4l5 5-5 5M21 9H10a6 6 0 000 11h4', clear: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
@@ -28,6 +29,7 @@ export function createDraw($, { store, send: post, say, view }) {
   const area = $('drawer');
   area.innerHTML = `
     <div id="drawWay" class="choice" role="radiogroup" aria-label="What the drawing becomes">${Object.entries(MODES).map(([id, name]) => `<button role="radio" data-way="${id}">${name}</button>`).join('')}</div>
+    <div id="drawLife" class="choice" role="radiogroup" aria-label="Draw or watch"><button id="lifeDraw" role="radio">Draw</button><button id="lifeGo" role="radio">Let it live</button></div>
     <div id="drawSheet" hidden>
       <span class="choice" role="radiogroup" aria-label="Where the layer stands">${PLACES.map(([name, tip], i) => `<button role="radio" data-side="${i}" aria-label="${tip}" title="${tip}">${name}</button>`).join('')}</span>
       <label><span id="drawDeepName"></span><input id="drawDeep" type="range" min="0" max="${N - 1}"><output id="drawDeepOut"></output></label>
@@ -49,21 +51,23 @@ export function createDraw($, { store, send: post, say, view }) {
     <div id="drawShelf"><button id="drawKeep" class="quiet"></button><button id="drawShare" class="quiet">Share as a link</button><div id="drawKept" role="group" aria-label="Kept drawings"></div></div>`;
 
   const pad = $('drawPad'), g = pad.getContext('2d'), still = matchMedia('(prefers-reduced-motion: reduce)');
-  const saved = store.get('draw', {}), tool = { name: 'brush', size: 2, colour: 0xff3296, mirror: false, twin: false, side: 0, deep: 9, ...store.get('draw:tool', {}) };
+  const saved = store.get('draw', {}), tools = { draw: { name: 'brush', size: 2, colour: 0xff3296, mirror: false, twin: false, side: 0, deep: 9, ...store.get('draw:tool', {}) },
+    life: { name: 'brush', size: 2, mirror: false, twin: false, ...store.get('life:tool', {}), colour: 0xffe680, side: 0, deep: 0 } }; // for the Game of life, always from the first layer. Thinner lines die out at once
   const blank = way => ({ look: { way, spin: way === 'space' ? 6 : 12, thick: way === 'space' ? 1 : 3, puff: false, again: false }, strokes: [] });
-  // the first two ways share one drawing, the painting in space is another one
-  const sheets = Object.fromEntries(['turn', 'space'].map(id => {
-    const old = unpack(saved[id]), drawing = old && (old.look.way === 'space') === (id === 'space') ? old : null;
-    const first = drawing ?? unpack({ turn: EXAMPLES.butterfly, space: EXAMPLES.tree }[id]) ?? blank(id);
+  // the first two ways share one drawing, the painting in space is another one, and so are the first cells for the Game of life
+  const sheets = Object.fromEntries(['turn', 'space', 'life'].map(id => {
+    const old = unpack(saved[id]), drawing = old && (old.look.way === 'space') === (id !== 'turn') ? old : null;
+    const first = drawing ?? unpack({ turn: EXAMPLES.butterfly, space: EXAMPLES.tree }[id]) ?? blank('space');
     return [id, { history: makeHistory(first), example: drawing ? null : first.strokes }]; // the first stroke replaces the example
   }));
-  const send = m => { if (active) post(m); }, sample = d => d.history.now.strokes === d.example; // another preset must not hear about drawings
+  const send = m => { if (active) post(life ? world() : m); }, sample = d => d.history.now.strokes === d.example; // another preset must not hear about drawings
   let doc = sheets[saved.now === 'space' ? 'space' : 'turn'], active = false, picture, line = null, dirty = true, back = 0;
+  let tool = tools.draw, life = false, lives = false, own = doc; // life: the drawing is for the Game of life. lives: it lives right now. own: the drawing of the painter meanwhile
 
   const look = () => doc.history.now.look, strokes = () => doc.history.now.strokes;
   const save = () => {
     const text = Object.fromEntries(Object.entries(sheets).filter(([, d]) => !sample(d)).map(([id, d]) => [id, pack(d.history.now)]));
-    try { store.set('draw', { ...text, now: doc === sheets.space ? 'space' : 'turn' }); } catch { tell('The storage of this browser is full, so this drawing is not remembered.'); }
+    try { store.set('draw', { ...text, now: (life ? own : doc) === sheets.space ? 'space' : 'turn' }); } catch { tell('The storage of this browser is full, so this drawing is not remembered.'); }
   };
   function tell(text) { say(text); clearTimeout(back); back = setTimeout(() => active && say(''), 6000); }
 
@@ -71,10 +75,17 @@ export function createDraw($, { store, send: post, say, view }) {
   const inSpace = () => look().way === 'space';
   const place = () => ({ side: tool.side, deep: tool.deep, thick: look().thick, twin: tool.twin }); // where the next stroke in space goes
   const glass = () => (inSpace() ? { side: tool.side, deeps: depths(place()), frames: tool.twin ? [tool.deep, N - 1 - tool.deep] : [tool.deep] } : null);
+  function world() { // all that the Game of life has to know, see hear() in patterns.js
+    const cells = [], frame = [], { grid } = line?.now ?? picture;
+    for (let i = 0; i < grid.length; i++) if (grid[i] !== NONE) cells.push(i);
+    for (const d of glass().frames) for (let c = 0; c < N * N; c++) if (!(c % N % (N - 1)) || !(Math.floor(c / N) % (N - 1))) frame.push(led(tool.side, d, c));
+    return { cells, frame, lives };
+  }
+  function setLives(on) { if (line) return; lives = on; send(); showTools(); }
   function refresh(now) {
     picture = now ?? paint(strokes());
     send({ look: look(), keep: 0, cells: picture.cells, colours: picture.colours, sheet: glass() });
-    showTools(); showTile(); save();
+    showTools(); if (!life) showTile(); save();
     dirty = true;
   }
   function change(strokes, now) { doc.history.change(strokes); refresh(now); }
@@ -93,8 +104,10 @@ export function createDraw($, { store, send: post, say, view }) {
     dirty = true;
   }
   function begin(id, at) {
-    const stroke = { tool: tool.name, size: tool.size, mirror: tool.mirror, ...(inSpace() && place()), points: [toPoint(...at)] };
-    if (tool.name !== 'eraser') stroke.colour = tool.colour;
+    const [x, y] = at.map(v => Math.min(N - 1, Math.max(0, Math.floor(v)))), takes = life && tool.name === 'brush' && picture.grid[led(tool.side, tool.deep, x + y * N)] !== NONE; // on a living cell the brush takes away
+    lives = false;
+    const stroke = { tool: takes ? 'eraser' : tool.name, size: tool.size, mirror: tool.mirror, ...(inSpace() && place()), points: [toPoint(...at)] };
+    if (stroke.tool !== 'eraser') stroke.colour = tool.colour;
     const anew = sample(doc) && tool.name === 'brush'; // fill and eraser work on the example itself
     line = { id, stroke, anew, base: anew ? paint([]) : picture };
     send({ ...(anew && { keep: 0, cells: [], colours: [] }), sheet: glass() });
@@ -216,7 +229,7 @@ export function createDraw($, { store, send: post, say, view }) {
     if (line?.curve && line.done.tool !== 'fill') {
       g.lineCap = g.lineJoin = 'round';
       g.lineWidth = unit * tool.size;
-      g.strokeStyle = tool.name === 'eraser' ? css.getPropertyValue('--field') : hex(tool.colour);
+      g.strokeStyle = line.done.tool === 'eraser' ? css.getPropertyValue('--field') : hex(tool.colour);
       g.beginPath();
       for (const [x, y] of line.curve) g.lineTo(x * unit, y * unit);
       if (line.curve.length === 1) g.lineTo(line.curve[0][0] * unit, line.curve[0][1] * unit);
@@ -237,12 +250,16 @@ export function createDraw($, { store, send: post, say, view }) {
     view()?.lookFrom(PLACES[inSpace() ? tool.side : 0][3]);
     view()?.grip(inSpace() ? grip : null);
     if (!inSpace()) $('view').style.cursor = '';
-    else if (sample(doc)) tell('You can also paint straight on the glass frame here.');
+    else if (sample(doc) && !life) tell('You can also paint straight on the glass frame here.');
   }
   const check = (list, is) => { for (const b of list) b.setAttribute('aria-checked', is(b)); };
   function showTools() {
     const l = look();
     check($('drawWay').children, b => b.dataset.way === l.way);
+    for (const id of ['drawWay', 'drawTints', 'drawSettings', 'drawShelf']) $(id).hidden = life;
+    $('drawLife').hidden = !life;
+    check($('drawLife').children, b => (b.id === 'lifeGo') === lives);
+    $('lifeGo').disabled = picture.grid.every(c => c === NONE);
     check($('drawTints').querySelectorAll('button'), b => b.dataset.tint === hex(tool.colour));
     const own = !Object.values(TINTS).includes(hex(tool.colour));
     $('drawTint').value = hex(tool.colour);
@@ -251,7 +268,7 @@ export function createDraw($, { store, send: post, say, view }) {
     for (const name of ['brush', 'eraser', 'fill']) { const b = $('draw' + name[0].toUpperCase() + name.slice(1)); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', tool.name === name); }
     $('drawMirror').setAttribute('aria-pressed', tool.mirror);
     $('drawUndo').disabled = !doc.history.canUndo; $('drawRedo').disabled = !doc.history.canRedo; $('drawClear').disabled = !strokes().length;
-    $('drawHint').textContent = !strokes().length || sample(doc) ? START[l.way] : '';
+    $('drawHint').textContent = !strokes().length || sample(doc) ? START[life ? 'life' : l.way] : '';
     $('drawSpin').value = l.spin; $('drawSpinOut').value = l.spin || 'still';
     $('drawThick').value = l.thick; $('drawThickOut').value = `${l.thick} LED${l.thick > 1 ? 's' : ''}`;
     $('drawPuff').checked = l.puff; $('drawAgain').checked = l.again;
@@ -265,8 +282,11 @@ export function createDraw($, { store, send: post, say, view }) {
     $('drawThickRow').hidden = l.way === 'wheel' || (l.way === 'turn' && l.puff); $('drawPuffRow').hidden = l.way !== 'turn';
     showShelf();
   }
-  const setTool = news => { Object.assign(tool, news); store.set('draw:tool', tool); dirty = true; showTools(); };
+  const setTool = news => { Object.assign(tool, news); store.set(life ? 'life:tool' : 'draw:tool', tool); dirty = true; showTools(); };
   for (const b of $('drawWay').children) b.onclick = () => { doc = sheets[b.dataset.way === 'space' ? 'space' : 'turn']; doc.history.look({ way: b.dataset.way }); refresh(); lookAt(); };
+  $('lifeDraw').onclick = () => setLives(false);
+  $('lifeGo').onclick = () => setLives(true);
+  $('drawLife').onkeydown = e => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }; // holding Enter must not flicker
   for (const b of $('drawSheet').querySelectorAll('button')) b.onclick = () => setSheet({ side: +b.dataset.side });
   $('drawDeep').oninput = e => setSheet({ deep: +e.target.value });
   $('drawTwin').onclick = () => setSheet({ twin: !tool.twin });
@@ -357,17 +377,27 @@ export function createDraw($, { store, send: post, say, view }) {
   showTools();
   return {
     showTile, fromLink,
-    show(on) {
+    show(on, forLife = false) { // forLife: the first cells of the Game of life
+      const other = on && forLife !== life;
+      if (other) {
+        finish(true);
+        life = forLife;
+        if (life) own = doc;
+        doc = life ? sheets.life : own;
+        tool = life ? tools.life : tools.draw;
+      }
       area.hidden = !on;
       document.body.classList.toggle('drawing', on);
       const was = active;
       active = on;
+      if (!on || other) lives = false;
       if (on) refresh(); // the worker has just begun a new program
-      if (on === was) return;
+      if (on === was && !other) return;
       clearTimeout(back);
       if (on) lookAt(); else { finish(true); view()?.grip(null); $('view').style.cursor = ''; }
       document.body.classList.toggle('inspace', on && inSpace());
-      if (on) { draw(); window.scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' }); } // on a phone the tiles are far below
+      if (on && !was) draw();
+      if (on) window.scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' }); // on a phone the tiles are far below
     },
   };
 }

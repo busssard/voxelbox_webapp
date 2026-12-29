@@ -75,7 +75,7 @@ function onEngine({ data: m }) {
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
   else if (m.type === 'print') codeStatus({ said: m.text });
   else if (m.type === 'codeError') codeStatus({ fault: m });
-  else if (m.type === 'sent') { if (live && !told && !direct) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
+  else if (m.type === 'sent') { if (live && !told && !direct && !port) hear(m.status); showSent(m.sent, m.other); board.frameSent(); }
   else if (m.type === 'box') { if (answer) answer(m); else if (m.error) stop('Sending stopped: the box cannot be reached any more.'); }
   else if (m.type === 'queue') { if (live) hear(told = m.status); }
   else if (m.type === 'again') { if (live) status(`The connection to the box broke${m.text ? `, it says "${m.text}"` : ''}. Connecting again.`, true); }
@@ -106,11 +106,16 @@ for (const p of PATTERNS) {
   b.onclick = () => { settings.pattern = p.id; choose(true); };
   $('patterns').append(b);
 }
+const forLife = p => p.id === 'life' && optionsOf(p).start === 'mine' && codeOf(p).includes("'mine'"); // the visitor draws the first cells
+function stand(p) { // the camera
+  const place = forLife(p) ? PATTERNS.find(o => o.id === 'draw').view : p.view;
+  if (seenFrom !== (seenFrom = place) && p.id !== 'pong') view?.lookFrom(place); // Pong does this itself
+}
 function choose(restart) {
   const p = current(), pours = p.id === 'sandbox';
   if (!pours) sandbox.sync(false);
   pong.sync(p.id === 'pong');
-  if (seenFrom !== (seenFrom = p.view) && p.id !== 'pong') view?.lookFrom(p.view); // Pong does this itself
+  stand(p);
   const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
   for (const b of $('patterns').children) b.setAttribute('aria-checked', b.dataset.id === p.id);
   clearTimeout(typing);
@@ -150,7 +155,7 @@ function choose(restart) {
   else if (p.id === 'draw' || p.id === 'mic') engine.postMessage({ type: p.id });
   else if (p.lang) engine.postMessage({ type: 'python', code, restart, listen: listen && !scriptError });
   else engine.postMessage({ type: 'code', code, restart });
-  drawer.show(p.id === 'draw');
+  drawer.show(p.id === 'draw' || forLife(p), forLife(p));
   mic.show(p.id === 'mic');
   if (live) pong.sends(true); // the new program does not know yet
   if (pours) sandbox.sync(true);
@@ -158,9 +163,10 @@ function choose(restart) {
 
 // games
 function showPad() {
-  const pours = current().id === 'sandbox', pad = game && (!pours || sandbox.keys); // the Sandbox shows the keys only if asked
+  const pours = current().id === 'sandbox', pad = game && !forLife(current()) && (!pours || sandbox.keys); // the Sandbox shows the keys only if asked
   $('pad').hidden = !pad || pong.local; // two on one device have half of the picture each instead
   $('pour').hidden = !pours;
+  $('boost').hidden = $('laser').hidden = current().id !== 'rocks';
   document.body.classList.toggle('game', pad);
 }
 let game = false, paused = false, said = '', scriptError = '';
@@ -169,9 +175,10 @@ let game = false, paused = false, said = '', scriptError = '';
 //   input(1, 'left', true)      player 1 presses left, and input(1, 'left', false) lets go. Also right, up and down, always as this player sees the box
 //   input(2, { x: 0.3, y: 1 })  the paddle of player 2 goes to this position: x from 0 left to 1 right, y from 0 top to 1 bottom, one of them is enough
 //   input(1, 'pause')           pause, or go on
+//   input(1, 'boost', true)     the boost of Rock belt until it is let go, and 'laser' for one shot. Other games do not get these two
 // Player 2 counts only while two people play on this device. Games without paddles ignore positions, games without release only see the press.
 function input(player, what, down = true) {
-  if (!game || (player !== 1 && !pong.local)) return;
+  if (!game || (player !== 1 && !pong.local) || (EXTRA.includes(what) && current().id !== 'rocks')) return;
   board.touch();
   if (typeof what === 'object') engine.postMessage({ type: 'aim', player, x: what.x, y: what.y });
   else if (what !== 'pause') engine.postMessage({ type: down ? 'key' : 'release', player, name: what }); // the engine drops a key during a pause
@@ -187,7 +194,9 @@ function letGo(key) {
   if (held.delete(key) && ![...held.values()].some(h => h[0] === player && h[1] === name)) input(player, name, false); // unless another key for the same is still down
 }
 const KEYS = { arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', p: 'pause' };
-const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : KEYS[e.key?.toLowerCase()]);
+const EXTRA = ['boost', 'laser'];
+const nameOf = e => (e.key === ' ' && sandbox.active ? 'pour' : (current().id === 'rocks' && { Shift: 'boost', ' ': 'laser' }[e.key]) || KEYS[e.key?.toLowerCase()]);
+const ownsSpace = e => sandbox.ownsSpace(e.target) || e.target.dataset.id === settings.pattern; // on the tile of the running game it would only start again
 function setPause(on) {
   paused = on;
   document.body.classList.toggle('paused', on);
@@ -197,11 +206,15 @@ function setPause(on) {
 }
 window.addEventListener('keydown', e => {
   const key = e.key?.toLowerCase(), name = nameOf(e);
-  if (!name || !game || (name === 'pour' && !sandbox.ownsSpace(e.target)) || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
+  if (!name || !game || (e.key === ' ' && !ownsSpace(e)) || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('textarea, input:not([type=checkbox]), select')) return;
   e.preventDefault(); e.stopPropagation();
   if (name !== 'pause' || !e.repeat) press(e.code, pong.local && key.startsWith('arrow') ? 2 : 1, name);
 }, true);
-window.addEventListener('keyup', e => { if (held.get(e.code)?.[1] === 'pour') e.preventDefault(); letGo(e.code); }, true);
+window.addEventListener('keyup', e => {
+  if (e.key === ' ' && held.has(e.code)) e.preventDefault(); // or it presses a button
+  letGo(e.code);
+  if (!e.shiftKey) ['ShiftLeft', 'ShiftRight'].forEach(letGo); // with both held, Windows only tells about one
+}, true);
 window.addEventListener('blur', () => [...held.keys()].forEach(letGo)); // the end of a key press goes to the other window
 for (const b of $('pad').children) {
   const name = b.dataset.key;
@@ -397,6 +410,7 @@ function showOptions(p, code) { // the pattern's own settings, as far as its cod
       store.set('settings', settings);
       showSettings();
       pushSettings();
+      if (p.id === 'life') { stand(p); showPad(); drawer.show(forLife(p), true); }
     };
     label.append(o.label, out, field);
     return label;
@@ -411,7 +425,7 @@ function showSettings() {
   for (const key of ['faceTurn', 'faceTilt']) $(key + 'Out').value = `${settings[key]}°`;
   const p = current(), film = p.id === 'camera', coloured = film || vol?.colour, filePaint = settings.paint === 'file' && coloured;
   $('paint').options[0].disabled = !coloured;
-  $('paint').options[0].textContent = `Colours from the ${film ? 'camera' : 'file'}`;
+  $('paint').options[0].textContent = film ? 'Natural colours' : 'Colours from the file';
   $('paint').value = settings.paint === 'file' && !filePaint ? 'rainbow' : settings.paint;
   $('colourRow').hidden = p.lang ? true : p.id === 'mic' ? optionsOf(p).paint !== 'one' : p.id === 'model' || film ? settings.paint !== 'one' : optionsOf(p).rainbow || !/\bcolour\b/.test((p.code ? codeOf(p) : '').replace(/\/\/.*/g, ''));
 }
@@ -503,7 +517,7 @@ async function nearAllowed() {
   return false;
 }
 // Everybody else hears the queue from the messenger, and finds the own place by the time when it appeared.
-if (PUBLIC) watchQueue(news => { port = Boolean(news); if (port) fromMessenger = false; if (!told) hear(news); }, { often: () => live });
+watchQueue(news => { port = Boolean(news); if (port) fromMessenger = false; if (!told) hear(news); }, { often: () => live }); // the local page too: server.py reads the port only as plain text
 let fromMessenger = false, began = [], ownSince;
 setInterval(() => {
   if (told || near || port || (live && !direct) || (says && !fromMessenger)) return;
@@ -677,11 +691,11 @@ async function checkServer() { // reload when the app's own files change
     scriptError = i.script_error || '';
     $('scriptError').hidden = !scriptError;
     $('scriptError').textContent = scriptError;
-    hear(i.status);
+    if (!port) hear(i.status);
     if (box !== i.box) { box = i.box; if (!live) idle(); }
     if (version && i.version !== version && !live && document.activeElement !== $('code')) location.reload();
     version ??= i.version;
-  } catch { hear(null); /* the server restarts, try again */ }
+  } catch { if (!port) hear(null); /* the server restarts, try again */ }
   setTimeout(checkServer, 2000);
 }
 if (PUBLIC) askNear(false); else checkServer(); // a public page must not knock on the visitor's computer unasked
