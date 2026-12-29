@@ -15,7 +15,7 @@ Open "MIDI controller" in the sidebar and press "Connect a MIDI device". The bro
 | Control | What it does |
 |---|---|
 | Marker ◀, Stop, Play, Record | player 1 up, left, down, right. They lie like the arrow keys of a computer |
-| Knob 1, fader 1 | position of player 1, left and right, up and down: the paddle in Pong, the ship in Spaceship |
+| Knob 1, fader 1 | position of player 1, left and right, up and down: the paddle in Pong and Brick breaker, the ship in Spaceship |
 | Forward, Rewind | boost and laser in Spaceship |
 | M 7, R 6, R 7, R 8 | player 2 up, left, down, right |
 | Knob 8, fader 8 | position of player 2 |

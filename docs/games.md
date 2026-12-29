@@ -49,6 +49,26 @@ The code is `static/rocks.js`. A preset can also take positions instead of keys,
 
 Red, yellow and green are hard to tell apart for about one man in twelve. So yellow is much lighter than red, the green has a little blue in it, the hands are round, and the test measures all colours as colour blind people see them. No part of the picture that is large enough to be a danger flashes more than three times per second, also in the test. The code is `static/dodge.js`. The page gives the preset the figure with `hear({ figure, glide })`: its joints, its place to the side and its distance from the camera.
 
+## Brick breaker
+
+The paddle is right in front of you, the bricks are at the back. Keep the ball in the box and break all bricks. Eight layouts follow each other: wall, pyramid, checkerboard, heart, towers, cube, spiral, crater. After the last one the first comes again.
+
+* **Three balls.** The white lights at the bottom are the balls you have, the one in play too. Space, the button Start or a tap starts the ball, after 8 seconds it starts by itself, so nobody blocks the box by waiting.
+* **Points.** The first brick after the paddle is 10 points, the next one of the same flight 20, then 30, 40 and 50 for all others. So it is worth getting the ball behind the wall.
+* **Aim.** Where the ball hits the paddle decides where it goes: in the middle straight ahead, at the edge up to 48 degrees to that side.
+* **Speed.** A new ball flies 11 LEDs per second and gets faster evenly with time, by 0.3 every second, up to 36. After a lost ball it starts slowly again, a new level does not change it.
+* **Extras.** Now and then a pink sign flies out of a brick to the front, catch it with the paddle. Plus: a wider paddle for 20 seconds (9 LEDs instead of 7). Minus: a slower ball. Two dots: a second ball, and only the last one that you lose counts.
+
+**How to see where the ball arrives.** Depth is hard to judge, so 1.5 seconds before the ball is there, four corners appear in the plane of the paddle and close in on the place. When they meet, the ball is there. Bounces off walls and bricks are already counted in, so the corners never move to another place, except if a second ball breaks a brick on the way. The paddle is only a frame, so nothing is hidden behind it.
+
+**Why the paddle is in front and not at the bottom.** A finger that is 8 pixels off is 0.7 LEDs off in the front plane, but 2.5 LEDs on the floor of the box. Seen from the height of the cube, as in front of the real one, it is 5.8 LEDs on the floor. This was calculated for a phone 412 pixels wide.
+
+**Touch.** Drag anywhere on the picture. The paddle moves as the finger does, 1.35 LEDs for each LED, and does not have to be under it: on a phone a finger would cover most of the paddle. It follows with up to 45 LEDs per second, the keys move it with 18. At the edge it turns around at once. Two fingers turn the view, as everywhere.
+
+**Always possible.** A ball that breaks no brick is drawn to one: a little after the first such flight, more after the second, and after three it always hits. So a ball never goes back and forth forever, and every level ends, also for somebody who does not aim at all. No brick is nearer to the paddle than 8 LEDs. So up to 14 LEDs per second every ball can be reached with the keys, wherever it was hit, by somebody who reacts within 0.4 seconds. Later it gets hard: at 24 LEDs per second about one flight in eight is too far away, at 36 one in three, unless you go for the middle of the paddle. `tests/bricks.mjs` checks all of this.
+
+The code is `static/bricks.js`.
+
 ## Two players on one device
 
 "Two players on this device" splits the picture: each player sees the box from behind the own paddle, orange left and blue right. Orange plays with W A S D, blue with the arrow keys, both at the same time. On a phone or tablet each player drags a finger on the own half. In portrait format the halves lie above each other and the upper one is turned, so two people can sit opposite each other with the device in between. Nothing goes over a network. The game can be sent to the box like every other preset, the figures there turn to the front and to the back.
