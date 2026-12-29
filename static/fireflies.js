@@ -6,9 +6,9 @@ export const FIREFLIES = `// Fireflies: every light is a firefly that wanders th
 // tests/fireflies.mjs compares it step by step with the Python program it comes from.
 const STEPS = 125, DT = 1 / STEPS; // steps in one second, which is one blink of a firefly alone
 const SPREAD = 0.05, SHARP = 3; // how different their own rhythms are, and how short a flash is
-const HUE = 0.22, PALE = 0.2, EMBER = 0.15; // the yellow green of firefly light, how much a flash turns to white, and the glow that stays in the dark, so that black always means empty
+const PALE = 0.2, EMBER = 0.15; // how much a flash turns to white, and the glow that stays in the dark, so that black always means empty
 const DEEP = Math.ceil(10 * 0.5 / DT) + 2; // steps of the past that are kept: enough for the longest range with the longest delay
-const SPEND = 10, MOST = 40; // ms and steps one picture may take, or the box would wait too long for it
+const SPEND = 7, MOST = 40; // ms and steps one picture may take, or the box would wait too long for it
 const TURN = 2 * Math.PI, cell = v => Math.min(19, Math.max(0, Math.floor(v)));
 const inside = v => v - 20 * Math.floor(v / 20), way = d => (d > 10 ? d - 20 : d < -10 ? d + 20 : d); // the box is closed like a donut: out on one side is in on the other, and the shortest way may lead through a wall
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(TURN * Math.random());
@@ -102,10 +102,13 @@ function shine({ n, phase, place }) { // an LED is lit if a firefly is in it. Se
     const i = cell(place[3 * k]) + cell(place[3 * k + 1]) * 20 + cell(place[3 * k + 2]) * 400;
     heads[i]++; sum[0][i] += Math.cos(phase[k]); sum[1][i] += Math.sin(phase[k]);
   }
+  const tint = [1, 3, 5].map(i => parseInt(options.tint.slice(i, i + 2), 16)), top = Math.max(...tint) || 1; // '#adff00' is the yellow green of real fireflies
+  const hue = tint.map(v => (Math.max(...tint) ? v / top : 1)); // always as bright as it can be, black gives white
   for (let i = 0; i < 8000; i++) {
     if (!heads[i]) continue;
     const flash = (0.5 + 0.5 * Math.cos(Math.atan2(sum[1][i], sum[0][i]))) ** SHARP;
-    light.set(hsv(HUE, 0.95 - PALE * flash, EMBER + (1 - EMBER) * flash), i * 3);
+    const white = 0.05 + PALE * flash, level = EMBER + (1 - EMBER) * flash;
+    light.set(hue.map(v => level * (v === 1 ? 1 : white + (1 - white) * v)), i * 3);
   }
 }
 

@@ -415,7 +415,7 @@ function showOptions(p, code) { // the pattern's own settings, as far as its cod
     if (o.type === 'choice') field.append(...o.choices.map(([id, name]) => new Option(name, id)));
     else if (o.type === 'text') Object.assign(field, { type: 'text', maxLength: o.max, placeholder: o.hint });
     else if (o.type === 'slider') Object.assign(field, { type: 'range', min: o.min, max: o.max, step: o.step ?? 1 });
-    else field.type = 'checkbox';
+    else field.type = o.type === 'colour' ? 'color' : 'checkbox';
     field[value] = optionsOf(p)[o.id];
     const out = o.type === 'slider' ? document.createElement('output') : '';
     const tell = () => { if (out) out.value = o.names?.[field.value] ?? `${field.value} ${o.unit ?? ''}`; };
