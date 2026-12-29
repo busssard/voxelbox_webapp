@@ -42,6 +42,7 @@ jobs:
           node-version: 22
       - run: node scripts/get-camera-files.mjs # models and runtimes of the camera, checked against their checksums
       - run: cp server.py static/
+      - run: node scripts/version.mjs # so that every visitor gets the new files at once, see static/update.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
