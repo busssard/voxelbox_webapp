@@ -77,7 +77,7 @@
   /* on the picture */
   .stage { --soft: #b9c4ff; background: #000; }
   .stage > button { color: #fff; }
-  #labels { color: var(--turquoise); }
+  #labels { color: var(--turquoise); text-shadow: 0 0 3px #000, 0 0 3px #000; }
   #say { color: #fff; font-weight: 400; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 8px #000; }
   .paused #say { color: var(--yellow); }
   #queue { padding: 4px 9px; border: 1px solid var(--line); background: #000; }
