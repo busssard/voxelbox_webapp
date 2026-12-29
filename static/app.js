@@ -188,7 +188,7 @@ function stand(p) { // the camera
 function choose(restart) {
   const p = current(), pours = p.id === 'sandbox', touches = Boolean(p.code) && !p.lang && /\bfunction touch\(/.test(codeOf(p));
   if (!pours) sandbox.sync(false);
-  if (!touches) finger.show(false);
+  if (!touches || pong.local) finger.show(false); // two on one device have half of the picture each
   pong.sync(p.id === 'pong');
   stand(p);
   const code = !p.code ? '' : pong.original ? p.code : codeOf(p); // two players need the same rules
@@ -238,7 +238,7 @@ function choose(restart) {
   motion.choose(p.id === 'rocks');
   if (live) pong.sends(true); // the new program does not know yet
   if (pours) sandbox.sync(true);
-  if (touches) finger.show(true);
+  if (touches && !pong.local) finger.show(true);
 }
 
 // games

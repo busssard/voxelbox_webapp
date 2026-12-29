@@ -95,7 +95,7 @@ function frame(t, dt) {
 function voxel(x, y, z) { return lit.get(x + y * 20 + z * 400); }
 start();` },
   { id: 'pong', name: 'Pong', group: 'Games', game: true, code: `// Pong for two (front and back, first to 7) or for four (one on each side, 3 lives each, the last one wins).
-// The arrow keys or W A S D move the paddle. The further outside it hits the ball, the more the ball turns away.
+// The arrow keys or W A S D move the paddle, or a finger or the mouse on the box. The further outside it hits the ball, the more the ball turns away.
 // For two, the faint square on the walls is as deep in the box as the ball. Bright spots are straight beside the ball.
 // Without other players the computer plays. With them, the host calculates the game, the guests send their paddles. Or two play on one device.
 const WIN = 7, LIVES = 3, HALF = 3, MOVE = 16; // points for two, lives for four, half a paddle, LEDs per second of a paddle
@@ -233,6 +233,15 @@ function aim(to, player = 1) {
   if (to.y >= 0 && to.y <= 1) goal.y = spot(to.y);
   if (auto) { auto = false; start(); }
 }
+let pressed = false; // a finger or the mouse is on the box
+function touch({ from, to, on }) { // the paddle goes to where the line of sight meets the own side of the box, and stays there
+  const fresh = on && !pressed, a = AXIS[side], part = ((HIGH[side] ? 19 : 0) - from[a]) / (to[a] - from[a]);
+  pressed = on;
+  if (auto || (fresh && phase === 'over' && !left && !by.includes('far'))) { auto = false; start(); }
+  if (!on || !Number.isFinite(part)) return;
+  const [x, y] = [along(side), 1].map(i => from[i] + (to[i] - from[i]) * clamp(part, 0, 1));
+  aims[side] = { x: place(x), y: place(y) };
+}
 
 function hear(m) { // from the page: a game begins or ends, somebody comes or goes, the game goes to the box. Or from another player (from: the side), already checked
   if ('role' in m) {
@@ -313,7 +322,7 @@ function speak() {
   if (role === 'both') return say(phase === 'over' ? who + ' wins ' + count[last] + ' to ' + count[2 - last] : phase === 'point' ? 'Point for ' + NAME[last] + ', ' + count[0] + ' to ' + count[2] : 'Orange against blue. First to ' + WIN + '.');
   if (phase === 'over') return say((own > other ? 'You won ' : 'You lost ') + own + ' to ' + other + (role ? '' : '. Press an arrow key to play again.'));
   if (phase === 'point') return say((last === side ? 'Your point, ' : 'Point for the other side, ') + own + ' to ' + other);
-  if (auto) say('Press an arrow key to practise against the computer.');
+  if (auto) say('Press an arrow key or drag on the box to practise against the computer.');
   else if (!begun) say('You are ' + NAME[side] + ', your paddle is right in front of you. First to ' + WIN + '.');
 }
 
