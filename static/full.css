@@ -1,0 +1,8 @@
+/* The picture on the whole screen, on every device. The button and body.full are in app.js. All the rest of the page is still there, it is only not shown. */
+.full { --l: env(safe-area-inset-left); --r: env(safe-area-inset-right); --t: env(safe-area-inset-top); --b: env(safe-area-inset-bottom); overflow: hidden; }
+.full .stage { position: fixed !important; inset: 0 !important; height: auto !important; margin: 0 !important; z-index: 10; background: var(--hall); touch-action: none; } /* in every layout and every skin */
+.full :is(aside, main > .bar:not(#motion)), .full main::before { display: none !important; }
+.full :is(canvas#view, #labels) { inset: 0; height: 100%; }
+@media (orientation: portrait) { .full.game :is(canvas#view, #labels) { top: calc(-1 * var(--row)); height: calc(100% + var(--row)); } } /* the box moves up, out of the way of the keys and words */
+.full main > #motion { position: fixed; inset: 0; height: auto; z-index: 11; }
+.full #pad button:not(.down) { opacity: .66; } /* the keys lie on the picture */

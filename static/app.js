@@ -9,6 +9,7 @@ import { createPong } from './pong.js';
 import { createCamera } from './camera.js';
 import { createMic } from './mic.js';
 import { createMotion } from './motion.js';
+import { plain } from './words.js';
 import { createSandbox } from './sandbox-bar.js';
 import { createDraw } from './draw-bar.js';
 import { createTouch } from './touch.js';
@@ -46,6 +47,21 @@ const labels = [['0', [-1, -1, 0]], ['x 19', [21, 0, 0]], ['y 19', [-1.2, 19, 0]
 });
 try { view = createView($('view'), [...labels, { el: $('handle'), p: [9.5, 20, -1], margin: 30 }]); } catch (e) { $('labels').textContent = e.message; }
 $('front').onclick = () => view?.frontView();
+
+// The picture on the whole screen. iPhones have no full screen for a page, there the picture fills the window, and one step back in the history leads out of it
+function full(on) {
+  document.body.classList.toggle('full', on);
+  $('full').setAttribute('aria-pressed', on);
+}
+const isFull = () => document.body.classList.contains('full');
+$('full').onclick = async () => {
+  if (isFull()) return document.fullscreenElement ? document.exitFullscreen() : history.back();
+  full(true);
+  try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { history.pushState('full', ''); }
+};
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) full(false); }); // the button, Escape or the back gesture
+window.addEventListener('popstate', () => { if (!document.fullscreenElement) full(false); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && isFull() && !document.fullscreenElement) history.back(); });
 skins.start($('skin'), view); // skins.js, loaded in the head
 
 // engine
@@ -73,7 +89,7 @@ function onEngine({ data: m }) {
   else if (m.type === 'tell') pong.tell(m.data);
   else if (m.type === 'sandbox') sandbox.hear(m);
   else if (m.type === 'thumb') drawThumb(m);
-  else if (m.type === 'say') { said = motion.words(m.text); if (!paused) $('say').textContent = said; }
+  else if (m.type === 'say') { said = plain(motion.words(m.text)); if (!paused) $('say').textContent = said; }
   else if (m.type === 'codeOk') { pythonReady ||= Boolean(current().lang); pace = 0; codeStatus({ fault: null, slow: false }); }
   else if (m.type === 'print') codeStatus({ said: m.text });
   else if (m.type === 'codeError') codeStatus({ fault: m });
@@ -266,7 +282,7 @@ function setPause(on) {
   document.body.classList.toggle('paused', on);
   $('pause').textContent = on ? 'Go on' : 'Pause';
   sandbox.paused(on);
-  $('say').textContent = on ? 'Paused. Press P or "Go on" to keep playing.' : said;
+  $('say').textContent = on ? plain('Paused. Press P or "Go on" to keep playing.') : said;
 }
 window.addEventListener('keydown', e => {
   const key = e.key?.toLowerCase(), name = nameOf(e);
@@ -354,7 +370,7 @@ const mic = createMic($, {
 });
 
 // steering the Spaceship by moving the phone
-const motion = createMotion($, { store, input, steers: () => [...held.values()].some(([, name]) => !EXTRA.includes(name)), say: text => { said = text; $('say').textContent = text; } });
+const motion = createMotion($, { store, input, steers: () => [...held.values()].some(([, name]) => !EXTRA.includes(name)), say: text => { said = plain(text); $('say').textContent = said; } });
 
 // turning the model, in steps of 5 degrees around the axes of the box
 const STEP = 5;

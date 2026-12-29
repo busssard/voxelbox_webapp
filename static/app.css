@@ -14,7 +14,7 @@
   color-scheme: dark; accent-color: var(--truss);
 }
 * { box-sizing: border-box; margin: 0; }
-body { height: 100dvh; display: grid; grid-template-columns: 1fr 350px; background: var(--hall); color: var(--text);
+body { height: 100dvh; padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: 1fr 350px; background: var(--hall); color: var(--text);
   font: 16px/1.45 var(--font); }
 main { display: grid; grid-template-rows: 1fr auto auto; min-width: 0; min-height: 0; }
 .stage { position: relative; min-height: 0; overflow: hidden; }
@@ -23,6 +23,12 @@ canvas#view:active { cursor: grabbing; }
 #labels { position: absolute; inset: 0; pointer-events: none; font-weight: 600; }
 #labels span { position: absolute; left: 0; top: 0; white-space: nowrap; }
 #front { position: absolute; right: 16px; top: 16px; }
+#full { position: absolute; right: 16px; top: 58px; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
+#full::before, #full::after { display: none; }
+#full svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+#full path + path { display: none; }
+#full[aria-pressed=true] path { display: none; }
+#full[aria-pressed=true] path + path { display: block; }
 
 button, select, input[type=color] { font: inherit; color: inherit; border: 0; border-radius: var(--round); cursor: pointer; }
 /* a wireframe box: dark inside, with a thin neon line that fades from cyan to pink */

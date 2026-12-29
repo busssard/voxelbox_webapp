@@ -27,6 +27,8 @@ const { PATTERNS, GROUPS, TILES, groupOf } = await import(dir + '/patterns.js');
   const without = PATTERNS.filter(p => !GROUPS.includes(p.group)).map(p => `add to "${p.id}" in static/patterns.js: group: '${groupOf(p)}'`);
   check('every preset names its group', !without.length, without.length ? `${without.join(', ')}. The groups are ${GROUPS.join(', ')}` : GROUPS.join(', '));
   check('a preset without a group, or with a misspelled one, still gets a place', groupOf({}) === 'Geometry' && groupOf({ group: 'games' }) === 'Geometry' && groupOf({ game: true }) === 'Games');
+  const { forFingers } = await import(dir + '/words.js'), spoken = PATTERNS.flatMap(p => (p.code ?? '').match(/'[^'\n]*(arrow key|Space|Shift|W A S D|game key)[^'\n]*'/g) ?? []).filter(t => / /.test(t));
+  check('on a phone no applet speaks of a keyboard', spoken.length >= 6 && !spoken.some(t => /arrow key|Space|Shift|W A S D|game key/.test(forFingers(t))), spoken.map(forFingers).join(' '));
   check('the tiles stand in the order of the list, so "the next one" is the next tile', TILES.flatMap(([, list]) => list).map(p => p.id).join() === PATTERNS.map(p => p.id).join() && TILES.map(([name]) => name).join() === GROUPS.filter(g => PATTERNS.some(p => groupOf(p) === g)).join());
 }
 const { parseModel, voxelise, V } = await import(dir + '/mesh.js');
